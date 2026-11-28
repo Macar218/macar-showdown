@@ -3,6 +3,29 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/**
+ * Repintar sin que se mueva la página (los + / − de los puntos, por ejemplo): guarda dónde estaba cada caja con barra
+ * (la del elemento y las de fuera) y, mientras cargan los sprites nuevos, guarda también el alto para que no se encoja.
+ */
+function keepScroll(el, fn) {
+  const sc = [];
+  for (let x = el; x && x !== document.body; x = x.parentElement) if (x.scrollHeight > x.clientHeight) sc.push([x, x.scrollTop, x.scrollHeight]);
+  const r = fn();
+  for (const [x, top, h] of sc) {
+    const lack = h - x.scrollHeight;
+    if (lack > 0) {
+      const sp = document.createElement('div');
+      sp.className = 'kspacer'; sp.style.height = `${lack}px`;
+      x.appendChild(sp);
+      setTimeout(() => { const t = x.scrollTop; sp.remove(); x.scrollTop = t; }, 600);
+    }
+    x.scrollTop = top;
+  }
+  requestAnimationFrame(() => { for (const [x, top] of sc) if (Math.abs(x.scrollTop - top) > 1) x.scrollTop = top; });
+  return r;
+}
+// Los botones + / − (puntos, niveles) no cogen el foco al pulsarlos: así el navegador no mueve la página para enseñarlo.
+document.addEventListener('mousedown', e => { if (e.button === 0 && e.target.closest && e.target.closest('.cstep button, .spstep button')) e.preventDefault(); });
 const api = window.macar;
 const { toID, leadKey } = Stats;
 

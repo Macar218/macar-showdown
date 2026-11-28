@@ -28,7 +28,7 @@ const Home = (() => {
   const H = {
     tab: TABS.some(([k]) => k === ls('msHomeTab')) ? ls('msHomeTab') : 'hoy',
     week: Season.weekOf(t0), month: t0.slice(0, 7), day: t0,
-    quick: { type: 'play', goal: '' }, add: { day: t0, type: 'play', dur: 120, goal: '' },
+    quick: { type: 'play', goal: '', dur: 120 }, more: false, add: { day: t0, type: 'play', dur: 120, goal: '' },
     reg: '', season: Season.seasonOf(t0), msg: '', imp: [],
     tf: { type: '', team: '', state: 'all', more: false } // filtros de Temporada
   };
@@ -108,46 +108,96 @@ const Home = (() => {
     const goals = { n: closed.length, ok: closed.filter(s => s.ok === true).length };
     return { err, les, toAn, goals };
   }
+  /** Nombres cortos de los tipos (la semana en pequeño de Hoy). */
+  const TSHORT = { play: 'Jugar', serious: 'Serio', tbplay: 'TB + Jugar', tb: 'TB', coach: 'Coaching', tour: 'Torneo' };
+  /** Las sesiones de un día: las que cuentan ese día y las previstas para ese día. */
+  const sessOfDay = (d, day) => d.sess.filter(s => Season.dayCount(s, d.openId) === day || (Season.stateOf(s, d.openId) === 'plan' && s.day === day));
+  /** Formulario de Hoy: tipo, duración y objetivo, con «Empezar ahora» y «Planear para hoy». */
+  function todayForm(fo, title) {
+    return `<div class="hyform"><b class="hyformt">${title}</b>
+      <div class="hmline"><label class="field">Tipo<select id="hmQType">${typeOpts(H.quick.type)}</select></label>
+        <label class="field">Duración<select id="hmQDur">${durOpts(H.quick.dur || 120)}</select></label>
+        <label class="field hmgrow">Objetivo<input id="hmQGoal" type="text" maxlength="300" value="${esc(H.quick.goal)}" placeholder="${fo.err ? esc(`Ej.: menos errores de ${fo.err.label}`) : 'Ej.: jugar 10 partidas con Trick Room y revisar las derrotas'}"></label></div>
+      <div class="row-btns"><button class="btn primary" data-hm="quick">▶ <span>Empezar ahora</span></button><button class="btn" data-hm="plantoday" title="Queda prevista para hoy: la empiezas cuando quieras">+ <span>Planear para hoy</span></button></div></div>`;
+  }
+  /** Una tarea de «Qué toca hoy»: una sesión prevista, hecha o saltada. */
+  function taskHTML(s, d, first) {
+    const st = stateX(s, d), r = Season.realMin(s, M, d.openId), id = esc(s.id);
+    const ck = st === 'plan' ? '<i class="hyck"></i>' : st === 'skip' ? '<i class="hyck skip">–</i>' : '<i class="hyck ok">✔</i>';
+    const goal = s.goal ? `<span class="hytg nolang">${esc(s.goal)}</span>` : st === 'plan' ? '<button class="clink" data-hm="edit" data-id="' + id + '">Sin objetivo: ponle uno</button>' : '';
+    const time = st === 'plan' ? (s.planMin > 0 ? `<span class="hytm">${Season.dur(s.planMin)}</span>` : '') : r.total ? `<span class="hytm"><b>${Season.dur(r.total)}</b>${s.planMin > 0 ? ` <small>/ ${Season.dur(s.planMin)}</small>` : ''}</span>` : '';
+    const res = s.ok === true ? '<b class="hmok" title="Objetivo cumplido">✔ objetivo</b>' : s.ok === false ? '<b class="hmko" title="Objetivo sin cumplir">✘ objetivo</b>' : '';
+    const btns = st === 'plan' ? `<button class="btn sm${first ? ' primary' : ''}" data-hm="start" data-id="${id}">▶ <span>Empezar</span></button><button class="btn sm ibtn" data-hm="edit" data-id="${id}" title="Cambiar la sesión">✎</button><button class="btn sm ibtn" data-hm="skip" data-id="${id}" title="Hoy no la haces: queda como saltada">⤼</button>`
+      : `<button class="btn sm ibtn" data-hm="edit" data-id="${id}" title="Ver o cambiar la sesión">✎</button>`;
+    return `<div class="hytask st-${st} t-${esc(s.type || 'play')}">${ck}<div class="hytb"><span class="hytt"><b>${typeN(s.type)}</b>${time}<i class="hmstate st-${st}">${ST[st]}</i>${res}</span>${goal}${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</div><span class="hyta">${btns}</span></div>`;
+  }
+  /** Una sesión prevista de un día que ya pasó: «La hice» (cerrarla), saltada o borrarla. */
+  function pastRow(s) {
+    const id = esc(s.id);
+    return `<div class="hytask st-plan t-${esc(s.type || 'play')} hypast"><i class="hyck"></i><div class="hytb"><span class="hytt"><b>${typeN(s.type)}</b><span class="hytm">${esc(dShort(s.day))}${s.planMin > 0 ? ` · ${Season.dur(s.planMin)}` : ''}</span></span>${s.goal ? `<span class="hytg nolang">${esc(s.goal)}</span>` : ''}</div>
+      <span class="hyta"><button class="btn sm" data-hm="close" data-id="${id}" title="La hiciste: ciérrala con el tiempo y lo que te llevas">✔ <span>La hice</span></button><button class="btn sm ibtn" data-hm="skip" data-id="${id}" title="No la hiciste: queda como saltada">⤼</button><button class="btn sm ibtn danger" data-hm="del" data-id="${id}" title="Borrar la sesión (sus partidas se quedan)">✕</button></span></div>`;
+  }
   function hoyHTML(d) {
     const t = Season.today(), wk = Season.week(Season.weekOf(t), d.sess, d.plan, M, d.openId);
     const sd = Season.study(wk.k, d.sess, d.plan, M, d.openId), lp = Season.lastPlay(d.sess, M, d.openId, t);
-    const cfg = Season.cfgOf(d.plan), cur = d.sess.find(s => s.id === d.openId), nx = Season.next(d.sess, t), past = Season.pendingPast(d.sess, t);
+    const cfg = Season.cfgOf(d.plan), cur = d.sess.find(s => s.id === d.openId), past = Season.pendingPast(d.sess, t);
     const reg = Season.regOf(d.plan, t), fo = focusData(d);
-    let sess;
+    const tod = sessOfDay(d, t).filter(s => s.id !== d.openId);
+    const plan = tod.filter(s => stateX(s, d) === 'plan'), done = tod.filter(s => stateX(s, d) !== 'plan');
+    const nx = Season.next(d.sess.filter(s => s.day !== t), t);
+    const msT = mine().filter(m => Season.dayOf(m.endedAt) === t), wT = msT.filter(m => m.result === 'win').length;
+    // La frase de arriba: qué toca ahora mismo.
+    const status = cur ? ['now', `<span>Estás en una sesión</span> <b>${typeN(cur.type)}</b>`]
+      : plan.length ? ['plan', plan.length === 1 ? `<span>Hoy tienes 1 sesión prevista</span> <b>${typeN(plan[0].type)}</b>${plan[0].planMin > 0 ? ` <span class="hytm">${Season.dur(plan[0].planMin)}</span>` : ''}` : `<span>${`Hoy tienes ${plan.length} sesiones previstas`}</span>`]
+        : done.length ? ['done', `<span>${done.length === 1 ? 'Hoy ya has hecho tu sesión' : `Hoy ya has hecho ${done.length} sesiones`}</span>`]
+          : ['free', '<span>Hoy no tienes nada previsto</span>'];
+    let now = '';
     if (cur) {
       const r = Season.realMin(cur, M, d.openId);
-      sess = `<div class="hmnow"><small>Sesión en curso</small><b>${typeN(cur.type)}</b><span class="nolang hmnowname">${esc(cur.name)}</span>
-        ${cur.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(cur.goal)}</span></p>` : ''}
+      now = `<div class="hmnow hynow"><small>Sesión en curso</small><b>${typeN(cur.type)}</b>
+        ${cur.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(cur.goal)}</span></p>` : `<button class="clink" data-hm="edit" data-id="${esc(cur.id)}">Sin objetivo: ponle uno</button>`}
         <div class="hmtimer"><span id="hmTimer">${Season.dur(r.total)}</span>${pillBar(r)}</div>
         <div class="field"><span>Ahora estás… <span class="note">(también en el menú de la izquierda)</span></span>${actBtns(cur, true)}</div>
         <div class="row-btns"><button class="btn primary" data-go="jugar">▶ <span>Ir a Jugar</span></button><button class="btn" data-hm="close" data-id="${esc(cur.id)}">Cerrar sesión</button><button class="btn sm" data-hm="edit" data-id="${esc(cur.id)}">✎ <span>Cambiar</span></button></div></div>`;
-    } else {
-      sess = `${nx ? `<div class="hmnext"><small>${nx.day === t ? 'Hoy tienes prevista' : 'Tu próxima sesión'}</small><b>${typeN(nx.type)}</b><span>${esc(dShort(nx.day))} · ${Season.dur(nx.planMin)}</span>${nx.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(nx.goal)}</span></p>` : '<p class="note">Sin objetivo: ponle uno antes de empezar (tu error más repetido o lo que toque probar).</p>'}
-        <div class="row-btns"><button class="btn primary" data-hm="start" data-id="${esc(nx.id)}">▶ <span>Empezar</span></button><button class="btn sm" data-hm="edit" data-id="${esc(nx.id)}">✎ <span>Objetivo</span></button></div></div>` : '<p class="note">No tienes ninguna sesión prevista. Planea tu semana o empieza una ahora.</p>'}
-        <div class="hmquick"><h3>Empezar una sesión ahora</h3>
-          <div class="hmline"><label class="field">Tipo<select id="hmQType">${typeOpts(H.quick.type)}</select></label>
-            <label class="field hmgrow">Objetivo<input id="hmQGoal" type="text" maxlength="300" value="${esc(H.quick.goal)}" placeholder="${fo.err ? esc(`Ej.: menos errores de ${fo.err.label}`) : 'Ej.: jugar 10 partidas con Trick Room y revisar las derrotas'}"></label>
-            <button class="btn primary" data-hm="quick">▶ <span>Empezar</span></button></div></div>`;
     }
-    const pend = past.length ? `<div class="hmpend"><b>Sin cerrar</b><span class="note">Sesiones previstas de días que ya pasaron: márcalas como hechas o saltadas.</span>${past.slice(0, 4).map(s => sessRow(s, d)).join('')}${past.length > 4 ? `<button class="btn sm" data-hmtab="semana">Ver todas</button>` : ''}</div>` : '';
+    const firstPlan = !cur && plan[0] ? plan[0].id : '';
+    const tasks = [...plan, ...done].map(s => taskHTML(s, d, s.id === firstPlan)).join('');
+    const form = !cur && !plan.length ? todayForm(fo, done.length ? '¿Otra sesión hoy?' : 'Empieza o planea una sesión para hoy') : H.more ? todayForm(fo, 'Otra sesión hoy') : '';
+    const more = (cur || plan.length) && !H.more ? '<button class="btn sm hymore" data-hm="moretoday">+ <span>Otra sesión hoy</span></button>' : '';
+    // Pendiente: lo que se quedó sin cerrar y las partidas por analizar.
+    const pend = [
+      past.length ? `<div class="hypend"><span><b>${past.length === 1 ? '1 sesión sin cerrar' : `${past.length} sesiones sin cerrar`}</b> <span class="note">de días que ya pasaron: ¿la hiciste o no?</span></span>${past.length > 1 ? '<button class="btn sm" data-hm="skippast" title="Las previstas de días que ya pasaron quedan como saltadas">⤼ <span>Todas saltadas</span></button>' : ''}</div><div class="hytasks">${past.slice(0, H.pastAll ? 60 : 3).map(s => pastRow(s)).join('')}</div>${past.length > 3 && !H.pastAll ? `<button class="btn sm hymore" data-hm="pastall">Ver todas (${past.length})</button>` : ''}` : '',
+      fo.toAn ? `<div class="hypend"><span><b>${fo.toAn === 1 ? '1 partida por analizar' : `${fo.toAn} partidas por analizar`}</b></span><button class="btn sm" data-hm="toan">🔍 <span>Analizar</span></button></div>` : ''
+    ].filter(Boolean).join('');
     const gap = lp.days != null && lp.days > cfg.gap;
-    return `<div class="hmgrid hmtoday">
-      <div class="card hmcard hmsesscard"><h2>Tu sesión</h2>${sess}${pend}</div>
-      <div class="card hmcard"><h2>Esta semana <span class="note">${esc(fd(wk.k, { day: 'numeric', month: 'short' }))} – ${esc(fd(wk.end, { day: 'numeric', month: 'short' }))}</span></h2>
+    const planned = wk.sessions.filter(s => s.planMin > 0).length;
+    const mini = `<div class="hywk">${Array.from({ length: 7 }, (_, i) => Season.addDays(wk.k, i)).map(day => {
+      const ss = sessOfDay(d, day);
+      return `<button class="hywd${day === t ? ' today' : ''}${day < t ? ' past' : ''}" data-hm="weekday" data-day="${day}" title="${esc(fd(day, { weekday: 'long', day: 'numeric', month: 'long' }))}: ${ss.length ? esc(ss.map(s => `${tt(typeN(s.type))} (${tt(ST[stateX(s, d)])})`).join(', ')) : esc(tt('sin sesiones'))}"><span class="hywdn">${esc(fd(day, { weekday: 'narrow' }))}<b>${+day.slice(8)}</b></span>${ss.map(s => { const st = stateX(s, d); return `<span class="hywc st-${st} t-${esc(s.type || 'play')}">${st === 'done' || st === 'extra' ? '✔ ' : st === 'skip' ? '– ' : st === 'open' ? '● ' : ''}${TSHORT[s.type || 'play'] || typeN(s.type)}</span>`; }).join('')}</button>`;
+    }).join('')}</div>`;
+    return `<div class="hyhead st-${status[0]}"><div class="hydate"><small>Hoy</small><b>${esc((x => x.charAt(0).toUpperCase() + x.slice(1))(fd(t, { weekday: 'long', day: 'numeric', month: 'long' })))}</b></div><p class="hystat">${status[1]}</p><span style="flex:1"></span>${msT.length ? `<button class="btn sm" data-hm="dgames" data-day="${t}" title="Tus partidas de hoy en el Dashboard">${msT.length === 1 ? '1 partida hoy' : `${msT.length} partidas hoy`} · ${wT}-${msT.length - wT}</button>` : ''}</div>
+    <div class="hmgrid hytoday">
+      <div class="card hmcard hyday"><h2>Qué toca hoy</h2>
+        ${now}
+        ${tasks ? `<div class="hytasks">${tasks}</div>` : ''}
+        ${form}${more}
+        ${!cur && !plan.length && nx ? `<p class="hynext"><small>Tu próxima sesión</small> <b>${typeN(nx.type)}</b> <span>${esc(dShort(nx.day))}${nx.planMin > 0 ? ` · ${Season.dur(nx.planMin)}` : ''}</span><button class="btn sm" data-hm="start" data-id="${esc(nx.id)}" title="Empezarla ahora">▶ <span>Empezarla ya</span></button></p>` : ''}
+        ${pend ? `<div class="hypends"><h3>Pendiente</h3>${pend}</div>` : ''}</div>
+      <div class="card hmcard hyweek"><h2>Tu semana <span class="note">${esc(fd(wk.k, { day: 'numeric', month: 'short' }))} – ${esc(fd(wk.end, { day: 'numeric', month: 'short' }))}</span></h2>
+        ${mini}
         ${progHTML(wk)}
-        <dl class="kv hmkv"><dt>Previsto</dt><dd>${hrs(wk.prevH)}${wk.target && wk.prevH < wk.target ? ' <span class="hmwarn">· menos que tu objetivo</span>' : ''}</dd>
+        <dl class="kv hmkv"><dt>Sesiones</dt><dd>${`${wk.doneN} ${wk.doneN === 1 ? 'hecha' : 'hechas'} · ${planned} ${planned === 1 ? 'prevista' : 'previstas'}`}</dd>
           <dt>Plan cumplido</dt><dd>${pctS(wk.planOk)}</dd>
           <dt>Estudio (3 semanas)</dt><dd>${lightDot(sd.real, d.plan)}${pctS(sd.real)} <span class="note">real · previsto ${pctS(sd.prev)}</span></dd>
           <dt>Días sin jugar</dt><dd class="${gap ? 'hmbad' : ''}">${lp.days == null ? '—' : lp.days}${gap ? ` <span>· más de ${cfg.gap}</span>` : ''}</dd>
           ${wk.focus ? `<dt>Foco</dt><dd>${(Season.FOCUS.find(f => f[0] === wk.focus) || ['', ''])[1]}</dd>` : ''}</dl>
         ${Season.advice(sd.prev != null ? sd.prev : sd.real, d.plan) ? `<p class="hmadv">${Season.advice(sd.prev != null ? sd.prev : sd.real, d.plan)}</p>` : ''}
         ${wk.want ? `<p class="hmwant"><small>Lo que quieres hacer</small> <span class="nolang">${esc(wk.want)}</span></p>` : ''}
-        <div class="row-btns"><button class="btn sm primary" data-hmtab="semana">Planear la semana</button><button class="btn sm" data-hmtab="cal">Calendario</button></div></div>
-      <div class="card hmcard"><h2>Tu foco</h2>
+        <div class="row-btns"><button class="btn sm primary" data-hmtab="semana">${planned ? 'Ver la semana' : 'Planear la semana'}</button><button class="btn sm" data-hmtab="cal">Calendario</button></div></div>
+      <div class="card hmcard hyfocus"><h2>Tu foco</h2>
         <div class="hmfo"><small>El error que más repites</small>${fo.err ? `<b class="hmerr">${esc(fo.err.label)}</b><span class="note">en tus últimas derrotas analizadas</span>` : '<span class="note">Aún no has analizado derrotas: en la replay, pestaña Análisis.</span>'}</div>
-        <div class="hmfo"><small>Lo que te has llevado</small>${fo.les.length ? `<ul class="hmles">${fo.les.map(x => `<li${x.id ? ` data-view="${esc(x.id)}" class="link ${x.result || ''}" title="Ver la replay"` : ''}><span class="nolang">${esc(x.text.slice(0, 200))}</span></li>`).join('')}</ul>` : '<span class="note">Cuando cierres una sesión o analices una partida, lo que te llevas sale aquí.</span>'}</div>
         <div class="hmfo"><small>Tus objetivos</small>${fo.goals.n ? `<b class="hmpred">${fo.goals.ok} / ${fo.goals.n}</b><span class="note">cumplidos en tus últimas sesiones cerradas</span>` : '<span class="note">Al cerrar una sesión, marca si cumpliste el objetivo: aquí ves cuántos cumples.</span>'}</div>
-        <div class="hmfo"><small>Por analizar</small>${fo.toAn ? `<button class="btn sm" data-hm="toan">🔍 <span>${fo.toAn === 1 ? '1 partida por analizar' : `${fo.toAn} partidas por analizar`}</span></button>` : '<span class="note">Nada pendiente.</span>'}</div></div>
+        <div class="hmfo hyles"><small>Lo que te has llevado</small>${fo.les.length ? `<ul class="hmles">${fo.les.map(x => `<li${x.id ? ` data-view="${esc(x.id)}" class="link ${x.result || ''}" title="Ver la replay"` : ''}><span class="nolang">${esc(x.text.slice(0, 200))}</span></li>`).join('')}</ul>` : '<span class="note">Cuando cierres una sesión o analices una partida, lo que te llevas sale aquí.</span>'}</div></div>
       ${reg ? `<div class="card hmcard hmregmini"><h2>Regulación</h2><b class="nolang">${esc(reg.name)}</b><span class="note">${esc(fd(reg.start, { day: 'numeric', month: 'short' }))}${reg.end ? ` – ${esc(fd(reg.end, { day: 'numeric', month: 'short' }))}` : ''}</span>${reg.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(reg.goal)}</span></p>` : ''}<div class="row-btns"><button class="btn sm" data-hmtab="temp">Temporada</button></div></div>` : ''}
     </div>
     ${H.sync ? `<p class="note hmsync">Tus partidas y replays solo están en este ordenador. <button class="btn sm" data-hm="onedrive">Usar OneDrive</button> para verlas también en tus otros ordenadores.</p>` : ''}
@@ -414,6 +464,7 @@ const Home = (() => {
 
   /* ---------- acciones ---------- */
   async function startSession(id) {
+    H.more = false;
     const cur = SET.sessionId && (await Sess.current());
     if (cur && cur.id !== id && cur.state !== 'done') {
       if (!confirm(`Tienes abierta «${cur.name}». ¿Cerrarla y empezar esta? (La puedes cerrar con sus datos después en Semana.)`)) return;
@@ -444,9 +495,21 @@ const Home = (() => {
     const k = b.dataset.hm, id = b.dataset.id;
     if (k === 'start') await startSession(id);
     else if (k === 'quick') {
-      const s = await Sess.create({ type: H.quick.type, goal: H.quick.goal, planned: false }, false);
-      H.quick.goal = '';
+      const s = await Sess.create({ type: H.quick.type, goal: H.quick.goal, day: Season.today(), planMin: +H.quick.dur || 120 }, false);
+      H.quick.goal = ''; H.more = false;
       await startSession(s.id);
+    } else if (k === 'plantoday') {
+      await Sess.create({ type: H.quick.type, goal: H.quick.goal, day: Season.today(), planMin: +H.quick.dur || 120 }, false);
+      H.quick.goal = ''; H.more = false; paint();
+    } else if (k === 'pastall') { H.pastAll = true; paint(); }
+    else if (k === 'skippast') {
+      const d = await data(), pl = Season.pendingPast(d.sess, Season.today());
+      if (!pl.length || !confirm(pl.length === 1 ? '¿Marcar como saltada la sesión sin cerrar?' : `¿Marcar como saltadas las ${pl.length} sesiones sin cerrar?`)) return;
+      for (const s of pl) await Sess.update(s.id, { state: 'skip' });
+      paint();
+    } else if (k === 'moretoday') { H.more = true; paint(); setTimeout(() => { const g = $('#hmQGoal'); if (g) g.focus(); }, 0); }
+    else if (k === 'weekday') {
+      H.week = Season.weekOf(b.dataset.day); H.add.day = b.dataset.day; H.tab = 'semana'; ls('msHomeTab', H.tab); H.msg = ''; paint();
     } else if (k === 'add') {
       const goal = H.add.goal;
       await Sess.create({ type: H.add.type, goal, day: H.add.day, planMin: +H.add.dur || 120 }, false);
@@ -528,6 +591,7 @@ const Home = (() => {
   function onChange(e) {
     const t = e.target;
     if (t.id === 'hmQType') H.quick.type = t.value;
+    else if (t.id === 'hmQDur') H.quick.dur = +t.value;
     else if (t.id === 'hmADay') H.add.day = t.value;
     else if (t.id === 'hmAType') H.add.type = t.value;
     else if (t.id === 'hmADur') H.add.dur = +t.value;

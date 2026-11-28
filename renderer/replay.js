@@ -36,10 +36,8 @@ const Viewer = (() => {
         <select id="rvSpeed" title="Velocidad">${SPEEDS.map(([k, l]) => `<option value="${k}"${k === V.speed ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <button class="btn sm" data-rv="side" title="Ver la partida desde el otro lado">⇄ Lados</button>
         <button class="btn sm${V.log ? ' on' : ''}" data-rv="log" id="rvLogBtn" title="El registro de Showdown al lado del combate (Ctrl+L)">📜 Registro</button>
-        <button class="btn sm rvpredbtn" data-rv="pred" id="rvPredBtn" title="Modo predicción: la replay se para al empezar cada turno, apuntas qué harías tú y qué hará el rival, y luego lo ves">🎯 Predecir</button>
         <button class="btn sm ibtn mute" data-rv="mute" id="rvMute"></button>
       </div>
-      <div class="rvpred hide" id="rvPred"></div>
       <div class="rvlow"><div class="rvtx nolang" id="rvTx">${txHTML()}</div>
       <div class="rvnotes">
         <div class="rvnhead"><h3 title="Pulsa una línea que empiece por [T5] para saltar a ese turno">Notas</h3><button class="btn sm primary" id="rvMark">+ Nota en el turno 0</button><span class="rvlegend"><i class="bad">${tt('Rojo: mal hecho', 'Red: done badly')}</i><i class="good">${tt('Verde: bien hecho', 'Green: done well')}</i></span><span style="flex:1"></span><span class="note" id="rvSaved"></span></div>
@@ -339,18 +337,29 @@ const Viewer = (() => {
       }
       if (!window.__msTip) {
         window.__msTip = true;
+        // La ficha de Showdown (.tooltip) crece hacia arriba desde #tooltipwrapper: se mide la ficha (no su caja, que mide 0)
+        // y se mueve la caja lo justo para que quepa entera; si no cabe, se ve la parte de arriba (nombre, objeto, habilidad).
         const clamp = () => {
-          const t = document.querySelector('#tooltipwrapper'), inner = t && t.firstElementChild;
-          if (!inner) return;
-          const zz = parseFloat(document.body.style.zoom) || 1, vw = innerWidth / zz, vh = innerHeight / zz;
-          const tw = inner.offsetWidth, th = inner.offsetHeight;
-          let x = parseFloat(t.style.left) || 0, y = parseFloat(t.style.top) || 0;
-          if (x + tw > vw - 4) x = Math.max(2, vw - tw - 4);
-          if (y + th > vh - 4) y = Math.max(2, vh - th - 4);
-          t.style.left = x + 'px'; t.style.top = y + 'px';
+          const t = document.querySelector('#tooltipwrapper'), tip = t && (t.querySelector('.tooltip') || t.firstElementChild);
+          if (!tip) return;
+          const r = tip.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          const zz = parseFloat(document.body.style.zoom) || 1;
+          let dx = 0, dy = 0;
+          if (r.right > innerWidth - 3) dx = innerWidth - 3 - r.right;
+          if (r.left + dx < 3) dx = 3 - r.left;
+          if (r.bottom > innerHeight - 3) dy = innerHeight - 3 - r.bottom;
+          if (r.top + dy < 3) dy = 3 - r.top;
+          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+          t.style.left = ((parseFloat(t.style.left) || 0) + dx / zz) + 'px';
+          t.style.top = ((parseFloat(t.style.top) || 0) + dy / zz) + 'px';
         };
-        document.addEventListener('mouseover', () => setTimeout(clamp, 0), true);
-        document.addEventListener('mousemove', () => setTimeout(clamp, 0), true);
+        const later = () => { setTimeout(clamp, 0); requestAnimationFrame(clamp); };
+        document.addEventListener('mouseover', later, true);
+        document.addEventListener('mousemove', later, true);
+        new MutationObserver(later).observe(document.body, { childList: true, subtree: false });
+        const tw0 = document.querySelector('#tooltipwrapper');
+        if (tw0) new MutationObserver(later).observe(tw0, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
       }
       return z; })()`);
   }
@@ -457,88 +466,6 @@ const Viewer = (() => {
     save();
   }
 
-  /*
-   * ---------- modo predicción ----------
-   * La replay se para al empezar cada turno (sin ver lo que viene: la transcripción se esconde desde ese turno).
-   * Escribes qué harías tú y qué esperas del rival; «Ver el turno» lo enseña y dices si acertaste. Cada predicción
-   * queda en las notas como «[T5] 🎯 ✔ lo que escribiste» (✔ acerté, ≈ a medias, ✘ fallé), igual en los dos idiomas.
-   */
-  function predPaint() {
-    const el = document.querySelector('#rvPred'), b = document.querySelector('#rvPredBtn');
-    if (b) { b.classList.toggle('primary', !!V.pred); b.textContent = V.pred ? tt('🎯 Salir de predecir', '🎯 Stop predicting') : tt('🎯 Predecir', '🎯 Predict'); }
-    // La transcripción, solo hasta lo que ya has visto.
-    const upto = V.pred ? (V.pred.stage === 'rate' ? V.pred.turn : V.pred.turn - 1) : Infinity;
-    document.querySelectorAll('#rvTx .txturn').forEach(t => { t.hidden = +t.dataset.txt > upto; });
-    if (!el) return;
-    el.classList.toggle('hide', !V.pred);
-    if (!V.pred) { el.innerHTML = ''; return; }
-    const P0 = V.pred, last = V.s.turns || 0;
-    const score = P0.n ? `<span class="note">${tt('Aciertos', 'Hits')}: <b>${P0.ok + P0.half / 2}</b> / ${P0.n}</span>` : '';
-    if (P0.turn > last) {
-      el.innerHTML = `<b>🎯 ${tt('Fin de la partida', 'End of the match')}</b>${score}<span style="flex:1"></span><button class="btn sm" data-pred="exit">${tt('Salir', 'Exit')}</button>`;
-      return;
-    }
-    el.innerHTML = P0.stage === 'ask'
-      ? `<div class="rvpredq"><b>🎯 ${tt('Turno', 'Turn')} ${P0.turn}</b><span class="note">${tt('¿Qué harías tú? ¿Y el rival? Escríbelo antes de verlo (Intro).', 'What would you do? And the rival? Write it before seeing it (Enter).')}</span></div>
-        <textarea id="rvPredTxt" rows="2" maxlength="400" placeholder="${tt('Ej.: Protect con Incineroar y Heat Wave; el rival hará Fake Out a Charizard', 'E.g.: Protect with Incineroar and Heat Wave; the rival will Fake Out Charizard')}">${esc(P0.txt)}</textarea>
-        <div class="row-btns"><button class="btn sm primary" data-pred="show">${tt('Ver el turno', 'Show the turn')}</button><button class="btn sm" data-pred="skip">${tt('Saltar este turno', 'Skip this turn')}</button>${score}<span style="flex:1"></span><button class="btn sm" data-pred="exit">${tt('Salir', 'Exit')}</button></div>`
-      : `<div class="rvpredq"><b>🎯 ${tt('Turno', 'Turn')} ${P0.turn}</b><span class="note">${tt('Tu predicción', 'Your prediction')}:</span> <span class="nolang rvpredyou">${esc(P0.txt || '—')}</span></div>
-        <div class="row-btns"><span class="note">${tt('Mira lo que pasó en la transcripción. ¿Acertaste?', 'Look at what happened in the transcript. Did you get it right?')}</span><button class="btn sm rvp-ok" data-pred="ok">✔ ${tt('Acerté', 'Right')}</button><button class="btn sm rvp-half" data-pred="half">≈ ${tt('A medias', 'Half')}</button><button class="btn sm rvp-ko" data-pred="ko">✘ ${tt('Fallé', 'Wrong')}</button>${score}<span style="flex:1"></span><button class="btn sm" data-pred="exit">${tt('Salir', 'Exit')}</button></div>`;
-    if (P0.stage === 'ask') { const t = el.querySelector('#rvPredTxt'); if (t) setTimeout(() => t.focus(), 0); }
-  }
-  async function predGo(n) {
-    V.pred.turn = n; V.pred.stage = 'ask'; V.pred.txt = '';
-    await run(`(Replays.battle.pause(), Replays.battle.seekTurn(${n}), 1)`);
-    await poll();
-    predPaint();
-  }
-  function predToggle() {
-    if (!V.ready) return;
-    if (V.pred) { V.pred = null; predPaint(); return; }
-    V.pred = { turn: 1, stage: 'ask', txt: '', n: 0, ok: 0, half: 0 };
-    predGo(Math.max(1, V.turn || 1));
-  }
-  async function predAct(k) {
-    const P0 = V.pred;
-    if (!P0) return;
-    if (k === 'exit') { V.pred = null; predPaint(); return; }
-    if (k === 'skip') { predGo(P0.turn + 1); return; }
-    if (k === 'show') {
-      const t = document.querySelector('#rvPredTxt'); if (t) P0.txt = t.value;
-      P0.stage = 'rate';
-      // Se ve el turno entero (hasta el principio del siguiente) y su transcripción.
-      await run(`(Replays.battle.seekTurn(${P0.turn}), Replays.battle.play(), 1)`);
-      predPaint(); waitTurn(P0.turn + 1);
-      return;
-    }
-    const sym = { ok: '✔', half: '≈', ko: '✘' }[k];
-    if (!sym) return;
-    P0.n++; if (k === 'ok') P0.ok++; if (k === 'half') P0.half++;
-    const txt = String(P0.txt || '').trim().replace(/\s*\n\s*/g, ' ');
-    if (txt) {
-      const line = `[T${P0.turn}] 🎯 ${sym} ${txt}`;
-      const L = V.notes ? V.notes.split('\n') : [];
-      let at = L.length;
-      for (let i = L.length - 1; i >= 0; i--) { const m = L[i].match(/^\s*\[T(\d+)\]/); if (m && +m[1] > P0.turn) at = i; else if (m) break; }
-      L.splice(at, 0, line);
-      V.notes = L.join('\n').replace(/\n+$/, '');
-      const ta = document.querySelector('#rvNotes');
-      if (ta) { ta.value = V.notes; NoteHL.sync(ta); }
-      save();
-    }
-    predGo(P0.turn + 1);
-  }
-  /** Para la replay al llegar al principio del turno n (o al final). */
-  function waitTurn(n) {
-    const id = V.id;
-    const t = setInterval(async () => {
-      if (!V || V.id !== id || !V.pred) { clearInterval(t); return; }
-      const st = await run('[Replays.battle.turn, Replays.battle.atQueueEnd]');
-      if (!st) return;
-      if (st[0] >= n || st[1]) { clearInterval(t); await run(`(Replays.battle.pause(), ${st[0] >= n ? `Replays.battle.seekTurn(${n})` : '0'}, 1)`); poll(); }
-    }, 250);
-  }
-
   async function open(id) {
     const m = await api.get(id);
     if (!m) return;
@@ -582,9 +509,7 @@ const Viewer = (() => {
     else if (d.rv === 'prev') run('Replays.battle.seekBy(-1)').then(poll);
     else if (d.rv === 'next') run('Replays.battle.seekBy(1)').then(poll);
     else if (d.rv === 'side') run('Replays.battle.switchViewpoint()');
-    else if (d.rv === 'pred') predToggle();
     else if (d.rv === 'log') toggleLog();
-    else if (d.pred) predAct(d.pred);
     else if (d.rvturn != null) run(`Replays.battle.seekTurn(${+d.rvturn})`).then(poll);
     else if (d.rv === 'mute') { muted = !muted; applyMute(); }
     else if (d.rvotsopen) { V.otsOpen = V.otsOpen === false; try { localStorage.setItem('msRvOts', V.otsOpen ? '1' : '0'); } catch (e) { /* nada */ } document.querySelector('#rvOts').innerHTML = otsHTML(); document.querySelector('#rvWrap .rv').classList.toggle('sidehid', !V.otsOpen); }
@@ -639,8 +564,6 @@ const Viewer = (() => {
   });
   document.addEventListener('input', e => { if (V && e.target.id === 'rvLesson') { V.review.lesson = e.target.value; saveReview(); } });
   document.addEventListener('input', e => { if (V && e.target.id === 'rvAddTxt') V.add.text = e.target.value; });
-  document.addEventListener('input', e => { if (V && V.pred && e.target.id === 'rvPredTxt') V.pred.txt = e.target.value; });
-  document.addEventListener('keydown', e => { if (V && V.pred && e.target.id === 'rvPredTxt' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); predAct('show'); } });
   // Intro en el texto: añadirla (con Mayús+Intro se sigue escribiendo; al añadirla queda en una línea).
   document.addEventListener('keydown', e => { if (V && e.target.id === 'rvAddTxt' && e.key === 'Enter' && (e.ctrlKey || !e.shiftKey)) { e.preventDefault(); addTag(); } });
   document.addEventListener('input', e => { if (V && e.target.id === 'rvNotes') { V.notes = e.target.value; V.caret = e.target.selectionStart; save(); } });

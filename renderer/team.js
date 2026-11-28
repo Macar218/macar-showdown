@@ -1,6 +1,6 @@
 'use strict';
 /* Macar Showdown · Teambuilder: tus equipos, el equipo con el que juegas y su análisis. */
-/* global P, DB, api, $, $$, esc, spr, closeModal, VIEWS, show, Calc, SET, newId, Sess */
+/* global P, DB, api, $, $$, esc, spr, closeModal, VIEWS, show, Calc, SET, newId, Sess, keepScroll */
 
 const Team = (() => {
   const T = { id: null, msg: '' };
@@ -163,8 +163,7 @@ const Team = (() => {
     const S = sets(team);
     const tmp = document.createElement('div');
     tmp.innerHTML = tabs(S) + editor(S);
-    tb.replaceWith(tmp.children[0]);
-    $('#v-equipo .tbed').replaceWith(tmp.children[0]);
+    keepScroll(ed, () => { tb.replaceWith(tmp.children[0]); ed.replaceWith(tmp.children[0]); });
     T.live = null;
   }
   /** Solo la lista del buscador de movimientos (el cuadro de texto no pierde el foco). */

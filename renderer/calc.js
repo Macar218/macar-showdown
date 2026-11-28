@@ -6,7 +6,7 @@
  * - La de la página Calculadora es para estudiar: tus equipos, Mi PC, el Teambuilder y los rivales de tus partidas.
  * Las dos tienen Daño (estilo calculadora de Showdown), Multicalc y Árbol.
  */
-/* global P, DB, api, $, esc, spr, sprBack, closeModal, Multi, show, SET, M, fmtDate, Team, Sess, Calc */
+/* global P, DB, api, $, esc, spr, sprBack, closeModal, Multi, show, SET, M, fmtDate, Team, Sess, Calc, keepScroll */
 
 const CalcParts = (() => {
   const { toID, WEATHERS, TERRAINS } = P;
@@ -472,8 +472,10 @@ function makeCalc(cfg) {
   function render() {
     const el = root();
     if (!el) return;
-    const keepScroll = el.scrollTop;
     P.datalists();
+    keepScroll(el, () => paintInto(el));
+  }
+  function paintInto(el) {
     const back = S.tab === 'dmg' ? '' : '<button class="btn sm" data-ctab="dmg" title="Volver a la pestaña Daño">← Daño</button>';
     el.innerHTML = `${topHTML()}
       ${LIVE ? strip('me') + strip('foe') : sprRow()}
@@ -486,7 +488,6 @@ function makeCalc(cfg) {
         </div>`}</div>
       ${S.tab === 'dmg' ? '' : fieldBox()}
       <p class="note usage cusage">${esc(usageMsg)}</p>`;
-    el.scrollTop = keepScroll;
   }
   /** Saca un Pokémon de la fila al campo: si ya está, lo elige; si no, ocupa el hueco libre o sustituye al elegido. */
   function toArena(side, i) {
