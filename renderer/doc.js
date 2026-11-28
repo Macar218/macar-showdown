@@ -764,5 +764,5 @@ const Doc = (() => {
   }
 
   VIEWS.doc = render;
-  return { render, generate, putMatchups };
+  return { render, generate, putMatchups, teamId: () => V.teamId };
 })();

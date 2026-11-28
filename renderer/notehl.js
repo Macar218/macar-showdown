@@ -10,10 +10,27 @@ const NoteHL = (() => {
   const RX = /^(\s*\[T\d+\](?:[^:\n]*:)?)(.*)$/i;
   // Notas de análisis («[T5] Macro: …» o «Macro: …»): en rojo lo mal hecho y en verde lo bien hecho, la línea entera.
   const tag = l => (typeof Stats !== 'undefined' && Stats.tagOf ? Stats.tagOf(l) : null);
+  /*
+   * Tres partes: la marca («[T4] Team Preview:»), lo que pasó («Garchomp · Dragon Claw → Rillaboom — ») y lo que
+   * escribes tú (en rojo o verde, subrayado, sin fondo). Nada en negrita: cambiaría el ancho y el cursor no cuadraría.
+   */
+  const SEP = ' — ';
+  const body = (t, cls) => {
+    const j = t.indexOf(SEP);
+    const mine = x => (x ? `<span class="nhltx${cls ? ` ${cls}` : ''}">${esc(x)}</span>` : '');
+    return j >= 0 ? `<span class="nhlact">${esc(t.slice(0, j + SEP.length))}</span>${mine(t.slice(j + SEP.length))}` : cls ? mine(t) : esc(t);
+  };
+  const TURN = /^(\s*\[T\d+\]\s*)(.*)$/i;
   function paint(text) {
     return String(text || '').split('\n').map(l => {
       const a = tag(l);
-      if (a) { const i = l.indexOf(':') + 1; return `<span class="nhlan ${a.good ? 'good' : 'bad'}"><span class="nhlak">${esc(l.slice(0, i))}</span>${esc(l.slice(i))}</span>`; }
+      if (a) {
+        const i = l.indexOf(':') + 1, head = l.slice(0, i), tm = head.match(TURN), cls = a.good ? 'good' : 'bad';
+        return `${tm ? `<span class="nhltag">${esc(tm[1])}</span>` : ''}<span class="nhlk ${cls}">${esc(tm ? tm[2] : head)}</span>${body(l.slice(i), cls)}`;
+      }
+      // Un comentario sobre una acción, sin mal ni bien hecho: «[T4] Garchomp · Dragon Claw → Rillaboom — texto».
+      const tm = l.match(TURN);
+      if (tm && tm[2].includes(SEP)) return `<span class="nhltag">${esc(tm[1])}</span>${body(tm[2], 'plain')}`;
       const m = l.match(RX);
       return m ? `<span class="nhltag">${esc(m[1])}</span>${esc(m[2])}` : esc(l);
     }).join('\n') + '\n';

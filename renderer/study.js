@@ -140,5 +140,5 @@ const Study = (() => {
 
   document.addEventListener('change', e => { if (e.target.id === 'stTeam') { V.id = e.target.value; render(); } });
   VIEWS.estudio = render;
-  return { render };
+  return { render, teamId: () => V.id };
 })();

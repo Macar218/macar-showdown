@@ -39,11 +39,15 @@ const Dash = (() => {
   function filtersHTML(base) {
     const o = Stats.options(base);
     const r = Stats.compute(base);
-    const opts = (list, cur) => { const l = cur && !list.includes(cur) ? [cur, ...list] : list; return l.map(v => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(v)}</option>`).join(''); };
-    const sel = (key, label, groups) => `<label class="field">${label}<select data-fs="${key}"><option value="">Cualquiera</option>${groups.map(([g, list]) => (list.length ? (g ? `<optgroup label="${g}">${opts(list, F[key])}</optgroup>` : opts(list, F[key])) : '')).join('')}</select></label>`;
+    // Cada filtro admite varias opciones: el desplegable añade una y cada una sale como ficha con × para quitarla.
+    const fl = Stats.fList;
+    const chips = (key, name) => fl(F[key]).map(v => `<button class="dfchip" data-fx="${key}" data-val="${esc(v)}" title="Quitar este filtro"><span class="${name ? '' : 'nolang'}">${esc(name ? name(v) : v)}</span> ×</button>`).join('');
+    const opts = (list, key) => list.filter(v => !fl(F[key]).includes(v)).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    const sel = (key, label, groups, tip) => `<div class="field dfmulti">${label}<select data-fm="${key}"${tip ? ` title="${tip}"` : ''}><option value="">${fl(F[key]).length ? '+ Añadir…' : 'Cualquiera'}</option>${groups.map(([g, list]) => (list.length ? (g ? `<optgroup label="${g}">${opts(list, key)}</optgroup>` : opts(list, key)) : '')).join('')}</select>${fl(F[key]).length ? `<span class="dfchips">${chips(key)}</span>` : ''}</div>`;
     const seg = (key, list) => `<div class="seg" role="group">${list.map(([v, l]) => `<button data-f="${key}" data-val="${v}" aria-pressed="${String(F[key]) === String(v)}">${l}</button>`).join('')}</div>`;
     const dstr = t => (t ? new Date(t).toISOString().slice(0, 10) : '');
-    const any = F.result !== 'all' || F.days || F.lead || F.back || F.rival || F.oppLead || F.minElo || F.mark || F.why;
+    const any = F.result !== 'all' || F.days || F.minElo || ['lead', 'back', 'rival', 'oppLead', 'mark', 'why'].some(k => fl(F[k]).length);
+    const wName = k => { const w = Stats.ALL.find(x => x.k === k); return w ? (EN() ? w.en : w.es) : k; };
     const MK = [['', 'Cualquiera'], ['notes', 'Con notas'], ['analyze', 'Por analizar'], ['analyzed', 'Ya analizadas'], ['good', 'Buenas'], ['meh', 'Indiferentes'], ['bad', 'Malas'], ['none', 'Sin marcar']];
     return `<div class="filters dfil">
       <div class="field">Resultado${seg('result', [['all', 'Todas'], ['win', 'Victorias'], ['loss', 'Derrotas']])}</div>
@@ -51,10 +55,10 @@ const Dash = (() => {
       ${F.days === -1 ? `<div class="field">Desde<input type="date" data-fdate="from" value="${dstr(F.from)}"></div><div class="field">Hasta<input type="date" data-fdate="to" value="${dstr(F.to ? F.to - 86399999 : 0)}"></div>` : ''}
       ${sel('lead', 'Tu lead', [[EN() ? 'One Pokémon' : 'Un Pokémon', o.leadMons], [EN() ? 'Pair' : 'Pareja', o.leads]])}
       ${sel('back', 'Tu reserva', [['', o.backs]])}
-      ${sel('rival', 'Rival con', [['', o.rivals]])}
+      ${sel('rival', 'Rival con', [['', o.rivals]], 'Con varios: rivales que tenían todos los que elijas')}
       ${sel('oppLead', 'Lead rival', [[EN() ? 'One Pokémon' : 'Un Pokémon', o.oppLeads], [EN() ? 'Pair' : 'Pareja', r.oppLeads.map(x => x.key)]])}
-      <label class="field">Marcas<select data-fs="mark" title="Tus marcas y notas de cada partida">${MK.map(([v, l]) => `<option value="${v}"${(F.mark || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="field">Motivo<select data-fs="why" title="Por qué fue así, según tu análisis (en el visor) o tus notas «[T5] Macro: …»"><option value="">Cualquiera</option>${[[EN() ? 'Done badly' : 'Mal hecho', Stats.WHY], [EN() ? 'Done well' : 'Bien hecho', Stats.GOOD]].map(([g, L]) => `<optgroup label="${g}">${L.map(w => `<option value="${w.k}"${F.why === w.k ? ' selected' : ''}>${EN() ? w.en : w.es}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <div class="field dfmulti">Marcas<select data-fm="mark" title="Tus marcas y notas de cada partida"><option value="">${fl(F.mark).length ? '+ Añadir…' : 'Cualquiera'}</option>${MK.slice(1).filter(([v]) => !fl(F.mark).includes(v)).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>${fl(F.mark).length ? `<span class="dfchips">${fl(F.mark).map(v => `<button class="dfchip" data-fx="mark" data-val="${esc(v)}" title="Quitar este filtro"><span>${(MK.find(x => x[0] === v) || [v, v])[1]}</span> ×</button>`).join('')}</span>` : ''}</div>
+      <div class="field dfmulti">Motivo<select data-fm="why" title="Por qué fue así, según tu análisis (en el visor) o tus notas «[T5] Macro: …»"><option value="">${fl(F.why).length ? '+ Añadir…' : 'Cualquiera'}</option>${[[EN() ? 'Done badly' : 'Mal hecho', Stats.WHY], [EN() ? 'Done well' : 'Bien hecho', Stats.GOOD]].map(([g, L]) => `<optgroup label="${g}">${L.filter(w => !fl(F.why).includes(w.k)).map(w => `<option value="${w.k}">${EN() ? w.en : w.es}</option>`).join('')}</optgroup>`).join('')}</select>${fl(F.why).length ? `<span class="dfchips">${fl(F.why).map(k => `<button class="dfchip" data-fx="why" data-val="${esc(k)}" title="Quitar este filtro"><span class="nolang">${esc(wName(k))}</span> ×</button>`).join('')}</span>` : ''}</div>
       <label class="field">ELO mín.<input type="number" class="delo" data-fn="minElo" min="0" max="3000" step="50" placeholder="—" value="${F.minElo || ''}" title="Solo partidas contra rivales con este ELO o más"></label>
       ${any ? '<button class="btn sm ibtn dfx" data-fclear="1" title="Quitar filtros">✕</button>' : ''}
     </div>`;
@@ -331,7 +335,7 @@ const Dash = (() => {
     const unknown = M.length - Stats.usable(M).length;
     // En Partidas, con el filtro de marcas se ve el Bo3 entero si alguna de sus partidas cumple.
     let games = ms;
-    if (F.mark) {
+    if (Stats.fList(F.mark).length) {
       const all = Stats.filter(M, { ...F, ids, mark: '' }), hit = new Set(ms.map(s => s.id));
       games = groupBo3(all).filter(g => g.games.some(s => hit.has(s.id))).flatMap(g => g.games);
     }
@@ -357,6 +361,7 @@ const Dash = (() => {
     if (d.fwhy) { F.why = d.fwhy; F.result = 'loss'; D.tab = 'games'; D.shown = 150; paint(); return; }
     if (d.dmore) { D.shown += 300; paint(); return; }
     if (d.dtab) { D.shown = 150; D.tab = d.dtab; try { localStorage.setItem('msDashTab', D.tab); } catch (x) { /* nada */ } $('#v-dash').scrollTop = 0; paint(); return; }
+    if (d.fx) { const l = Stats.fList(F[d.fx]).filter(v => v !== d.val); F[d.fx] = l.length ? l : ''; paint(); return; }
     if (d.dcal) { F.days = F.days === -1 ? 0 : -1; if (F.days !== -1) { F.from = 0; F.to = 0; } paint(); return; }
     if (d.frival) { F.rival = d.frival; paint(); return; }
     if (d.flead) { F.lead = d.flead; paint(); return; }
@@ -368,6 +373,8 @@ const Dash = (() => {
   });
   $('#v-dash').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.set) openSet(e.target.dataset.set.split(',')); });
   $('#v-dash').addEventListener('change', e => {
+    const fm = e.target.dataset && e.target.dataset.fm;
+    if (fm) { const v = e.target.value; if (v) { const l = Stats.fList(F[fm]); F[fm] = l.includes(v) ? l : [...l, v]; } paint(); return; }
     if (e.target.id === 'rvFind') {
       const v = e.target.value.trim().toLowerCase(), base = Stats.usable(M);
       const all = Stats.compute(base).oppPreview.map(x => x.key);

@@ -13,8 +13,12 @@
   /** Solo cuentan las partidas en las que sé quién soy y que han terminado. */
   const usable = ms => ms.filter(s => s.me && s.result);
 
+  /** Un filtro puede tener una opción o varias (lista). */
+  const fList = v => (Array.isArray(v) ? v.filter(Boolean) : v ? [v] : []);
+  const markOk = (s, m) => { const mk = s.mark || {}; return m === 'notes' ? !!String(s.notes || '').trim() : m === 'analyze' ? mk.a === true : m === 'analyzed' ? mk.a === 'done' : m === 'none' ? !(mk.r || mk.a) : mk.r === m; };
   function filter(ms, f = {}) {
     const now = Date.now();
+    const anyOf = (v, ok) => { const l = fList(v); return !l.length || l.some(ok); };
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
     return usable(ms).filter(s => {
       if (f.result && f.result !== 'all' && s.result !== f.result) return false;
@@ -25,21 +29,19 @@
       const me = mine(s), op = theirs(s);
       // Lead: un Pokémon («Garchomp») o una pareja («Garchomp + Kingambit»).
       const inLead = (leads, v) => (v.includes(' + ') ? leadKey(leads) === v : leads.includes(v));
-      if (f.lead && !inLead(me.leads, f.lead)) return false;
-      if (f.back && !(me.brought.includes(f.back) && !me.leads.includes(f.back))) return false;
-      if (f.rival && !op.preview.includes(f.rival) && !op.brought.includes(f.rival)) return false;
-      if (f.oppLead && !inLead(op.leads, f.oppLead)) return false;
+      // Varias opciones: vale cualquiera de ellas; en «Rival con», el rival tenía todos los que elijas.
+      if (!anyOf(f.lead, v => inLead(me.leads, v))) return false;
+      if (!anyOf(f.back, v => me.brought.includes(v) && !me.leads.includes(v))) return false;
+      if (!fList(f.rival).every(v => op.preview.includes(v) || op.brought.includes(v))) return false;
+      if (!anyOf(f.oppLead, v => inLead(op.leads, v))) return false;
       if (f.minElo && !(op.rating >= f.minElo)) return false;
       if (f.team && f.teamOf && f.teamOf(s) !== f.team) return false;
       if (f.session && f.session !== 'all' && (s.session || '-') !== f.session) return false;
       if (f.from && s.endedAt < f.from) return false;
       if (f.to && s.endedAt > f.to) return false;
       // Marcas: con notas, para analizar, buena, indiferente o mala.
-      if (f.why && !whyOf(s).has(f.why)) return false;
-      if (f.mark) {
-        const mk = s.mark || {};
-        if (f.mark === 'notes' ? !String(s.notes || '').trim() : f.mark === 'analyze' ? mk.a !== true : f.mark === 'analyzed' ? mk.a !== 'done' : f.mark === 'none' ? !!(mk.r || mk.a) : mk.r !== f.mark) return false;
-      }
+      if (fList(f.why).length) { const w = whyOf(s); if (!fList(f.why).some(k => w.has(k))) return false; }
+      if (!anyOf(f.mark, m => markOk(s, m))) return false;
       return true;
     });
   }
@@ -362,5 +364,5 @@
     return { total: L.length, done, n, lessons };
   }
 
-  return { toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount };
+  return { toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
 });

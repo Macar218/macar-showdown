@@ -114,6 +114,11 @@ function hubBar(v) {
 function show(v) {
   if (W2 && v === 'jugar') v = 'dash'; // Showdown solo en la ventana principal
   if (v === 'hub') { v = 'miequipo'; try { const t = localStorage.getItem('msHubTab'); if (isHub(t)) v = t; } catch (e) { /* nada */ } }
+  // De Equipo a la Calculadora: con el equipo que tenías elegido en esa pestaña (no el primero de la lista).
+  if (v === 'calc' && isHub(VIEW) && typeof CalcStudy !== 'undefined') {
+    const id = VIEW === 'equipo' || VIEW === 'opt' ? Team.teamId() : VIEW === 'estudio' ? Study.teamId() : VIEW === 'doc' ? Doc.teamId() : SET.teamId;
+    if (id) CalcStudy.followTeam(id);
+  }
   VIEW = v;
   hubBar(v);
   $$('.nav [data-v]').forEach(b => b.setAttribute('aria-current', (b.dataset.hub ? isHub(v) : b.dataset.v === v) ? 'page' : 'false'));
@@ -366,6 +371,8 @@ async function openSet(ids, opts) {
     <label class="field finalnote" style="margin-top:12px">Notas finales<textarea id="bo3Note" rows="3" placeholder="Para cerrar: qué funcionó, qué cambiar la próxima vez…">${esc(notes[key] || '')}</textarea></label>
     <p class="note" id="bo3Saved" style="margin-top:6px"></p>`;
   $('#modal').classList.remove('hide');
+  // Las notas con sus colores (marca de turno, acción y lo tuyo), como al escribirlas.
+  if (typeof NoteHL !== 'undefined') $$('#modalBox [data-rnote]').forEach(t => NoteHL.wrap(t));
   $('#mClose').onclick = closeModal;
   const box = $('#modalBox');
   box.oninput = e => {
@@ -493,6 +500,7 @@ async function openDetail(id, back) {
     <label class="field">Notas de la partida<textarea id="mNotes" placeholder="Qué viste del rival, errores, ideas para la próxima…">${esc(m.notes || '')}</textarea></label>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><span class="note" id="mSaved"></span><button class="btn danger" id="mDel">Borrar partida</button></div>`;
   $('#modal').classList.remove('hide');
+  if (typeof NoteHL !== 'undefined') NoteHL.wrap($('#mNotes'));
   $('#mClose').onclick = closeModal;
   $('#mView').onclick = () => Viewer.open(id);
   if ($('#mReplay')) $('#mReplay').onclick = () => api.openExternal(s.replay);

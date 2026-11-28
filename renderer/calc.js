@@ -859,6 +859,8 @@ function makeCalc(cfg) {
   return {
     init, tick: () => tick(true), render, load, reloadTeams, state: api_state,
     setOpen(v) { const was = S.open; S.open = v; if (v && !was) { lastHash = ''; tick(true); } },
+    /** Vienes de Equipo: «Tu equipo» pasa a ser el que tenías elegido allí (si ya lo era, no se toca nada). */
+    followTeam(id) { if (LIVE || !id) return; followSet = false; if (S.meMode !== 'free' && S.teamMe === id) return; S.meMode = 'team'; S.teamMe = id; S.hide.me = []; S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); },
     setTeams(me, foe) { if (me !== undefined) { S.teamMe = me; S.hide.me = []; } if (foe !== undefined && !LIVE) { S.teamFoe = foe; S.manual.foe = []; S.hide.foe = []; } S.edits = { me: {}, foe: {} }; persist(); lastHash = ''; tick(true); },
     showRivals(sets) { if (LIVE) return; S.teamFoe = ''; S.manual.foe = sets.map(m => ({ ...m, hp: 100, boosts: {} })); S.edits.foe = {}; S.foeActive = []; S.selFoe = 0; persist(); lastHash = ''; tick(true); }
   };

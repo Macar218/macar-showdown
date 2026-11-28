@@ -16,7 +16,6 @@
   <button class="navmin" id="navMin" title="Esconder el menú: solo iconos y más sitio">‹</button>
   <div class="brand"><div class="dexlights" aria-hidden="true"><span class="lens"></span><i class="r"></i><i class="y"></i><i class="g"></i></div><b>MACAR <span>SHOWDOWN</span></b></div>
   <button class="sessbtn" id="sessBtn" title="Tu sesión: aquí se apuntan las partidas. Pulsa para ver tu plan y tus sesiones."><small>Tu sesión</small><b id="sessName">Sin sesión</b><span id="sessTeam" class="sessteam">Sin equipo</span></button>
-  <div class="sesstimer hide" id="sessTimer" aria-label="Cronómetro de la sesión"></div>
   <nav class="nav dexscreen" aria-label="Secciones">
     <button data-v="inicio" aria-current="page" title="Tu plan: la sesión de hoy, tu semana, el calendario, la temporada y tus torneos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Inicio</button>
     <button data-v="jugar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="16" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/></svg>Jugar</button>
@@ -28,6 +27,7 @@
     <span class="navsep"></span>
     <button data-v="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Ajustes</button>
   </nav>
+  <div class="sesstimer hide" id="sessTimer" aria-label="Cronómetro de la sesión"></div>
   <button class="winbtn" id="winNew" title="Abre otra ventana de la app (sin Showdown): en el otro monitor si tienes dos, o al lado de esta. Así ves una replay o juegas en una y calculas, editas o miras Mi PC en la otra."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="12" height="11" rx="2"/><path d="M9 19h10a2 2 0 0 0 2-2V9"/></svg><span>Otra ventana</span></button>
   <div class="updbox hide" id="updBox"></div>
   <div class="cap" id="capState"><i></i><span>Comprobando Showdown…</span></div>

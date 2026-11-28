@@ -7,11 +7,17 @@
  * o TB); la duración y el reparto salen de ahí. Sin horas fijas: no hay que planear cuánto.
  * No va atada a un equipo: dentro puedes cambiar de equipo y cada partida guarda con cuál la jugaste.
  */
-/* global api, DB, P, $, SET, Calc, F, load, show, W2, Season, Home, newId, I18N */
+/* global api, DB, P, $, SET, Calc, F, load, show, W2, Season, Home, newId, I18N, M */
 
 const Sess = (() => {
   async function list() { const v = await DB.get('sesiones'); return Array.isArray(v) ? v : []; }
   async function save(all) { await DB.set('sesiones', all); }
+  /*
+   * Los cambios van de uno en uno: si dos se cruzaban (el cronómetro guardando mientras borrabas una), el segundo
+   * escribía la lista que había leído antes y la sesión borrada volvía a salir.
+   */
+  let chain = Promise.resolve();
+  const one = f => { const p = chain.then(f); chain = p.catch(() => {}); return p; };
   async function current() { return SET.sessionId ? (await list()).find(s => s.id === SET.sessionId) || null : null; }
   const MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -33,15 +39,16 @@ const Sess = (() => {
 
   /** Abrir (o seguir con) una sesión: se cuenta su tiempo, sigue con su equipo y el Dashboard enseña sus partidas. */
   async function open(id) {
-    const all = await list();
-    const s = id ? all.find(x => x.id === id) : null;
     // Solo una abierta: la que estaba abierta (si es otra) se queda como estaba, sin contar más tiempo.
-    if (s) {
-      if (s.state !== 'open') { s.state = 'open'; s.realDay = s.realDay || Season.today(); s.startedAt = s.startedAt || Date.now(); }
-      if (!s.teamId && SET.teamId) s.teamId = SET.teamId;
-      s.used = Date.now(); s.up = Date.now();
+    const s = !id ? null : await one(async () => {
+      const all = await list(), x = all.find(y => y.id === id);
+      if (!x) return null;
+      if (x.state !== 'open') { x.state = 'open'; x.realDay = x.realDay || Season.today(); x.startedAt = x.startedAt || Date.now(); }
+      if (!x.teamId && SET.teamId) x.teamId = SET.teamId;
+      x.used = Date.now(); x.up = Date.now();
       await save(all);
-    }
+      return x;
+    });
     await flush();
     setAct(s ? 'play' : 'pause');
     const patch = { sessionId: s ? s.id : '' };
@@ -63,18 +70,20 @@ const Sess = (() => {
       day: o.planned === false ? '' : day, planMin: o.planned === false ? 0 : Math.max(0, +o.planMin || 0), state: 'plan',
       realDay: '', realMin: 0, min: null, track: null, ok: null, notes: '', other: '', lesson: '', created: Date.now(), up: Date.now()
     };
-    await save([s, ...(await list())]);
+    await one(async () => save([s, ...(await list())]));
     if (start) await open(s.id);
     return s;
   }
   /** Cambiar campos de una sesión. */
-  async function update(id, patch) {
-    const all = await list(), s = all.find(x => x.id === id);
-    if (!s) return null;
-    Object.assign(s, patch, { up: Date.now() });
-    await save(all);
-    if (id === SET.sessionId) paintButton();
-    return s;
+  function update(id, patch) {
+    return one(async () => {
+      const all = await list(), s = all.find(x => x.id === id);
+      if (!s) return null;
+      Object.assign(s, patch, { up: Date.now() });
+      await save(all);
+      if (id === SET.sessionId) paintButton();
+      return s;
+    });
   }
   /** Cerrar la sesión: queda hecha con lo que pongas (y deja de contar el tiempo). */
   async function finish(id, patch) {
@@ -83,19 +92,24 @@ const Sess = (() => {
     if (SET.sessionId === id) await open('');
     return s;
   }
+  /** Borrar una sesión. Sus partidas se quedan (sin sesión). */
   async function remove(id) {
-    const all = await list(), s = all.find(x => x.id === id);
+    const s = await one(async () => {
+      const all = await list(), x = all.find(y => y.id === id);
+      if (!x) return null;
+      await save(all.filter(y => y.id !== id));
+      return x;
+    });
     if (!s) return;
-    await api.clearSession(s.id);
-    await save(all.filter(x => x.id !== s.id));
-    if (SET.sessionId === s.id) await open('');
+    if (pend.id === id) pend = { id: '', m: Season.zero() };
+    if (typeof M !== 'undefined' && M.some(m => m.session === id)) await api.clearSession(id);
+    if (SET.sessionId === id) await open('');
   }
 
   /** Cambiar el equipo con el que juegas. La sesión abierta lo recuerda (al volver a ella, sigue con este). */
   async function useTeam(id) {
     Object.assign(SET, await api.setSettings({ teamId: id || '' }));
-    const all = await list(), x = SET.sessionId && all.find(s => s.id === SET.sessionId);
-    if (x && x.teamId !== id) { x.teamId = id || ''; x.up = Date.now(); await save(all); }
+    if (SET.sessionId) await one(async () => { const all = await list(), x = all.find(s => s.id === SET.sessionId); if (x && x.teamId !== id) { x.teamId = id || ''; x.up = Date.now(); await save(all); } });
     if (id && typeof Calc !== 'undefined') Calc.setTeams(id);
     await paintButton();
     load();
@@ -114,15 +128,17 @@ const Sess = (() => {
   }
   // Lo contado se guarda cada 5 minutos (y al cambiar de actividad, al cerrar la sesión o la app).
   let last = Date.now(), pend = { id: '', m: Season.zero() }, ticks = 0, idlePaused = false;
-  async function flush() {
-    if (!pend.id || !Season.sum(pend.m)) return;
-    const { id, m } = pend;
-    pend = { id, m: Season.zero() };
-    const all = await list(), s = all.find(x => x.id === id);
-    if (!s) return;
-    s.track = { ...Season.zero(), ...(s.track || {}) };
-    for (const k of Season.PK) s.track[k] = Math.round((s.track[k] + m[k]) * 100) / 100;
-    await save(all);
+  function flush() {
+    return one(async () => {
+      if (!pend.id || !Season.sum(pend.m)) return;
+      const { id, m } = pend;
+      pend = { id, m: Season.zero() };
+      const all = await list(), s = all.find(x => x.id === id);
+      if (!s) return;
+      s.track = { ...Season.zero(), ...(s.track || {}) };
+      for (const k of Season.PK) s.track[k] = Math.round((s.track[k] + m[k]) * 100) / 100;
+      await save(all);
+    });
   }
   /** Minutos medidos de la sesión, con lo que aún no se ha guardado. */
   function trackOf(s) {

@@ -27,7 +27,8 @@ const Season = (() => {
     { k: 'tbplay', n: 'TB/Teoría + Jugar + Análisis', d: 'Montar o ajustar un equipo, probarlo y revisar qué ha fallado.', parts: { tb: 4, play: 3, an: 1 } },
     { k: 'tb', n: 'Solo TB/Teoría', d: 'Toda la sesión para team building o teoría (también herramientas de estudio).', parts: { tb: 1 } },
     { k: 'coach', n: 'Coaching', d: 'Mejor tras un juego serio. Lleva replays y lo que marcaste para analizar.', parts: { an: 1 } },
-    { k: 'tour', n: 'Torneo', d: 'Un torneo (online o presencial). Cuenta como juego serio.', parts: { serious: 1 } }
+    { k: 'tour', n: 'Torneo', d: 'Un torneo (online o presencial). Cuenta como juego serio.', parts: { serious: 1 } },
+    { k: 'free', n: 'Libre', d: 'Sin plan fijo: lo que te apetezca. El cronómetro cuenta lo que elijas.', parts: { play: 1 } }
   ];
   const TYPE = Object.fromEntries(TYPES.map(t => [t.k, t]));
   const FOCUS = [['', '—'], ['mix', 'Mixta'], ['tb', 'TB / Teoría'], ['play', 'Jugar'], ['serious', 'Juego serio'], ['an', 'Análisis']];
@@ -86,6 +87,8 @@ const Season = (() => {
   function realMin(s, matches, openId) {
     const st = stateOf(s, openId);
     if (st !== 'done' && st !== 'open') return { ...zero(), total: 0, est: false };
+    // Abierta: lo que lleva el cronómetro (aunque la cerraras antes y la volvieras a abrir).
+    if (st === 'open' && sum(tracked(s)) > 0) { const t = tracked(s); return { ...t, total: sum(t), est: false }; }
     if (s.min && sum(s.min) > 0) return { ...pick(s.min), total: sum(s.min), est: false };
     if (s.realMin > 0) { const m = split(s.realMin, s.type); return { ...m, total: sum(m), est: false }; }
     const t = tracked(s);

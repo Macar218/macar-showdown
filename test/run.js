@@ -301,6 +301,10 @@ t('marcas de cada partida (buena, mala, analizar) y su filtro', () => {
   assert.strictEqual(ids('bad'), '');
   assert.strictEqual(ids('notes'), '2');
   assert.strictEqual(ids('none'), '2');
+  // Varias opciones a la vez: vale cualquiera (y una lista vacía es «cualquiera»).
+  assert.strictEqual(ids(['good', 'notes']), '1,2');
+  assert.strictEqual(ids(['bad', 'notes']), '2');
+  assert.strictEqual(ids([]), '1,2');
   // Analizada: deja de estar «por analizar» y pasa a «ya analizadas».
   st.setMark('gen9championsvgc2026regmc-1', { r: 'good', a: 'done' });
   const L2 = new Store(dir).list().map(x => ({ ...x, me: 'p2', result: 'win' }));
@@ -407,6 +411,10 @@ t('plan de temporada: reparto, semanas, estudio, días sin jugar y regulación',
   assert.deepStrictEqual(S.split(90, 'play'), { tb: 0, play: 65, serious: 0, an: 25 });
   assert.deepStrictEqual(S.split(90, 'tbplay'), { tb: 45, play: 30, serious: 0, an: 15 });
   for (const t of S.TYPES) for (const m of [30, 45, 60, 95, 120, 150]) assert.strictEqual(S.sum(S.split(m, t.k)), m);
+  assert.ok(S.TYPE.free, 'tipo Libre');
+  // Abierta (también si se cerró y se volvió a abrir): manda el cronómetro, y el total es la suma de lo que se ve.
+  const re = S.realMin({ id: 'x', state: 'open', type: 'tb', min: { tb: 5, play: 0, serious: 0, an: 0 }, realMin: 5, track: { tb: 2.6, play: 0.4, serious: 0, an: 0 } }, [], 'x');
+  assert.deepStrictEqual([re.tb, re.play, re.total], [3, 0, 3]);
   assert.strictEqual(S.weekOf('2026-11-29'), '2026-11-23');
   assert.strictEqual(S.weekOf('2026-11-23'), '2026-11-23');
   assert.strictEqual(S.parseDur('2h30'), 150); assert.strictEqual(S.parseDur('1h'), 60); assert.strictEqual(S.parseDur("45'"), 45); assert.strictEqual(S.parseDur(0.0625), 90);

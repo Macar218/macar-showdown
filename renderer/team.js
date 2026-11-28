@@ -363,5 +363,5 @@ const Team = (() => {
   VIEWS.equipo = render;
   /** Abrir un equipo concreto en el Teambuilder. */
   function select(id) { T.id = id; T.msg = ''; T.slot = 0; T.draft = null; }
-  return { render, defense, offense, checks, current, sets, select };
+  return { render, defense, offense, checks, current, sets, select, teamId: () => T.id };
 })();
