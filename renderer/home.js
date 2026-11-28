@@ -29,7 +29,8 @@ const Home = (() => {
     tab: TABS.some(([k]) => k === ls('msHomeTab')) ? ls('msHomeTab') : 'hoy',
     week: Season.weekOf(t0), month: t0.slice(0, 7), day: t0,
     quick: { type: 'play', goal: '' }, add: { day: t0, type: 'play', dur: 120, goal: '' },
-    reg: '', season: Season.seasonOf(t0), msg: '', imp: []
+    reg: '', season: Season.seasonOf(t0), msg: '', imp: [],
+    tf: { type: '', team: '', state: 'all', more: false } // filtros de Temporada
   };
   const EN = () => typeof I18N !== 'undefined' && I18N.lang === 'en';
   const LOC = () => (EN() ? 'en-GB' : 'es-ES');
@@ -101,8 +102,11 @@ const Home = (() => {
       ...Stats.whyCount(ms).lessons.map(x => ({ t: x.t, text: x.text, id: x.id, result: x.result, from: 'm' }))
     ].sort((a, b) => b.t - a.t).slice(0, 4);
     const toAn = ms.filter(s => s.mark && s.mark.a === true).length;
-    const pred = Stats.predCount(ms.slice(0, 50));
-    return { err, les, toAn, pred };
+    // Tus objetivos: de tus últimas sesiones cerradas en las que marcaste si lo cumpliste.
+    const closed = d.sess.filter(s => Season.stateOf(s, d.openId) === 'done' && (s.ok === true || s.ok === false))
+      .sort((a, b) => String(Season.dayCount(b, d.openId)).localeCompare(String(Season.dayCount(a, d.openId)))).slice(0, 10);
+    const goals = { n: closed.length, ok: closed.filter(s => s.ok === true).length };
+    return { err, les, toAn, goals };
   }
   function hoyHTML(d) {
     const t = Season.today(), wk = Season.week(Season.weekOf(t), d.sess, d.plan, M, d.openId);
@@ -142,7 +146,7 @@ const Home = (() => {
       <div class="card hmcard"><h2>Tu foco</h2>
         <div class="hmfo"><small>El error que más repites</small>${fo.err ? `<b class="hmerr">${esc(fo.err.label)}</b><span class="note">en tus últimas derrotas analizadas</span>` : '<span class="note">Aún no has analizado derrotas: en la replay, pestaña Análisis.</span>'}</div>
         <div class="hmfo"><small>Lo que te has llevado</small>${fo.les.length ? `<ul class="hmles">${fo.les.map(x => `<li${x.id ? ` data-view="${esc(x.id)}" class="link ${x.result || ''}" title="Ver la replay"` : ''}><span class="nolang">${esc(x.text.slice(0, 200))}</span></li>`).join('')}</ul>` : '<span class="note">Cuando cierres una sesión o analices una partida, lo que te llevas sale aquí.</span>'}</div>
-        <div class="hmfo"><small>Tu lectura</small>${fo.pred.n ? `<b class="hmpred">${Math.round(fo.pred.pct * 100)}%</b><span class="note">${fo.pred.n === 1 ? 'de aciertos en 1 turno predicho' : `de aciertos en ${fo.pred.n} turnos predichos`}</span><span class="note">(modo predicción de las replays)</span>` : '<span class="note">En una replay, «🎯 Predecir»: la replay se para en cada turno, dices qué harías y qué hará el rival, y lo compruebas.</span>'}</div>
+        <div class="hmfo"><small>Tus objetivos</small>${fo.goals.n ? `<b class="hmpred">${fo.goals.ok} / ${fo.goals.n}</b><span class="note">cumplidos en tus últimas sesiones cerradas</span>` : '<span class="note">Al cerrar una sesión, marca si cumpliste el objetivo: aquí ves cuántos cumples.</span>'}</div>
         <div class="hmfo"><small>Por analizar</small>${fo.toAn ? `<button class="btn sm" data-hm="toan">🔍 <span>${fo.toAn === 1 ? '1 partida por analizar' : `${fo.toAn} partidas por analizar`}</span></button>` : '<span class="note">Nada pendiente.</span>'}</div></div>
       ${reg ? `<div class="card hmcard hmregmini"><h2>Regulación</h2><b class="nolang">${esc(reg.name)}</b><span class="note">${esc(fd(reg.start, { day: 'numeric', month: 'short' }))}${reg.end ? ` – ${esc(fd(reg.end, { day: 'numeric', month: 'short' }))}` : ''}</span>${reg.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(reg.goal)}</span></p>` : ''}<div class="row-btns"><button class="btn sm" data-hmtab="temp">Temporada</button></div></div>` : ''}
     </div>
@@ -167,8 +171,9 @@ const Home = (() => {
     return `<div class="hmboard">${Array.from({ length: 7 }, (_, i) => Season.addDays(wk.k, i)).map(day => {
       const ss = wk.sessions.filter(s => Season.dayCount(s, d.openId) === day || (Season.stateOf(s, d.openId) === 'plan' && s.day === day));
       const ms = mine().filter(m => Season.dayOf(m.endedAt) === day), w = ms.filter(m => m.result === 'win').length;
-      return `<div class="hmbday${day === t ? ' today' : ''}${day < t ? ' past' : ''}"><div class="hmbdh"><b>${esc(fd(day, { weekday: 'short' }))}</b><span>${+day.slice(8)}</span><button class="btn sm ibtn" data-hm="addday" data-day="${day}" title="Planear una sesión este día">+</button></div>
-        ${ss.map(s => { const st = stateX(s, d), r = Season.realMin(s, M, d.openId); return `<button class="hmbs st-${st} t-${esc(s.type || 'play')}" data-hm="edit" data-id="${esc(s.id)}" title="Ver o cambiar la sesión"><span class="hmbt">${typeN(s.type)}${s.ok === true ? ' <b class="hmok">✔</b>' : s.ok === false ? ' <b class="hmko">✘</b>' : ''}</span>${s.goal ? `<span class="hmbg nolang">${esc(s.goal)}</span>` : ''}<span class="hmbm">${s.planMin > 0 ? Season.dur(s.planMin) : ''}${(st === 'done' || st === 'open' || st === 'extra') && r.total ? `${s.planMin > 0 ? ' → ' : ''}<b>${Season.dur(r.total)}</b>` : ''} <i>${ST[st]}</i></span>${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</button>`; }).join('')}
+      return `<div class="hmbday${day === t ? ' today' : ''}${day < t ? ' past' : ''}" data-drop="${day}"><div class="hmbdh"><b>${esc(fd(day, { weekday: 'short' }))}</b><span>${+day.slice(8)}</span><button class="btn sm ibtn" data-hm="addday" data-day="${day}" title="Planear una sesión este día">+</button></div>
+        ${ss.map(s => { const st = stateX(s, d), r = Season.realMin(s, M, d.openId), id = esc(s.id); return `<div class="hmbs st-${st} t-${esc(s.type || 'play')}"${st === 'plan' ? ` draggable="true" data-drag="${id}"` : ''}><button class="hmbsmain" data-hm="edit" data-id="${id}" title="${st === 'plan' ? 'Ver o cambiar la sesión (arrástrala para cambiarla de día)' : 'Ver o cambiar la sesión'}"><span class="hmbt">${typeN(s.type)}${s.ok === true ? ' <b class="hmok">✔</b>' : s.ok === false ? ' <b class="hmko">✘</b>' : ''}</span>${s.goal ? `<span class="hmbg nolang">${esc(s.goal)}</span>` : ''}<span class="hmbm">${s.planMin > 0 ? Season.dur(s.planMin) : ''}${(st === 'done' || st === 'open' || st === 'extra') && r.total ? `${s.planMin > 0 ? ' → ' : ''}<b>${Season.dur(r.total)}</b>` : ''} <i>${ST[st]}</i></span>${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</button>
+          <span class="hmbsact">${st === 'plan' ? `<button class="hmbsb go" data-hm="start" data-id="${id}" title="Empezar">▶</button>${s.day && s.day <= t ? `<button class="hmbsb" data-hm="skip" data-id="${id}" title="No la hiciste: queda como saltada">⤼</button>` : ''}` : st === 'open' ? `<button class="hmbsb go" data-hm="close" data-id="${id}" title="Cerrar sesión">■</button>` : ''}<button class="hmbsb" data-hm="dup" data-id="${id}" title="Duplicar: otra igual al día siguiente">⧉</button><button class="hmbsb danger" data-hm="del" data-id="${id}" title="Borrar la sesión (sus partidas se quedan)">✕</button></span></div>`; }).join('')}
         ${ms.length ? `<button class="hmbmx" data-hm="dgames" data-day="${day}" title="Tus partidas de ese día en el Dashboard">${ms.length} · ${w}-${ms.length - w}</button>` : ''}</div>`;
     }).join('')}</div>`;
   }
@@ -204,7 +209,7 @@ const Home = (() => {
           <label class="field hmgrow">Objetivo<input id="hmAGoal" type="text" maxlength="300" value="${esc(H.add.goal)}" placeholder="Tu error más repetido o lo que toque probar"></label>
           <button class="btn primary" data-hm="add">+ <span>Añadir</span></button></div>
         ${boardHTML(wk, d)}
-        <div class="row-btns">${wk.sessions.length ? '' : `<button class="btn sm" data-hm="copyweek" title="Las mismas sesiones previstas que la semana anterior (tipo, día y duración)">Copiar la semana anterior</button>`}<span class="note">${esc(H.msg)}</span></div></div>
+        <div class="row-btns"><button class="btn sm" data-hm="copyweek" title="Las mismas sesiones previstas que la semana anterior (tipo, día y duración)">Copiar la semana anterior</button>${wk.sessions.some(s => Season.stateOf(s, d.openId) === 'plan') ? '<button class="btn sm danger" data-hm="clearweek" title="Borra las sesiones previstas de esta semana que aún no has hecho">Borrar las previstas</button>' : ''}<span class="note">Arrastra una sesión prevista a otro día para moverla.</span><span class="note">${esc(H.msg)}</span></div></div>
     </div>`;
   }
 
@@ -231,7 +236,7 @@ const Home = (() => {
         ${x.m.length ? `<span class="hmdm" title="Partidas de ese día">${x.m.length} · ${w}-${l}</span>` : ''}</button>`;
     };
     // Semanas sin nada (ni sesiones ni objetivo puesto): sin números.
-    const wkCol = k => { const w = Season.week(k, d.sess, d.plan, M, d.openId); if (!w.sessions.length && !d.plan.weeks[k]) return '<div class="hmwk empty"></div>'; return `<div class="hmwk" title="Hecho / objetivo"><b>${num(w.doneH)}</b><small>/ ${num(w.target)} h</small><div class="hmprogbar"><i class="${w.doneH >= w.target ? 'ok' : ''}" style="width:${Math.round(w.progress * 100)}%"></i></div></div>`; };
+    const wkCol = k => { const w = Season.week(k, d.sess, d.plan, M, d.openId); if (!w.sessions.length && !d.plan.weeks[k]) return '<div class="hmwk empty"></div>'; return w.target ? `<div class="hmwk" title="Hecho / objetivo"><b>${num(w.doneH)}</b><small>/ ${num(w.target)} h</small><div class="hmprogbar"><i class="${w.doneH >= w.target ? 'ok' : ''}" style="width:${Math.round(w.progress * 100)}%"></i></div></div>` : `<div class="hmwk" title="Horas hechas"><b>${num(w.doneH)}</b><small>h</small></div>`; };
     const sel = byDay.get(H.day) || { s: [], m: [], t: [] };
     const sw = sel.m.filter(s => s.result === 'win').length, sl = sel.m.filter(s => s.result === 'loss').length;
     const title = fd(first, { month: 'long', year: 'numeric' });
@@ -248,23 +253,50 @@ const Home = (() => {
   }
 
   /* ---------- Temporada ---------- */
-  function tempHTML(d) {
-    const regs = d.plan.regs.slice().sort((a, b) => String(b.start).localeCompare(String(a.start)));
-    const cur = Season.regOf(d.plan, Season.today());
-    if (!H.reg || (H.reg !== 'all' && !regs.some(r => r.id === H.reg))) H.reg = cur ? cur.id : regs[0] ? regs[0].id : 'all';
-    const R = H.reg === 'all' ? allReg(d) : regs.find(r => r.id === H.reg);
+  /** Periodos de Temporada que no son una regulación. */
+  const PERIODS = [['w4', 'Últimas 4 semanas'], ['w12', 'Últimas 12 semanas'], ['season', 'Esta temporada'], ['all', 'Todo']];
+  function periodOf(k, d) {
+    const t = Season.today(), wk = Season.weekOf(t);
+    if (k === 'w4') return { id: k, name: 'Últimas 4 semanas', start: Season.addDays(wk, -21), end: '' };
+    if (k === 'w12') return { id: k, name: 'Últimas 12 semanas', start: Season.addDays(wk, -77), end: '' };
+    if (k === 'season') { const y = Season.seasonOf(t); return { id: k, name: 'Esta temporada', start: `${y - 1}-09-01`, end: `${y}-08-31` }; }
+    return allReg(d);
+  }
+  function tempHTML(d0) {
+    const regs = d0.plan.regs.slice().sort((a, b) => String(b.start).localeCompare(String(a.start)));
+    const cur = Season.regOf(d0.plan, Season.today());
+    if (!H.reg || (!PERIODS.some(([k]) => k === H.reg) && !regs.some(r => r.id === H.reg))) H.reg = cur ? cur.id : regs[0] ? regs[0].id : 'w4';
+    // Filtros: tipo de sesión y equipo (cuentan para los números y la lista).
+    const f = H.tf;
+    const d = { ...d0, sess: d0.sess.filter(x => (!f.type || (x.type || 'play') === f.type) && (!f.team || x.teamId === f.team)) };
+    const R = regs.find(r => r.id === H.reg) || periodOf(H.reg, d0);
     const st = R && Season.reg(R, d.sess, d.plan, M, d.openId);
-    const cfg = Season.cfgOf(d.plan), lp = Season.lastPlay(d.sess, M, d.openId), nx = Season.next(d.sess);
+    const endDay = Season.isDay(R.end) ? R.end : Season.today();
+    const inR = x => { const day = Season.dayCount(x, d.openId) || x.day; return Season.isDay(day) && day >= Season.weekOf(R.start) && day <= endDay; };
+    const list = d.sess.filter(inR).sort((a, b) => String(Season.dayCount(b, d.openId) || b.day).localeCompare(String(Season.dayCount(a, d.openId) || a.day)));
+    const gl = list.filter(x => Season.stateOf(x, d.openId) === 'done' && (x.ok === true || x.ok === false));
+    const shown = list.filter(x => { const k = stateX(x, d); return f.state === 'all' || (f.state === 'done' ? k === 'done' || k === 'extra' : f.state === 'ko' ? x.ok === false : k === f.state); });
+    const cfg = Season.cfgOf(d.plan), lp = Season.lastPlay(d0.sess, M, d.openId), nx = Season.next(d0.sess);
     const kpi = (v, l, sub, cls = '') => `<div class="hmkpi ${cls}"><b>${v}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
     const chart = st ? weeksChart(st.weeks, d) : '';
-    const fo = focusData(d);
-    return `<div class="hmweeknav"><label class="field hmregsel">Ver<select id="hmRegSel">${regs.map(r => `<option value="${esc(r.id)}"${H.reg === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}<option value="all"${H.reg === 'all' ? ' selected' : ''}>Todo</option></select></label>
-      ${R && H.reg !== 'all' ? `<span class="note">${esc(fd(R.start, { day: 'numeric', month: 'short', year: 'numeric' }))}${R.end ? ` – ${esc(fd(R.end, { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}</span>` : ''}<span style="flex:1"></span><button class="btn sm primary" data-hm="regnew">+ <span>Nueva regulación</span></button></div>
-    ${st ? `<div class="hmkpis">${kpi(hrs(st.doneH), 'Horas hechas')}${kpi(st.avg == null ? '—' : hrs(st.avg), 'Media por semana', 'semanas cerradas')}${kpi(`${st.met} / ${st.closed}`, 'Semanas con tu objetivo', 'semanas cerradas')}${kpi(pctS(st.planOk), 'Plan cumplido')}${kpi(pctS(st.study), 'Estudio', 'TB + Análisis', Season.light(st.study, d.plan))}${kpi(lp.days == null ? '—' : lp.days, 'Días sin jugar', '', lp.days > cfg.gap ? 'bad' : '')}${kpi(nx ? esc(dShort(nx.day)) : '—', 'Próxima sesión', nx ? typeN(nx.type) : '')}</div>
+    const fo = focusData(d0);
+    const STF = [['all', 'Todas'], ['done', 'Hechas'], ['plan', 'Previstas'], ['skip', 'Saltadas'], ['ko', '✘ Sin cumplir']];
+    const filt = `<div class="hmfilters"><label class="field">Ver<select id="hmRegSel">${regs.length ? `<optgroup label="Regulaciones">${regs.map(r => `<option value="${esc(r.id)}"${H.reg === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>` : ''}<optgroup label="Periodo">${PERIODS.map(([k, l]) => `<option value="${k}"${H.reg === k ? ' selected' : ''}>${l}</option>`).join('')}</optgroup></select></label>
+      <label class="field">Tipo<select id="hmTType"><option value="">Todos</option>${Season.TYPES.map(x => `<option value="${x.k}"${f.type === x.k ? ' selected' : ''}>${x.n}</option>`).join('')}</select></label>
+      <label class="field">Equipo<select id="hmTTeam"><option value="">Todos</option>${d0.teams.map(x => `<option value="${esc(x.id)}"${f.team === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      ${f.type || f.team ? '<button class="btn sm" data-hm="tfclear">Quitar filtros</button>' : ''}
+      <span class="note">${esc(fd(R.start, { day: 'numeric', month: 'short', year: 'numeric' }))} – ${esc(fd(endDay, { day: 'numeric', month: 'short', year: 'numeric' }))}</span><span style="flex:1"></span><button class="btn sm primary" data-hm="regnew">+ <span>Nueva regulación</span></button></div>`;
+    const sessCard = `<div class="card hmcard"><h2>Sesiones <span class="note">· ${list.length}</span></h2>
+      <div class="seg hmstseg">${STF.map(([k, l]) => `<button data-hmtst="${k}" aria-pressed="${f.state === k}">${l}</button>`).join('')}</div>
+      ${shown.length ? `<div class="hmlist">${shown.slice(0, f.more ? 400 : 12).map(x => sessRow(x, d)).join('')}</div>${shown.length > 12 && !f.more ? `<button class="btn sm" data-hm="tfmore">Mostrar todas (${shown.length})</button>` : ''}` : '<p class="note">Ninguna sesión con estos filtros.</p>'}</div>`;
+    return `${filt}
+    ${st ? `<div class="hmkpis">${kpi(hrs(st.doneH), 'Horas hechas')}${kpi(st.avg == null ? '—' : hrs(st.avg), 'Media por semana', 'semanas cerradas')}${kpi(gl.length ? `${gl.filter(x => x.ok).length} / ${gl.length}` : '—', 'Objetivos cumplidos', 'sesiones cerradas')}${kpi(pctS(st.planOk), 'Plan cumplido')}${kpi(pctS(st.study), 'Estudio', 'TB + Análisis', Season.light(st.study, d.plan))}${kpi(lp.days == null ? '—' : lp.days, 'Días sin jugar', '', lp.days > cfg.gap ? 'bad' : '')}${kpi(nx ? esc(dShort(nx.day)) : '—', 'Próxima sesión', nx ? typeN(nx.type) : '')}</div>
       <div class="hmgrid hmtemp"><div class="card hmcard"><h2>Reparto por pilar</h2>${pillBar(st.split)}${legend()}
-        <div class="hmpils">${Season.PILLARS.map(([p, n]) => `<div class="hmpil"><span>${n}</span><b>${hrs(st.split[p] / 60)}</b><small>${pctS(Season.sum(st.split) ? st.split[p] / Season.sum(st.split) : null)}</small></div>`).join('')}</div></div>
-        <div class="card hmcard"><h2>Horas por semana</h2>${chart}</div></div>` : '<div class="card"><p class="note">Aún no tienes ninguna regulación. Crea una con sus fechas y tu objetivo: las semanas se asignan solas.</p></div>'}
-    <div class="card hmcard"><h2>Regulaciones</h2>${regs.length ? regs.map(r => regRow(r, d, fo)).join('') : '<p class="note">Ninguna todavía.</p>'}</div>
+        <div class="hmpils">${Season.PILLARS.map(([p, n]) => `<div class="hmpil"><span>${n}</span><b>${hrs(st.split[p] / 60)}</b><small>${pctS(Season.sum(st.split) ? st.split[p] / Season.sum(st.split) : null)}</small></div>`).join('')}</div>
+        ${typesHTML(list, d)}</div>
+        <div class="card hmcard"><h2>Horas por semana</h2>${chart}</div></div>` : ''}
+    ${sessCard}
+    <div class="card hmcard"><h2>Regulaciones</h2>${regs.length ? regs.map(r => regRow(r, d0, fo)).join('') : '<p class="note">Ninguna todavía. Crea una con sus fechas y tu objetivo: las semanas se asignan solas.</p>'}</div>
     <div class="hmgrid hmtemp">
       <div class="card hmcard"><h2>Reglas del plan</h2>
         <div class="hmrules">
@@ -280,6 +312,13 @@ const Home = (() => {
         <div class="row-btns"><button class="btn sm" data-hm="import" title="Trae tus semanas, sesiones, regulaciones y torneos de tus Excel de Road to Worlds">Importar tus Excel…</button>${impMsg()}</div></div>
     </div>`;
   }
+  /** Cuántas sesiones hechas de cada tipo en el periodo. */
+  function typesHTML(list, d) {
+    const done = list.filter(x => Season.stateOf(x, d.openId) === 'done'), n = {};
+    for (const x of done) n[x.type || 'play'] = (n[x.type || 'play'] || 0) + 1;
+    if (!done.length) return '';
+    return `<div class="hmtypecount">${Season.TYPES.filter(t => n[t.k]).map(t => `<button class="hmtc t-${t.k}${H.tf.type === t.k ? ' on' : ''}" data-hmtype="${t.k}" title="Ver solo este tipo"><b>${n[t.k]}</b> ${t.n}</button>`).join('')}</div>`;
+  }
   /** «Todo»: desde la primera sesión hasta hoy. */
   function allReg(d) {
     const days = d.sess.map(s => Season.dayCount(s, d.openId)).filter(Season.isDay).sort();
@@ -288,8 +327,8 @@ const Home = (() => {
   function weeksChart(ks, d) {
     const ws = ks.slice(-16).map(k => Season.week(k, d.sess, d.plan, M, d.openId));
     if (!ws.length) return '';
-    const max = Math.max(1, ...ws.map(w => Math.max(w.doneH, w.target)));
-    return `<div class="hmchart">${ws.map(w => `<div class="hmcol" title="${esc(fd(w.k, { day: 'numeric', month: 'short' }))}: ${hrs(w.doneH)} / ${hrs(w.target)}"><div class="hmcolbar"><i class="tgt" style="bottom:${(w.target / max) * 100}%"></i><i class="bar${w.doneH >= w.target ? ' ok' : ''}" style="height:${(w.doneH / max) * 100}%"></i></div><small>${esc(fd(w.k, { day: 'numeric', month: 'numeric' }))}</small></div>`).join('')}</div><p class="note">Barra: horas hechas · raya: tu objetivo de esa semana.</p>`;
+    const max = Math.max(1, ...ws.map(w => Math.max(w.doneH, w.target || 0)));
+    return `<div class="hmchart">${ws.map(w => `<div class="hmcol" title="${esc(fd(w.k, { day: 'numeric', month: 'short' }))}: ${hrs(w.doneH)}${w.target ? ` / ${hrs(w.target)}` : ''}"><div class="hmcolbar">${w.target ? `<i class="tgt" style="bottom:${(w.target / max) * 100}%"></i>` : ''}<i class="bar${w.target && w.doneH >= w.target ? ' ok' : ''}" style="height:${(w.doneH / max) * 100}%"></i></div><small>${esc(fd(w.k, { day: 'numeric', month: 'numeric' }))}</small></div>`).join('')}</div><p class="note">Barra: horas hechas · raya: tu objetivo de esa semana (si pusiste uno).</p>`;
   }
   const EVAL = [['', '—'], ['short', 'Corto'], ['ok', 'Bien'], ['long', 'Largo']];
   function regRow(r, d, fo) {
@@ -394,6 +433,10 @@ const Home = (() => {
       if (!n) { H.month = Season.today().slice(0, 7); H.day = Season.today(); } else { const [y, m] = H.month.split('-').map(Number); const x = new Date(y, m - 1 + n, 1); H.month = Season.dayOf(x).slice(0, 7); }
       paint(); return;
     }
+    const ts = e.target.closest('[data-hmtst]');
+    if (ts) { H.tf.state = ts.dataset.hmtst; H.tf.more = false; paint(); return; }
+    const ty = e.target.closest('[data-hmtype]');
+    if (ty) { H.tf.type = H.tf.type === ty.dataset.hmtype ? '' : ty.dataset.hmtype; paint(); return; }
     const dy = e.target.closest('[data-hmday]');
     if (dy) { H.day = dy.dataset.hmday; if (H.day.slice(0, 7) !== H.month) H.month = H.day.slice(0, 7); paint(); return; }
     const b = e.target.closest('[data-hm]');
@@ -417,6 +460,16 @@ const Home = (() => {
       if (!src.length) { H.msg = 'La semana anterior no tenía sesiones previstas.'; paint(); return; }
       for (const s of src.reverse()) await Sess.create({ type: s.type, goal: '', day: Season.addDays(s.day, 7), planMin: s.planMin, teamId: s.teamId }, false);
       H.msg = `${src.length} sesiones copiadas.`; paint();
+    } else if (k === 'clearweek') {
+      const d = await data(), pl = d.sess.filter(s => Season.stateOf(s, d.openId) === 'plan' && s.day && Season.weekOf(s.day) === H.week);
+      if (!pl.length || !confirm(pl.length === 1 ? '¿Borrar la sesión prevista de esta semana?' : `¿Borrar las ${pl.length} sesiones previstas de esta semana?`)) return;
+      for (const s of pl) await Sess.remove(s.id);
+      H.msg = pl.length === 1 ? '1 sesión borrada.' : `${pl.length} sesiones borradas.`; paint();
+    } else if (k === 'dup') {
+      const s = (await Sess.list()).find(x => x.id === id); if (!s) return;
+      const day = Season.addDays(s.day || Season.dayCount(s, SET.sessionId) || Season.today(), 1);
+      await Sess.create({ type: s.type, goal: s.goal || '', day, planMin: s.planMin || +H.add.dur || 120, teamId: s.teamId }, false);
+      H.msg = 'Sesión duplicada.'; paint();
     } else if (k === 'skip') { await Sess.update(id, { state: 'skip' }); paint(); }
     else if (k === 'close') sessDialog(id, 'close');
     else if (k === 'edit') sessDialog(id, 'edit');
@@ -426,6 +479,8 @@ const Home = (() => {
       await Sess.remove(id); paint();
     } else if (k === 'toan') { Object.assign(F, { mark: 'analyze', scope: 'all', team: '', sid: '' }); if (typeof Dash !== 'undefined') Dash.state.tab = 'games'; show('dash'); }
     else if (k === 'import') await importExcel();
+    else if (k === 'tfclear') { H.tf.type = ''; H.tf.team = ''; paint(); }
+    else if (k === 'tfmore') { H.tf.more = true; paint(); }
     else if (k === 'sgames') goGames({ sid: id });
     else if (k === 'dgames') goGames({ day: b.dataset.day });
     else if (k === 'onedrive') {
@@ -477,6 +532,8 @@ const Home = (() => {
     else if (t.id === 'hmAType') H.add.type = t.value;
     else if (t.id === 'hmADur') H.add.dur = +t.value;
     else if (t.id === 'hmRegSel') { H.reg = t.value; paint(); }
+    else if (t.id === 'hmTType') { H.tf.type = t.value; paint(); }
+    else if (t.id === 'hmTTeam') { H.tf.team = t.value; paint(); }
     else if (t.id === 'hmSeason') { H.season = t.value === 'all' ? 'all' : +t.value; paint(); }
     else if (t.dataset.hmw === 'focus') onInput(e);
   }
@@ -515,7 +572,7 @@ const Home = (() => {
         <label class="field">Lo que te llevas a la siguiente <span class="note">(sale en Inicio y en Jugar)</span><textarea id="sfLesson" rows="2" maxlength="1000">${esc(s.lesson || '')}</textarea></label>
         <label class="field">Otras notas <span class="note">(si hiciste algo distinto de lo previsto, por qué)</span><textarea id="sfOther" rows="2" maxlength="4000">${esc(s.other || '')}</textarea></label>
         ${games.length ? `<h3 class="hmfh">Partidas de la sesión <span class="note">· marca las que quieres analizar</span></h3><div class="hmgames">${games.slice(0, 24).map(m => `<label class="hmgame ${m.result || ''}"><input type="checkbox" data-sfan="${esc(m.id)}"${m.mark && m.mark.a === true ? ' checked' : ''}${m.mark && m.mark.a === 'done' ? ' disabled' : ''}>${spr((m[m.opp] || { leads: [] }).leads[0] || 'Pikachu', 'xs')}<span class="nolang">${esc((m[m.opp] || {}).name || '?')}</span>${m.mark && m.mark.a === 'done' ? '<small>analizada</small>' : ''}</label>`).join('')}</div>` : ''}` : ''}
-        <div class="row-btns"><span class="note" id="sfMsg"></span><span style="flex:1"></span>${st === 'done' || st === 'skip' ? '<button class="btn" data-sf="reopen" title="Seguir con ella: vuelve a contar el tiempo">Volver a abrirla</button>' : st === 'plan' ? '<button class="btn" data-sf="reopen">▶ Empezar</button>' : ''}<button class="btn primary" data-sf="save">${mode === 'close' ? 'Cerrar la sesión' : 'Guardar'}</button></div>
+        <div class="row-btns"><button class="btn danger" data-sf="del" title="Borrar la sesión (sus partidas se quedan)">Borrar</button><span class="note" id="sfMsg"></span><span style="flex:1"></span>${st === 'done' || st === 'skip' ? '<button class="btn" data-sf="reopen" title="Seguir con ella: vuelve a contar el tiempo">Volver a abrirla</button>' : st === 'plan' ? '<button class="btn" data-sf="reopen">▶ Empezar</button>' : ''}<button class="btn primary" data-sf="save">${mode === 'close' ? 'Cerrar la sesión' : 'Guardar'}</button></div>
       </div>`);
     const box = $('#modalBox');
     let ok = s.ok;
@@ -535,6 +592,7 @@ const Home = (() => {
       const b = e.target.closest('[data-sf]');
       if (!b) return;
       if (b.dataset.sf === 'reopen') { closeModal(); await startSession(id); return; }
+      if (b.dataset.sf === 'del') { if (!confirm(`¿Borrar la sesión «${s.name}»? Sus partidas no se borran: quedan sin sesión.`)) return; await Sess.remove(id); closeModal(); paint(); return; }
       const patch = {
         name: ($('#sfName').value.trim() || s.name).slice(0, 80), type: $('#sfType').value, goal: $('#sfGoal').value.trim().slice(0, 300),
         day: Season.isDay($('#sfDay').value) ? $('#sfDay').value : '', planMin: +$('#sfPlan').value || 0, teamId: $('#sfTeam').value
@@ -688,6 +746,16 @@ const Home = (() => {
   el.addEventListener('input', onInput);
   el.addEventListener('change', onChange);
   el.addEventListener('keydown', onKey);
+  // Arrastrar una sesión prevista a otro día de la semana.
+  el.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-drag]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.drag); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
+  el.addEventListener('dragend', () => { $$('#v-inicio .dragging, #v-inicio .dropon').forEach(x => x.classList.remove('dragging', 'dropon')); });
+  el.addEventListener('dragover', e => { const c = e.target.closest('[data-drop]'); if (!c) return; e.preventDefault(); $$('#v-inicio .dropon').forEach(x => x !== c && x.classList.remove('dropon')); c.classList.add('dropon'); });
+  el.addEventListener('drop', async e => {
+    const c = e.target.closest('[data-drop]'), id = e.dataTransfer.getData('text/plain');
+    if (!c || !id) return;
+    e.preventDefault();
+    await Sess.update(id, { day: c.dataset.drop }); H.msg = ''; paint();
+  });
   VIEWS.inicio = paint;
   DB.onChange(k => { if (k === 'sesiones' || k === 'plan' || k === 'misTorneos') refresh(); });
   return { render: paint, refresh, tick, bar, sessDialog, state: H };

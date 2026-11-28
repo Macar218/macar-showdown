@@ -87,12 +87,10 @@ function makeCalc(cfg) {
   function teamBar() {
     if (LIVE || freeMe()) return '';
     const t = teamById(S.teamMe);
-    if (!t) return S.teamMsg ? `<p class="okmsg cbmsg cteamfloat">${esc(S.teamMsg)}</p>` : '';
-    const changed = Object.values(S.edits.me).some(e => Object.keys(e).some(k => !['hp', 'boosts', 'status', 'src'].includes(k))) || S.hide.me.length || S.manual.tme.length;
-    if (!changed) return S.teamMsg ? `<p class="okmsg cbmsg cteamfloat">${esc(S.teamMsg)}</p>` : '';
-    // Flotando abajo: al aparecer no mueve la página.
-    return `<div class="cbuild cteamfloat"><div class="cbhead"><b>Has cambiado «<span class="nolang">${esc(t.name)}</span>»</b><span class="cbmons">${S.me.slice(0, 6).map(m => spr(m.species, 'sm')).join('')}</span></div>
-      <div class="cbrow"><button class="btn primary cbsave" data-cteamsave="upd">💾 Actualizar el equipo</button><button class="btn" data-cteamsave="new">Guardar como equipo nuevo</button><span style="flex:1"></span><button class="btn sm" data-cteamsave="undo" title="Vuelve a poner el equipo como está guardado">Deshacer los cambios</button></div></div>`;
+    const changed = !!t && (Object.values(S.edits.me).some(e => Object.keys(e).some(k => !['hp', 'boosts', 'status', 'src'].includes(k))) || S.hide.me.length || S.manual.tme.length);
+    // Siempre en la fila del equipo y con su sitio reservado: al aparecer no mueve la página y se va al bajar.
+    if (!changed) return `<span class="cteaminl${S.teamMsg ? '' : ' off'}" aria-hidden="${!S.teamMsg}">${S.teamMsg ? `<span class="okmsg">${esc(S.teamMsg)}</span>` : '<b>Has cambiado el equipo</b><button class="btn sm primary" tabindex="-1">💾 Actualizar</button><button class="btn sm" tabindex="-1">Guardar como nuevo</button><button class="btn sm" tabindex="-1">Deshacer</button>'}</span>`;
+    return `<span class="cteaminl"><b>Has cambiado «<span class="nolang">${esc(t.name)}</span>»</b><button class="btn sm primary" data-cteamsave="upd">💾 Actualizar</button><button class="btn sm" data-cteamsave="new">Guardar como nuevo</button><button class="btn sm" data-cteamsave="undo" title="Vuelve a poner el equipo como está guardado">Deshacer</button></span>`;
   }
   function buildBar() {
     if (LIVE || S.meMode !== 'free' || !S.manual.me.length) return '';
@@ -462,8 +460,8 @@ function makeCalc(cfg) {
     return `<div class="ctop"><span class="pill">ESTUDIO</span><span>Tus equipos, Mi PC y los rivales de tus partidas</span><span style="flex:1"></span><button class="btn sm" data-dex="1" title="Info Pokémon: busca por nombre o número">Pokédex</button></div>
       <div class="cmode"><span class="note">Tus Pokémon:</span><div class="seg">${[['team', 'Tu equipo'], ['free', 'Los que tú elijas']].map(([k, l]) => `<button data-cmode="${k}" aria-pressed="${(S.meMode || 'team') === k}" title="${k === 'team' ? 'Un equipo tuyo: por defecto, el de tu sesión' : 'Empieza vacío y añade con + los Pokémon que quieras: de Mi PC, de tus equipos o nuevos'}">${l}</button>`).join('')}</div>
         ${S.meMode === 'free' ? `<span class="note">Añade los tuyos con + en «Tus Pokémon».</span>${S.manual.me.length ? '<button class="btn sm" data-cclear="me" title="Quitar todos tus Pokémon">Vaciar los tuyos</button>' : ''}` : ''}</div>
-      ${buildBar()}${teamBar()}
-      <div class="cteams">${S.meMode === 'free' ? '' : `<select data-cteam="me" title="Tu equipo">${teamOpt('me', S.teamMe)}</select>`}
+      ${buildBar()}
+      <div class="cteams">${S.meMode === 'free' ? '' : `<select data-cteam="me" title="Tu equipo">${teamOpt('me', S.teamMe)}</select>${teamBar()}`}
         <select data-cteam="foe" title="Equipo del rival: sus sets mandan sobre los más usados">${teamOpt('foe', S.teamFoe)}</select>
         <button class="btn sm" data-cmatch="1" title="Los rivales de una partida tuya: su hoja de equipo (OTS) con el reparto más común">De una partida</button>
         <button class="btn sm" data-cpaste="1" title="Pegar o traer de Pokepaste un equipo rival">Pegar rival</button>
