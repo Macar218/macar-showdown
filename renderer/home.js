@@ -10,7 +10,7 @@
  *   Torneos    · tus torneos con CP (Best Finish Limit), premios y gastos.
  * El cronómetro de la sesión abierta está en el menú lateral (#sessTimer): tú eliges qué estás haciendo (TB / Estudio,
  * Jugar volumen, Jugar serio o Análisis). Sin horas fijas: el objetivo de horas de cada semana es opcional; lo que
- * cuenta es el reparto (tipos de sesión y estudio de las últimas 3 semanas). Los cálculos están en season.js.
+ * cuenta es el reparto (tipos de sesión y estudio del periodo en Temporada). Los cálculos están en season.js.
  */
 /* global $, $$, esc, spr, api, DB, P, M, SET, F, Sess, Season, Stats, Dash, VIEWS, VIEW, show, load, closeModal, I18N, W2, Undo */
 
@@ -51,7 +51,9 @@ const Home = (() => {
 
   /* ---------- datos ---------- */
   const normPlan = p => ({ cfg: { ...((p && p.cfg) || {}) }, weeks: { ...((p && p.weeks) || {}) }, regs: Array.isArray(p && p.regs) ? p.regs.slice() : [] });
-  async function savePlan(fn) { const p = normPlan(await DB.get('plan')); fn(p); await DB.set('plan', p); return p; }
+  // Los guardados del plan van de uno en uno: la nota y «cómo fue la semana» a la vez no se pisan.
+  let planQ = Promise.resolve();
+  function savePlan(fn) { const r = planQ.then(async () => { const p = normPlan(await DB.get('plan')); fn(p); await DB.set('plan', p); return p; }); planQ = r.catch(() => {}); return r; }
   async function data() {
     const [sess, plan, tours, teams] = await Promise.all([Sess.list(), DB.get('plan'), DB.get('misTorneos'), P.teams()]);
     const openId = SET.sessionId || '';
@@ -70,7 +72,6 @@ const Home = (() => {
     return `<div class="hmpbar">${Season.PK.filter(k => m[k] > 0).map(k => `<i class="p-${k}" style="width:${(m[k] / max) * 100}%" title="${PIL[k]}: ${Season.dur(m[k])}"></i>`).join('')}</div>`;
   }
   const legend = () => `<div class="hmleg">${Season.PILLARS.map(([k, n]) => `<span><i class="p-${k}"></i>${n}</span>`).join('')}</div>`;
-  const lightDot = (v, plan) => { const l = Season.light(v, plan); return `<span class="hmlight ${l}" title="Verde ${Season.cfgOf(plan).green.join('-')}%"></span>`; };
   const typeOpts = sel => Season.TYPES.map(t => `<option value="${t.k}"${t.k === sel ? ' selected' : ''} title="${esc(t.d)}">${t.n}</option>`).join('');
   const durOpts = (sel, none) => `${none ? `<option value="0"${!+sel ? ' selected' : ''}>Sin prever</option>` : ''}${Season.DURS.map(m => `<option value="${m}"${+sel === m ? ' selected' : ''}>${Season.dur(m)}</option>`).join('')}${sel && !Season.DURS.includes(+sel) && +sel ? `<option value="${+sel}" selected>${Season.dur(sel)}</option>` : ''}`;
   const teamOpts = (d, sel) => `<option value="">El que tengas puesto</option>${d.teams.map(t => `<option value="${esc(t.id)}"${t.id === sel ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}`;
@@ -95,18 +96,19 @@ const Home = (() => {
   function focusData(d) {
     const ms = mine().sort((a, b) => b.endedAt - a.endedAt);
     const W = Stats.whyCount(ms.filter(s => s.result === 'loss').slice(0, 20));
-    const top = Object.entries(W.n).sort((a, b) => b[1] - a[1])[0];
-    const err = top && top[1] ? { k: top[0], n: top[1], label: (Stats.WHY.find(w => w.k === top[0]) || {})[EN() ? 'en' : 'es'] || top[0] } : null;
+    const lab = k => (Stats.WHY.find(w => w.k === k) || {})[EN() ? 'en' : 'es'] || k;
+    const errs = Object.entries(W.n).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => ({ k, n, label: lab(k) }));
+    const err = errs[0] || null;
     const les = [
       ...d.sess.filter(s => String(s.lesson || '').trim()).map(s => ({ t: Season.parseDay(Season.dayCount(s, d.openId) || Season.today()).getTime() + 1, text: s.lesson.trim(), from: 's' })),
       ...Stats.whyCount(ms).lessons.map(x => ({ t: x.t, text: x.text, id: x.id, result: x.result, from: 'm' }))
-    ].sort((a, b) => b.t - a.t).slice(0, 4);
+    ].sort((a, b) => b.t - a.t).slice(0, 5);
     const toAn = ms.filter(s => s.mark && s.mark.a === true).length;
     // Tus objetivos: de tus últimas sesiones cerradas en las que marcaste si lo cumpliste.
     const closed = d.sess.filter(s => Season.stateOf(s, d.openId) === 'done' && (s.ok === true || s.ok === false))
       .sort((a, b) => String(Season.dayCount(b, d.openId)).localeCompare(String(Season.dayCount(a, d.openId)))).slice(0, 10);
     const goals = { n: closed.length, ok: closed.filter(s => s.ok === true).length };
-    return { err, les, toAn, goals };
+    return { err, errs, an: W.done, les, toAn, goals, closed };
   }
   /** Nombres cortos de los tipos (la semana en pequeño de Hoy). */
   const TSHORT = { play: 'Jugar', serious: 'Serio', tbplay: 'TB + Jugar', tb: 'TB', coach: 'Coaching', tour: 'Torneo', free: 'Libre' };
@@ -140,7 +142,7 @@ const Home = (() => {
   }
   function hoyHTML(d) {
     const t = Season.today(), wk = Season.week(Season.weekOf(t), d.sess, d.plan, M, d.openId);
-    const sd = Season.study(wk.k, d.sess, d.plan, M, d.openId), lp = Season.lastPlay(d.sess, M, d.openId, t);
+    const lp = Season.lastPlay(d.sess, M, d.openId, t);
     const cfg = Season.cfgOf(d.plan), cur = d.sess.find(s => s.id === d.openId), past = Season.pendingPast(d.sess, t);
     const reg = Season.regOf(d.plan, t), fo = focusData(d);
     const tod = sessOfDay(d, t).filter(s => s.id !== d.openId);
@@ -188,23 +190,40 @@ const Home = (() => {
         ${mini}
         ${progHTML(wk)}
         <dl class="kv hmkv"><dt>Sesiones</dt><dd>${`${wk.doneN} ${wk.doneN === 1 ? 'hecha' : 'hechas'} · ${planned} ${planned === 1 ? 'prevista' : 'previstas'}`}</dd>
+          <dt>Objetivos</dt><dd>${goalsTxt(wk)}</dd>
           <dt>Plan cumplido</dt><dd>${pctS(wk.planOk)}</dd>
-          <dt>Estudio (3 semanas)</dt><dd>${lightDot(sd.real, d.plan)}${pctS(sd.real)} <span class="note">real · previsto ${pctS(sd.prev)}</span></dd>
           <dt>Días sin jugar</dt><dd class="${gap ? 'hmbad' : ''}">${lp.days == null ? '—' : lp.days}${gap ? ` <span>· más de ${cfg.gap}</span>` : ''}</dd>
-          ${wk.focus ? `<dt>Foco</dt><dd>${(Season.FOCUS.find(f => f[0] === wk.focus) || ['', ''])[1]}</dd>` : ''}</dl>
-        ${Season.advice(sd.prev != null ? sd.prev : sd.real, d.plan) ? `<p class="hmadv">${Season.advice(sd.prev != null ? sd.prev : sd.real, d.plan)}</p>` : ''}
+</dl>
         ${wk.want ? `<p class="hmwant"><small>Lo que quieres hacer</small> <span class="nolang">${esc(wk.want)}</span></p>` : ''}
         <div class="row-btns"><button class="btn sm primary" data-hmtab="semana">${planned ? 'Ver la semana' : 'Planear la semana'}</button><button class="btn sm" data-hmtab="cal">Calendario</button></div></div>
-      <div class="card hmcard hyfocus"><h2>Tu foco</h2>
-        <div class="hmfo"><small>El error que más repites</small>${fo.err ? `<b class="hmerr">${esc(fo.err.label)}</b><span class="note">en tus últimas derrotas analizadas</span>` : '<span class="note">Aún no has analizado derrotas: en la replay, pestaña Análisis.</span>'}</div>
-        <div class="hmfo"><small>Tus objetivos</small>${fo.goals.n ? `<b class="hmpred">${fo.goals.ok} / ${fo.goals.n}</b><span class="note">cumplidos en tus últimas sesiones cerradas</span>` : '<span class="note">Al cerrar una sesión, marca si cumpliste el objetivo: aquí ves cuántos cumples.</span>'}</div>
-        <div class="hmfo hyles"><small>Lo que te has llevado</small>${fo.les.length ? `<ul class="hmles">${fo.les.map(x => `<li${x.id ? ` data-view="${esc(x.id)}" class="link ${x.result || ''}" title="Ver la replay"` : ''}><span class="nolang">${esc(x.text.slice(0, 200))}</span></li>`).join('')}</ul>` : '<span class="note">Cuando cierres una sesión o analices una partida, lo que te llevas sale aquí.</span>'}</div></div>
+      ${focusHTML(fo, wk)}
       ${reg ? `<div class="card hmcard hmregmini"><h2>Regulación</h2><b class="nolang">${esc(reg.name)}</b><span class="note">${esc(fd(reg.start, { day: 'numeric', month: 'short' }))}${reg.end ? ` – ${esc(fd(reg.end, { day: 'numeric', month: 'short' }))}` : ''}</span>${reg.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(reg.goal)}</span></p>` : ''}<div class="row-btns"><button class="btn sm" data-hmtab="temp">Temporada</button></div></div>` : ''}
     </div>
     ${H.sync ? `<p class="note hmsync">Tus partidas y replays solo están en este ordenador. <button class="btn sm" data-hm="onedrive">Usar OneDrive</button> para verlas también en tus otros ordenadores.</p>` : ''}
     <div class="hmfoot">${d.sess.some(s => s.from === 'excel') ? '' : '<button class="btn sm" data-hm="import" title="Trae tus semanas, sesiones, regulaciones y torneos de tus Excel de Road to Worlds">Importar tus Excel…</button>'}<button class="btn sm" data-tourstart="1">Ver el tutorial</button>${impMsg()}</div>`;
   }
 
+  /** Cómo fue la semana (lo marcas al acabarla, al lado de la nota). */
+  const RATE = [['good', '👍 Bien'], ['meh', '😐 Regular'], ['bad', '👎 Mal']];
+  /** «1 / 3 cumplidos» de los objetivos de la semana. */
+  const goalsTxt = wk => wk.goals.n ? `<b class="${wk.goals.ok === wk.goals.n ? 'hmgood' : ''}">${wk.goals.ok} / ${wk.goals.n}</b> <span class="note">cumplidos</span>` : '<span class="note">sin objetivos</span>';
+  /** Tu foco: el foco de la semana, lo que más fallas, tus objetivos y lo que te has llevado. */
+  function focusHTML(fo, wk) {
+    const foc = wk.focus ? (Season.FOCUS.find(f => f[0] === wk.focus) || ['', ''])[1] : '';
+    const max = fo.errs.length ? fo.errs[0].n : 1;
+    const errs = fo.errs.length ? `<div class="hferrs">${fo.errs.map((e, i) => `<div class="hferr${i ? '' : ' top'}"><span>${esc(e.label)}</span><span class="hferrb"><i style="width:${Math.round((e.n / max) * 100)}%"></i></span><b>${e.n}</b></div>`).join('')}</div><span class="note">${fo.an === 1 ? 'en 1 derrota analizada' : `en ${fo.an} derrotas analizadas`} · tus últimas 20</span>`
+      : '<span class="note">Aún no has analizado derrotas: en la replay, pestaña Análisis, apunta qué hiciste mal.</span>';
+    const g = fo.goals, pct = g.n ? Math.round((g.ok / g.n) * 100) : 0;
+    const goals = g.n ? `<div class="hfgoal"><b class="hfbig ${pct >= 70 ? 'good' : pct >= 40 ? 'warn' : 'bad'}">${g.ok} / ${g.n}</b><span class="hfdots">${fo.closed.map(s => `<i class="${s.ok ? 'ok' : 'ko'}" title="${esc(`${tt(typeN(s.type))} · ${dShort(Season.dayCount(s, ''))}${s.goal ? ` · ${s.goal}` : ''}`)}">${s.ok ? '✔' : '✘'}</i>`).join('')}</span></div><span class="note">${g.n === 1 ? `${pct}% · tu última sesión cerrada` : `${pct}% · tus últimas ${g.n} sesiones cerradas, la más reciente a la izquierda`}</span>`
+      : '<span class="note">Al cerrar una sesión, marca si cumpliste el objetivo: aquí ves cuántos cumples.</span>';
+    const les = fo.les.length ? `<ul class="hmles hfles">${fo.les.map(x => `<li${x.id ? ` data-view="${esc(x.id)}" class="link ${x.result || ''}" title="Ver la replay"` : ''}><small>${esc(dShort(Season.dayOf(x.t)))} · <span>${x.from === 's' ? 'de una sesión' : x.result === 'win' ? 'de una victoria' : x.result === 'loss' ? 'de una derrota' : 'de una partida'}</span></small><span class="nolang">${esc(x.text.slice(0, 200))}</span></li>`).join('')}</ul>`
+      : '<span class="note">Cuando cierres una sesión o analices una partida, lo que te llevas sale aquí.</span>';
+    return `<div class="card hmcard hyfocus"><h2>Tu foco</h2>
+      <div class="hffoc${foc ? '' : ' none'}"><small>Foco de la semana</small>${foc ? `<b>${foc}</b>` : '<button class="clink" data-hmtab="semana">Sin foco: elígelo en la Semana</button>'}${fo.err ? `<span class="note">Trabaja sobre todo: <b class="hmerr">${esc(fo.err.label)}</b></span>` : ''}</div>
+      <div class="hmfo"><small>Lo que más fallas</small>${errs}</div>
+      <div class="hmfo"><small>Tus objetivos</small>${goals}</div>
+      <div class="hmfo hyles"><small>Lo que te has llevado</small>${les}</div></div>`;
+  }
   /** Horas hechas de la semana (y su objetivo si le pusiste uno). */
   function progHTML(wk) {
     if (!wk.target) return `<div class="hmbig"><b>${hrs(wk.doneH)}</b><span class="note">${wk.doneN === 1 ? '1 sesión hecha' : `${wk.doneN} sesiones hechas`}</span></div>`;
@@ -231,25 +250,27 @@ const Home = (() => {
 
   /* ---------- Semana ---------- */
   function semanaHTML(d) {
-    const k = H.week, wk = Season.week(k, d.sess, d.plan, M, d.openId), sd = Season.study(k, d.sess, d.plan, M, d.openId);
+    const k = H.week, wk = Season.week(k, d.sess, d.plan, M, d.openId);
     const cfg = Season.cfgOf(d.plan), cur = Season.weekOf(Season.today()), w = d.plan.weeks[k] || {};
     const days = Array.from({ length: 7 }, (_, i) => Season.addDays(k, i));
     if (!days.includes(H.add.day)) H.add.day = days.includes(Season.today()) ? Season.today() : k;
-    const adv = Season.advice(sd.prev != null ? sd.prev : sd.real, d.plan);
     const max = Math.max(1, ...Season.PK.map(p => Math.max(wk.prev[p], wk.done[p])));
     return `<div class="hmweeknav"><button class="btn sm ibtn" data-hmweek="-7" title="Semana anterior">◀</button><b>${esc(fd(k, { day: 'numeric', month: 'short' }))} – ${esc(fd(wk.end, { day: 'numeric', month: 'short', year: 'numeric' }))}</b>${k === cur ? '<span class="pill win">Esta semana</span>' : `<button class="btn sm" data-hmweek="0">Ir a esta semana</button>`}<button class="btn sm ibtn" data-hmweek="7" title="Semana siguiente">▶</button>
       ${Season.regOf(d.plan, k) ? `<span class="note">· <span class="nolang">${esc(Season.regOf(d.plan, k).name)}</span></span>` : ''}</div>
     <div class="hmgrid hmweek">
-      <div class="card hmcard"><h2>Lo que quieres hacer</h2>
-        <div class="hmline"><label class="field">Objetivo de horas<input type="number" min="0" max="80" step="0.5" data-hmw="target" value="${w.target != null && w.target !== '' ? esc(w.target) : ''}" placeholder="Opcional"></label>
+      <div class="card hmcard hmwantc"><h2>Lo que quieres hacer</h2>
+        <div class="hmline"><label class="field" title="Tu objetivo de horas mínimas para esta semana">Mín. horas<input type="number" min="0" max="80" step="0.5" data-hmw="target" value="${w.target != null && w.target !== '' ? esc(w.target) : ''}" placeholder="Opcional"></label>
           <label class="field">Foco<select data-hmw="focus">${Season.FOCUS.map(([v, l]) => `<option value="${v}"${(w.focus || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
-        <label class="field">Tu plan para la semana<textarea data-hmw="want" rows="3" maxlength="2000" placeholder="Ej.: probar el equipo de Trick Room en 3 sesiones, un Bo3 serio el sábado y analizar todas las derrotas">${esc(w.want || '')}</textarea></label>
-        <label class="field">Nota de la semana <span class="note">(al acabarla: qué ha ido bien y qué cambiar)</span><textarea data-hmw="note" rows="2" maxlength="2000">${esc(w.note || '')}</textarea></label>
+        <label class="field">Tu plan para la semana<textarea data-hmw="want" rows="4" maxlength="2000" placeholder="Ej.: probar el equipo de Trick Room en 3 sesiones, un Bo3 serio el sábado y analizar todas las derrotas">${esc(w.want || '')}</textarea></label>
+        <div class="field hmnotef"><span class="hmnoteh"><span>Nota de la semana <span class="note">(al acabarla: qué ha ido bien y qué cambiar)</span></span><span class="hmrate" role="group" title="¿Cómo ha ido la semana?">${RATE.map(([r, l]) => `<button class="hmrb r-${r}${wk.rate === r ? ' on' : ''}" data-hmrate="${r}" aria-pressed="${wk.rate === r}">${l}</button>`).join('')}</span></span><textarea data-hmw="note" rows="3" maxlength="2000">${esc(w.note || '')}</textarea></div>
         <p class="note hmsaved" id="hmWSaved"></p></div>
-      <div class="card hmcard"><h2>Cómo va</h2>
+      <div class="card hmcard"><h2>Cómo va${wk.rate ? ` <span class="hmrtag r-${wk.rate}">${RATE.find(x => x[0] === wk.rate)[1]}</span>` : ''}</h2>
         ${progHTML(wk)}
-        <dl class="kv hmkv"><dt>Previsto</dt><dd class="${!wk.target ? '' : wk.prevH >= wk.target ? 'hmgood' : 'hmbad'}">${hrs(wk.prevH)}</dd><dt>Plan cumplido</dt><dd>${pctS(wk.planOk)}</dd><dt>Sesiones hechas</dt><dd>${wk.doneN}</dd></dl>
-        ${adv ? `<p class="hmadv">${adv}</p>` : ''}
+        <div class="hmwstats">
+          <div class="hmws"><small>Mín. horas</small><b class="${!wk.target ? '' : wk.doneH >= wk.target ? 'hmgood' : ''}">${wk.target ? hrs(wk.target) : '—'}</b><span class="note">${!wk.target ? 'sin objetivo' : wk.doneH >= wk.target ? '✔ cumplido' : `<span>Te faltan</span> ${hrs(wk.target - wk.doneH)}`}</span></div>
+          <div class="hmws"><small>Objetivos</small><b class="${wk.goals.n && wk.goals.ok === wk.goals.n ? 'hmgood' : ''}">${wk.goals.ok} / ${wk.goals.n}</b><span class="note">${wk.goals.n ? 'cumplidos' : 'sin objetivos'}</span></div>
+          <div class="hmws"><small>Sesiones</small><b>${wk.doneN}</b><span class="note">hechas · ${wk.planN} previstas</span></div>
+          <div class="hmws"><small>Previsto</small><b class="${!wk.target ? '' : wk.prevH >= wk.target ? 'hmgood' : 'hmbad'}">${hrs(wk.prevH)}</b><span class="note"><span>plan cumplido</span> ${pctS(wk.planOk)}</span></div></div>
         <div class="hmpils">${Season.PILLARS.map(([p, n]) => `<div class="hmpil"><span>${n}</span><div class="hmpilbars"><i class="prev p-${p}" style="width:${(wk.prev[p] / max) * 100}%" title="Previsto: ${Season.dur(wk.prev[p])}"></i><i class="done p-${p}" style="width:${(wk.done[p] / max) * 100}%" title="Hecho: ${Season.dur(wk.done[p])}"></i></div><b>${Season.dur(wk.done[p])}</b><small>/ ${Season.dur(wk.prev[p])}</small></div>`).join('')}</div>
         <p class="note">Barra clara: previsto · barra fuerte: hecho.</p></div>
       <div class="card hmcard wide"><h2>Sesiones de la semana</h2>
@@ -354,11 +375,11 @@ const Home = (() => {
           <label class="field">Estudio en verde (%)<span class="hmpair"><input type="number" min="0" max="100" data-hmc="green0" value="${esc(cfg.green[0])}"><input type="number" min="0" max="100" data-hmc="green1" value="${esc(cfg.green[1])}"></span></label>
           <label class="field">Estudio en amarillo (%)<span class="hmpair"><input type="number" min="0" max="100" data-hmc="yellow0" value="${esc(cfg.yellow[0])}"><input type="number" min="0" max="100" data-hmc="yellow1" value="${esc(cfg.yellow[1])}"></span></label>
           <label class="field">Cambio de moneda (1 € = X $)<input type="number" min="0.1" max="5" step="0.01" data-hmc="rate" value="${esc(cfg.rate)}"></label></div>
-        <p class="note">Sin horas fijas: si quieres, pon un objetivo de horas en cada semana. Estudio = TB / Teoría + Análisis de las últimas 3 semanas. Referencia: los maestros de ajedrez dedican cerca del 40% al estudio individual.</p>
+        <p class="note">Sin horas fijas: si quieres, pon un mínimo de horas en cada semana. Estudio = TB / Teoría + Análisis del periodo elegido arriba. Referencia: los maestros de ajedrez dedican cerca del 40% al estudio individual.</p>
         <p class="note hmsaved" id="hmCSaved"></p></div>
       <div class="card hmcard"><h2>Tipos de sesión</h2><table class="hmtypes"><thead><tr><th>Tipo</th>${Season.PILLARS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead>
-        <tbody>${Season.TYPES.map(t => `<tr title="${esc(t.d)}"><td>${t.n}</td>${Season.PK.map(p => { const m = Season.split(90, t.k); return `<td>${m[p] ? Season.dur(m[p]) : '·'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>
-        <p class="note">Reparto previsto en una sesión de 1h30. Si el real fue otro, lo cambias al cerrar la sesión.</p>
+        <tbody>${Season.TYPES.map(t => { const tot = Season.PK.reduce((a, p) => a + (t.parts[p] || 0), 0); return `<tr title="${esc(t.d)}"><td>${t.n}</td>${Season.PK.map(p => `<td class="${t.parts[p] ? 'on p-' + p : ''}">${t.parts[p] ? `${Math.round((t.parts[p] / tot) * 100)}%` : '·'}</td>`).join('')}</tr>`; }).join('')}</tbody></table>
+        <p class="note">Reparto aproximado: cada sesión dura lo que dure y nunca es rígido. Sirve para planear; al cerrar la sesión manda lo que mida el cronómetro.</p>
         <div class="row-btns"><button class="btn sm" data-hm="import" title="Trae tus semanas, sesiones, regulaciones y torneos de tus Excel de Road to Worlds">Importar tus Excel…</button>${impMsg()}</div></div>
     </div>`;
   }
@@ -494,6 +515,8 @@ const Home = (() => {
       if (!n) { H.month = Season.today().slice(0, 7); H.day = Season.today(); } else { const [y, m] = H.month.split('-').map(Number); const x = new Date(y, m - 1 + n, 1); H.month = Season.dayOf(x).slice(0, 7); }
       paint(); return;
     }
+    const rt = e.target.closest('[data-hmrate]');
+    if (rt) { const k = H.week, v = rt.dataset.hmrate; await savePlan(p => { const w = { ...(p.weeks[k] || {}) }; if (w.rate === v) delete w.rate; else w.rate = v; p.weeks[k] = w; }); paint(); return; }
     const ts = e.target.closest('[data-hmtst]');
     if (ts) { H.tf.state = ts.dataset.hmtst; H.tf.more = false; paint(); return; }
     const ty = e.target.closest('[data-hmtype]');

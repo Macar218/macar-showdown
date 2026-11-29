@@ -408,8 +408,9 @@ t('análisis: momentos clave del registro, motivos (análisis y notas) y filtro'
 t('plan de temporada: reparto, semanas, estudio, días sin jugar y regulación', () => {
   const S = require('../renderer/season');
   // Reparto de 5 en 5 que suma el total.
-  assert.deepStrictEqual(S.split(90, 'play'), { tb: 0, play: 65, serious: 0, an: 25 });
-  assert.deepStrictEqual(S.split(90, 'tbplay'), { tb: 45, play: 30, serious: 0, an: 15 });
+  assert.deepStrictEqual(S.split(90, 'play'), { tb: 0, play: 45, serious: 0, an: 45 });
+  assert.deepStrictEqual(S.split(90, 'serious'), { tb: 0, play: 0, serious: 60, an: 30 });
+  assert.deepStrictEqual(S.split(90, 'tbplay'), { tb: 35, play: 25, serious: 0, an: 30 });
   for (const t of S.TYPES) for (const m of [30, 45, 60, 95, 120, 150]) assert.strictEqual(S.sum(S.split(m, t.k)), m);
   assert.ok(S.TYPE.free, 'tipo Libre');
   // Abierta (también si se cerró y se volvió a abrir): manda el cronómetro, y el total es la suma de lo que se ve.
@@ -429,14 +430,20 @@ t('plan de temporada: reparto, semanas, estudio, días sin jugar y regulación',
   ];
   const w = S.week('2026-11-23', sess, plan, [], '');
   assert.strictEqual(w.target, 6);
-  assert.deepStrictEqual(w.done, { tb: 0, play: 90 + 40, serious: 40, an: 30 + 10 + 20 });
+  assert.deepStrictEqual(w.done, { tb: 0, play: 60 + 40, serious: 40, an: 60 + 10 + 20 }); // Jugar + Análisis 50-50, Serio + Análisis 70-30
+  assert.deepStrictEqual(w.goals, { n: 0, ok: 0, ko: 0 }); assert.strictEqual(w.rate, '');
+  const wg = S.week('2026-11-23', sess.map(x => x.id === 'b' ? { ...x, goal: 'Jugar 10', ok: true } : x.id === 'c' ? { ...x, goal: 'Bo3' } : x.id === 'd' ? { ...x, goal: 'Saltada' } : x), { ...plan, weeks: { '2026-11-23': { rate: 'good' } } }, [], '');
+  assert.deepStrictEqual(wg.goals, { n: 2, ok: 1, ko: 0 }); assert.strictEqual(wg.rate, 'good'); // la saltada no cuenta
+  const gf = sess.map(x => x.id === 'f' ? { ...x, goal: 'Bo3', ok: true } : x);
+  assert.strictEqual(S.week('2026-11-23', gf, plan, [], '').goals.ok, 1); // hecha esta semana
+  assert.strictEqual(S.week('2026-11-16', gf, plan, [], '').goals.n, 0); // prevista la anterior: allí no cuenta
   assert.strictEqual(w.prevH, (120 + 90) / 60); // la saltada no cuenta en lo previsto; la de la semana anterior, tampoco
   assert.strictEqual(w.doneN, 3);
   const w0 = S.week('2026-11-16', sess, plan, [], '');
   assert.strictEqual(w0.prevH, 1); assert.strictEqual(w0.doneH, 0);
   assert.strictEqual(S.week('2026-11-30', sess, plan, [], '').target, null); // sin horas fijas
   const st = S.study('2026-11-23', sess, plan, [], '');
-  assert.ok(st.real > 0.5 && st.real < 0.6); // (150 + 60) / (150 + 220)
+  assert.ok(st.real > 0.6 && st.real < 0.65); // (150 + 90) / (150 + 230)
   assert.strictEqual(S.light(0.4, plan), 'good'); assert.strictEqual(S.light(0.25, plan), 'warn'); assert.strictEqual(S.light(0.1, plan), 'bad');
   assert.ok(/Jugar/.test(S.advice(0.7, plan)));
   const lp = S.lastPlay(sess, [{ me: 'p1', endedAt: new Date(2026, 10, 20, 20).getTime() }], '', '2026-11-29');

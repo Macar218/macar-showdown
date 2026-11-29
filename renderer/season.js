@@ -22,13 +22,13 @@ const Season = (() => {
   const PK = PILLARS.map(p => p[0]);
   /** Tipos de sesión y cómo reparten los minutos (partes). */
   const TYPES = [
-    { k: 'play', n: 'Jugar + Análisis', d: 'Volumen: probar equipos y revisar. Parte del análisis puede ser ver Bo3 de pros prediciendo cada turno.', parts: { play: 3, an: 1 } },
-    { k: 'serious', n: 'Juego serio + Análisis', d: 'Bo3 como en torneo. Antes: 4 elegidos, lead y forma de ganar en el objetivo.', parts: { serious: 2, an: 1 } },
-    { k: 'tbplay', n: 'TB/Teoría + Jugar + Análisis', d: 'Montar o ajustar un equipo, probarlo y revisar qué ha fallado.', parts: { tb: 4, play: 3, an: 1 } },
-    { k: 'tb', n: 'Solo TB/Teoría', d: 'Toda la sesión para team building o teoría (también herramientas de estudio).', parts: { tb: 1 } },
-    { k: 'coach', n: 'Coaching', d: 'Mejor tras un juego serio. Lleva replays y lo que marcaste para analizar.', parts: { an: 1 } },
-    { k: 'tour', n: 'Torneo', d: 'Un torneo (online o presencial). Cuenta como juego serio.', parts: { serious: 1 } },
-    { k: 'free', n: 'Libre', d: 'Sin plan fijo: lo que te apetezca. El cronómetro cuenta lo que elijas.', parts: { play: 1 } }
+    { k: 'play', n: 'Jugar + Análisis', d: 'Volumen: probar equipos y revisar. Parte del análisis puede ser ver Bo3 de pros prediciendo cada turno.', parts: { play: 50, an: 50 } },
+    { k: 'serious', n: 'Juego serio + Análisis', d: 'Bo3 como en torneo. Antes: 4 elegidos, lead y forma de ganar en el objetivo.', parts: { serious: 70, an: 30 } },
+    { k: 'tbplay', n: 'TB/Teoría + Jugar + Análisis', d: 'Montar o ajustar un equipo, probarlo y revisar qué ha fallado.', parts: { tb: 40, play: 30, an: 30 } },
+    { k: 'tb', n: 'Solo TB/Teoría', d: 'Toda la sesión para team building o teoría (también herramientas de estudio).', parts: { tb: 100 } },
+    { k: 'coach', n: 'Coaching', d: 'Mejor tras un juego serio. Lleva replays y lo que marcaste para analizar.', parts: { an: 100 } },
+    { k: 'tour', n: 'Torneo', d: 'Un torneo (online o presencial). Cuenta como juego serio.', parts: { serious: 100 } },
+    { k: 'free', n: 'Libre', d: 'Sin plan fijo: lo que te apetezca. El cronómetro cuenta lo que elijas.', parts: { play: 100 } }
   ];
   const TYPE = Object.fromEntries(TYPES.map(t => [t.k, t]));
   const FOCUS = [['', '—'], ['mix', 'Mixta'], ['tb', 'TB / Teoría'], ['play', 'Jugar'], ['serious', 'Juego serio'], ['an', 'Análisis']];
@@ -117,9 +117,13 @@ const Season = (() => {
     // Sin horas fijas: el objetivo de horas solo si lo pusiste en esa semana.
     const target = w.target != null && w.target !== '' && +w.target > 0 ? +w.target : null;
     const doneH = sum(done) / 60, prevH = sum(prev) / 60;
+    // Objetivos de la semana: las sesiones con objetivo que no saltaste; cumplidos = los que marcaste al cerrarlas.
+    // Cada sesión cuenta en una sola semana: la hecha (o abierta) donde se hizo, la prevista donde está prevista.
+    const wg = uniq.filter(s => { const st = stateOf(s, openId); return String(s.goal || '').trim() && st !== 'skip' && inW(st === 'plan' ? s.day : dayCount(s, openId)); });
+    const goals = { n: wg.length, ok: wg.filter(s => s.ok === true).length, ko: wg.filter(s => s.ok === false).length };
     return {
       k, end, target, focus: w.focus || '', want: w.want || '', note: w.note || '',
-      done, prev, doneH, prevH, doneN, planN,
+      done, prev, doneH, prevH, doneN, planN, goals, rate: ['good', 'meh', 'bad'].includes(w.rate) ? w.rate : '',
       progress: target ? Math.min(1, doneH / target) : 0,
       planOk: prevH > 0 ? doneH / prevH : null,
       sessions: uniq.sort((a, b) => (dayCount(a, openId) || '').localeCompare(dayCount(b, openId) || '') || (a.created || 0) - (b.created || 0))
