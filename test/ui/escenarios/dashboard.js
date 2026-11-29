@@ -14,6 +14,13 @@ module.exports = {
     c.C('habitos'),
     c.J(`document.querySelector('[data-dtab=riv]').click(); 1`, 3000),
     c.A(`(() => { if (!M.some(x => x.me)) return 'OK (sin partidas)'; const n = document.querySelectorAll('.darchrow').length; return n ? 'OK arquetipos (' + n + ')' : 'FALLO sin arquetipos'; })()`),
-    c.C('rivales')
+    c.C('rivales'),
+    // Tus tendencias (Tu equipo): las partidas de antes se releen con el lector nuevo y sale el índice.
+    c.J(`document.querySelector('[data-dtab=team]').click(); 1`, 3000),
+    c.A(`(() => { const all = M.filter(x => x.me && x.result), con = all.filter(x => Array.isArray(Stats.mine(x).act)); if (!all.length) return 'OK (sin partidas)'; if (con.length < all.length) return 'FALLO ' + (all.length - con.length) + ' partidas sin leer de nuevo'; const i = document.querySelector('.tndidx b'), rows = document.querySelectorAll('.tndrow, .tndt1').length; return i && rows ? 'OK tendencias: índice ' + i.textContent + ', ' + rows + ' filas, ' + con.length + ' partidas' : 'FALLO sin tendencias'; })()`),
+    c.J(`(() => { const t = document.querySelector('.tndtop'); if (t) t.scrollIntoView(); return 1; })()`, 600),
+    c.C('tendencias'),
+    c.J(`(() => { const t = document.querySelector('.tndgrid'); if (t) t.scrollIntoView(); return 1; })()`, 600),
+    c.C('tendencias2')
   ]
 };

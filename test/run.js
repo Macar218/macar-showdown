@@ -297,6 +297,54 @@ t('Macar Dex: lee sus archivos de datos en un contexto aislado', () => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify([d.learn.garchomp, d.moves.earthquake.p, d.sets.garchomp.a[0][0]])), [["earthquake"], 100, "Rough Skin"]);
 });
 
+t('tendencias: jugadas de los turnos 1 y 2, cambios, Protect seguido, mega e índice', () => {
+  const log = [
+    '|player|p1|Yo|1', '|player|p2|Rival|2', '|gametype|doubles', '|poke|p1|Incineroar, L50|', '|poke|p1|Sneasler, L50|', '|poke|p1|Garchomp, L50|', '|poke|p1|Charizard, L50|',
+    '|poke|p2|Rillaboom, L50|', '|poke|p2|Kingambit, L50|', '|poke|p2|Amoonguss, L50|', '|poke|p2|Sylveon, L50|', '|start',
+    '|switch|p1a: Incineroar|Incineroar, L50|100/100', '|switch|p1b: Sneasler|Sneasler, L50|100/100',
+    '|switch|p2a: Rillaboom|Rillaboom, L50|100/100', '|switch|p2b: Kingambit|Kingambit, L50|100/100', '|turn|1',
+    '|move|p1a: Incineroar|Fake Out|p2a: Rillaboom', '|move|p1b: Sneasler|Close Combat|p2b: Kingambit', '|move|p2a: Rillaboom|Grassy Glide|p1b: Sneasler',
+    '|upkeep|', '|turn|2',
+    '|switch|p1a: Garchomp|Garchomp, L50|100/100', '|move|p1b: Sneasler|Protect|p1b: Sneasler', '|faint|p2b: Kingambit', '|upkeep|',
+    '|switch|p2b: Amoonguss|Amoonguss, L50|100/100', '|turn|3',
+    '|detailschange|p1a: Garchomp|Garchomp, L50|', '|move|p1b: Sneasler|Protect|p1b: Sneasler', '|move|p1a: Garchomp|U-turn|p2a: Rillaboom', '|switch|p1a: Charizard|Charizard, L50|100/100',
+    '|detailschange|p1a: Charizard|Charizard-Mega-Y, L50|', '|upkeep|', '|turn|4', '|win|Yo'
+  ].join('\n');
+  const s = parseLog(log, { me: 'Yo' });
+  assert.deepStrictEqual(s.p1.act, [
+    { t: 1, sp: 'Incineroar', mv: 'Fake Out', tg: 'Rillaboom' }, { t: 1, sp: 'Sneasler', mv: 'Close Combat', tg: 'Kingambit' },
+    { t: 2, sp: 'Incineroar', mv: 'switch', tg: 'Garchomp' }, { t: 2, sp: 'Sneasler', mv: 'Protect', tg: '' }]);
+  assert.strictEqual(s.p1.sw, 1, 'el U-turn no es un cambio a mano');
+  assert.strictEqual(s.p1.pr2, 1);
+  assert.strictEqual(s.p1.megaT, 3);
+  assert.strictEqual(s.p2.sw, 0, 'sustituir a uno debilitado no es un cambio');
+  assert.strictEqual(s.tv, require('../src/parser').TV);
+  // Diez partidas: siempre el mismo lead y Fake Out; Sneasler, mitad y mitad.
+  const ms = Array.from({ length: 10 }, (_, i) => ({ me: 'p1', result: i < 6 ? 'win' : 'loss', p1: { leads: ['Sneasler', 'Incineroar'], brought: ['Incineroar', 'Sneasler', 'Garchomp', 'Charizard'], pr2: i < 2 ? 1 : 0, sw: 1, megaT: 1,
+    act: [{ t: 1, sp: 'Incineroar', mv: 'Fake Out', tg: 'Rillaboom' }, { t: 1, sp: 'Sneasler', mv: i % 2 ? 'Protect' : 'Close Combat', tg: i % 2 ? '' : 'Rillaboom' }] }, p2: {}, opp: 'p2' }));
+  ms.push({ me: 'p1', result: 'win', p1: { leads: ['A', 'B'] }, p2: {} }); // sin datos del lector nuevo: no cuenta
+  const T = Stats.tendencies(ms, s2 => [s2.result === 'win' ? 'Sol' : 'Lluvia']);
+  assert.strictEqual(T.n, 10);
+  assert.deepStrictEqual([T.leads[0].key, T.leads[0].p, T.leads[0].w], ['Incineroar + Sneasler', 1, 6]);
+  assert.deepStrictEqual(T.t1.map(m => [m.key, m.opts[0].key, m.opts[0].p]), [['Incineroar', 'Fake Out', 1], ['Sneasler', 'Close Combat', 0.5]]);
+  assert.deepStrictEqual(T.hab, { protT1: 5, pr2: 2, dbl: 5, dblSame: 5, sw: 10, mega: 10, megaT1: 10 });
+  assert.ok(T.top.some(x => x.k === 'lead') && T.top.some(x => x.k === 't1' && x.mon === 'Incineroar') && !T.top.some(x => x.mon === 'Sneasler'));
+  assert.ok(T.idx > 70 && T.idx < 100, `índice ${T.idx}`);
+  assert.ok(T.same && T.arch.length === 2);
+  assert.strictEqual(Stats.predictability([1, 1, 1, 1, 1], 5), 0);
+  assert.strictEqual(Stats.predictability([5], 15), 1);
+  assert.strictEqual(Stats.predictability([2, 1], 15), null);
+  // Las partidas guardadas antes se vuelven a leer de su registro, sin reescribir el archivo.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-tv-'));
+  const st0 = new Store(dir);
+  st0.setSettings({ showdownName: 'Yo' });
+  fs.writeFileSync(path.join(dir, 'partidas', 'x-1.json'), JSON.stringify({ log, summary: { id: 'x-1', endedAt: 5, p1: { name: 'Yo' }, p2: {} }, notes: 'nota' }));
+  const before = fs.readFileSync(path.join(dir, 'partidas', 'x-1.json'), 'utf8');
+  const got = new Store(dir).list()[0];
+  assert.deepStrictEqual([got.tv, got.p1.act.length, got.notes, got.result], [require('../src/parser').TV, 4, 'nota', 'win']);
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'partidas', 'x-1.json'), 'utf8'), before);
+});
+
 t('la interfaz no tiene errores de sintaxis', () => {
   const dir = path.join(__dirname, '..', 'renderer');
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.js'))) {

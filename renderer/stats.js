@@ -399,5 +399,76 @@
     return { total: L.length, done, n, lessons };
   }
 
-  return { errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
+  /* ---------- Tus tendencias: qué eliges en cada momento y cuánto lo repites ---------- */
+  const PROT = new Set(['Protect', 'Detect', 'Spiky Shield', "King's Shield", 'Baneful Bunker', 'Silk Trap', 'Burning Bulwark', 'Obstruct', 'Max Guard']);
+  const FOE = tg => tg && tg !== 'spread' && tg !== 'ally';
+  /**
+   * Lo predecible que es una elección (0 = siempre distinto, 1 = siempre lo mismo): 1 − entropía / entropía máxima,
+   * con K opciones posibles (o tantas como veces se ha elegido, si son menos). Con menos de 5 veces, null.
+   */
+  function predictability(counts, K) {
+    const tot = counts.reduce((a, b) => a + b, 0);
+    if (tot < 5) return null;
+    const H = -counts.filter(c => c > 0).reduce((a, c) => a + (c / tot) * Math.log(c / tot), 0);
+    const Hmax = Math.log(Math.min(tot, K));
+    return Hmax > 0 ? Math.max(0, Math.min(1, 1 - H / Hmax)) : 1;
+  }
+  /**
+   * ms: partidas; keysOf (opcional): grupos del rival (arquetipo) para ver si abres igual contra todo.
+   * Solo cuentan las partidas con resultado y leídas con el lector nuevo (act).
+   */
+  function tendencies(ms, keysOf) {
+    const G = ms.filter(s => s.me && s.result && mine(s) && Array.isArray(mine(s).act));
+    const cnt = () => new Map();
+    const bump = (m, key, s, extra) => { const x = m.get(key) || { key, n: 0, w: 0, ...(extra || {}) }; x.n++; if (s.result === 'win') x.w++; m.set(key, x); return x; };
+    const leads = cnt(), bring = cnt(), t1 = new Map();
+    const hab = { protT1: 0, pr2: 0, dbl: 0, dblSame: 0, sw: 0, mega: 0, megaT1: 0 };
+    for (const s of G) {
+      const me = mine(s);
+      if ((me.leads || []).length >= 2) bump(leads, leadKey(me.leads), s);
+      if ((me.brought || []).length === 4) bump(bring, me.brought.slice().sort().join(' + '), s);
+      const a1 = me.act.filter(a => a.t === 1);
+      for (const a of a1) {
+        if (!a.mv) continue; // no pudo moverse: no lo eligió
+        const m = t1.get(a.sp) || { key: a.sp, n: 0, opts: cnt() };
+        m.n++; bump(m.opts, a.mv, s); t1.set(a.sp, m);
+      }
+      if (a1.some(a => PROT.has(a.mv))) hab.protT1++;
+      if (me.pr2) hab.pr2++;
+      const atk = a1.filter(a => a.mv && a.mv !== 'switch' && FOE(a.tg));
+      if (atk.length === 2) { hab.dbl++; if (atk[0].tg === atk[1].tg) hab.dblSame++; }
+      hab.sw += me.sw || 0;
+      if (me.megaT != null) { hab.mega++; if (me.megaT === 1) hab.megaT1++; }
+    }
+    const share = (m, n) => [...m.values()].map(x => ({ ...x, p: n ? x.n / n : 0 })).sort((a, b) => b.n - a.n || b.w - a.w);
+    const nL = [...leads.values()].reduce((a, x) => a + x.n, 0), nB = [...bring.values()].reduce((a, x) => a + x.n, 0);
+    const L = share(leads, nL), B = share(bring, nB);
+    const T = [...t1.values()].map(m => ({ key: m.key, n: m.n, opts: share(m.opts, m.n) })).sort((a, b) => b.n - a.n);
+    // Índice: media de lo predecible de cada elección (leads, los 4 y el turno 1 de cada uno), según cuántas veces la hiciste.
+    const parts = [];
+    const pl = predictability(L.map(x => x.n), 15); if (pl != null) parts.push({ k: 'lead', p: pl, n: nL });
+    const pb = predictability(B.map(x => x.n), 15); if (pb != null) parts.push({ k: 'bring', p: pb, n: nB });
+    for (const m of T) { const p = predictability(m.opts.map(x => x.n), 5); if (p != null) parts.push({ k: 't1', key: m.key, p, n: m.n }); }
+    const wsum = parts.reduce((a, x) => a + x.n, 0);
+    const idx = wsum ? Math.round((parts.reduce((a, x) => a + x.p * x.n, 0) / wsum) * 100) : null;
+    // Lo que más repites (al menos 5 veces y el 60 % o más).
+    const top = [];
+    if (L[0] && L[0].n >= 5 && L[0].p >= 0.6) top.push({ k: 'lead', key: L[0].key, p: L[0].p, n: nL });
+    if (B[0] && B[0].n >= 5 && B[0].p >= 0.6) top.push({ k: 'bring', key: B[0].key, p: B[0].p, n: nB });
+    for (const m of T) { const o = m.opts[0]; if (o && m.n >= 5 && o.p >= 0.6) top.push({ k: 't1', mon: m.key, key: o.key, p: o.p, n: m.n }); }
+    if (hab.dbl >= 5 && hab.dblSame / hab.dbl >= 0.6) top.push({ k: 'dbl', p: hab.dblSame / hab.dbl, n: hab.dbl });
+    top.sort((a, b) => b.p - a.p || b.n - a.n);
+    // Contra cada tipo de rival: tu lead más repetido. «same» = abres igual contra todos (con 3 o más partidas en cada uno).
+    let arch = [], same = false;
+    if (keysOf) {
+      const by = new Map();
+      for (const s of G) { const me = mine(s); if ((me.leads || []).length < 2) continue; for (const k of new Set(keysOf(s) || [])) { const g = by.get(k) || { key: k, n: 0, m: cnt() }; g.n++; bump(g.m, leadKey(me.leads), s); by.set(k, g); } }
+      arch = [...by.values()].map(g => { const o = share(g.m, g.n)[0]; return { key: g.key, n: g.n, lead: o.key, p: o.p, w: o.w, ln: o.n }; }).sort((a, b) => b.n - a.n);
+      const big = arch.filter(a => a.n >= 3);
+      same = big.length >= 2 && big.every(a => a.lead === big[0].lead);
+    }
+    return { n: G.length, leads: L, bring: B, t1: T, hab, idx, parts, top: top.slice(0, 4), arch, same };
+  }
+
+  return { tendencies, predictability, PROT, errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
 });

@@ -8,6 +8,10 @@
 
 const toID = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const stripMega = n => n.replace(/-Mega(-[XYZ])?$/i, '');
+// Movimientos de protección (para «Protect dos turnos seguidos»).
+const PROTECT = new Set(['Protect', 'Detect', 'Spiky Shield', "King's Shield", 'Baneful Bunker', 'Silk Trap', 'Burning Bulwark', 'Obstruct', 'Max Guard']);
+// Sube cuando el resumen gana datos nuevos: las partidas guardadas con otra versión se vuelven a leer de su registro.
+const TV = 1;
 const nameOf = details => String(details || '').split(',')[0].trim();
 
 /** Saca el texto del registro de cualquiera de los formatos admitidos. */
@@ -40,8 +44,15 @@ function unpackTeam(buf) {
 
 function parseLog(log, opts = {}) {
   const lines = String(log).split('\n').map(l => l.replace(/\r$/, '')).filter(l => l.startsWith('|'));
-  const side = () => ({ name: '', rating: null, ratingAfter: null, preview: [], leads: [], brought: [], megas: [], moves: {}, fainted: [], minTime: null, sheet: null });
+  // act: qué hace cada uno en los turnos 1 y 2 ({t, sp, mv, tg}: mv = movimiento, 'switch' o '' si no pudo; tg = especie rival,
+  // 'spread', 'ally' o ''); sw = cambios hechos a mano; pr2 = Protect dos turnos seguidos; megaT = turno de la mega.
+  const side = () => ({ name: '', rating: null, ratingAfter: null, preview: [], leads: [], brought: [], megas: [], moves: {}, fainted: [], minTime: null, sheet: null, act: [], sw: 0, pr2: 0, megaT: null });
   const S = { p1: side(), p2: side() };
+  let cur = 0, upkeep = false, did = {}, moved = {};
+  const slotSp = {}, lastProt = {}, gone = {};
+  const slotOf = x => String(x || '').slice(0, 3);
+  const actOn = turn => turn >= 1 && turn <= 2;
+  const megaAt = sd => { if (started && S[sd].megaT == null) S[sd].megaT = cur; };
   let format = '', gametype = '', rated = false, turns = 0, winner = null, tie = false, forfeit = null, timeout = null, started = false, lastT = null;
 
   // Nombre canónico: el de la vista previa del equipo ("Charizard" aunque luego sea "Charizard-Mega-Y").
@@ -73,30 +84,57 @@ function parseLog(log, opts = {}) {
       case 'switch': case 'drag': case 'replace': {
         const sd = sideOf(p[2]); if (!S[sd]) break;
         const sp = canon(sd, nameOf(p[3]));
+        const slot = slotOf(p[2]);
+        // Cambio a mano: durante el turno, antes del final (los de después son para sustituir a uno debilitado) y sin
+        // que ese hueco haya movido ya (U-turn, Parting Shot…). Los forzados (Roar, drag) no cuentan.
+        if (cmd === 'switch' && started && !upkeep && !moved[slot] && !gone[slot] && slotSp[slot]) {
+          S[sd].sw++;
+          if (actOn(cur) && !did[slot]) S[sd].act.push({ t: cur, sp: slotSp[slot], mv: 'switch', tg: sp });
+          did[slot] = true;
+        }
+        slotSp[slot] = sp; gone[slot] = false;
         nick[p[2].replace(/^(p\d)[a-z]:/, '$1:')] = sp;
         add(S[sd].brought, sp);
         if (!started) add(S[sd].leads, sp);
-        if (/-Mega/i.test(nameOf(p[3]))) add(S[sd].megas, nameOf(p[3]));
+        if (/-Mega/i.test(nameOf(p[3]))) { add(S[sd].megas, nameOf(p[3])); megaAt(sd); }
         break;
       }
       case 'detailschange': case '-formechange': {
         const sd = sideOf(p[2]); if (!S[sd]) break;
         const n = nameOf(p[3]);
-        if (/-Mega/i.test(n)) add(S[sd].megas, n);
+        if (/-Mega/i.test(n)) { add(S[sd].megas, n); megaAt(sd); }
         break;
       }
       case 't:': if (/^\d{9,}$/.test(p[2])) lastT = +p[2] * 1000; break;
-      case 'turn': started = true; turns = Math.max(turns, +p[2] || 0); break;
+      case 'turn': started = true; turns = Math.max(turns, +p[2] || 0); cur = +p[2] || cur + 1; upkeep = false; did = {}; moved = {}; break;
+      case 'upkeep': upkeep = true; break;
+      case 'cant': {
+        const sd = sideOf(p[2]), slot = slotOf(p[2]); if (!S[sd]) break;
+        if (actOn(cur) && !did[slot]) S[sd].act.push({ t: cur, sp: slotSp[slot] || canon(sd, p[2].split(': ')[1] || ''), mv: '', tg: '' });
+        did[slot] = true;
+        break;
+      }
       case 'move': {
         const sd = sideOf(p[2]); if (!S[sd]) break;
         if (p.slice(4).some(x => /^\[from\]/.test(x) && !/lockedmove/.test(x))) break; // movimientos llamados por otro efecto
         const sp = nick[p[2].replace(/^(p\d)[a-z]:/, '$1:')] || canon(sd, p[2].split(': ')[1] || '');
         (S[sd].moves[sp] = S[sd].moves[sp] || []);
         add(S[sd].moves[sp], p[3]);
+        const slot = slotOf(p[2]);
+        if (started && actOn(cur) && !did[slot]) {
+          const tgt = p[4] || '', ts = sideOf(tgt);
+          const tg = p.slice(5).some(x => /^\[spread\]/.test(x)) ? 'spread'
+            : /^p\d[a-z]:/.test(tgt) && ts !== sd ? (nick[tgt.replace(/^(p\d)[a-z]:/, '$1:')] || canon(ts, tgt.split(': ')[1] || ''))
+              : /^p\d[a-z]:/.test(tgt) && slotOf(tgt) !== slot ? 'ally' : '';
+          S[sd].act.push({ t: cur, sp, mv: p[3], tg });
+        }
+        if (started) { did[slot] = true; moved[slot] = true; }
+        if (started && PROTECT.has(p[3])) { const k = `${sd}|${sp}`; if (lastProt[k] === cur - 1) S[sd].pr2++; lastProt[k] = cur; }
         break;
       }
       case 'faint': {
         const sd = sideOf(p[2]); if (!S[sd]) break;
+        gone[slotOf(p[2])] = true;
         add(S[sd].fainted, nick[p[2].replace(/^(p\d)[a-z]:/, '$1:')] || p[2].split(': ')[1]);
         break;
       }
@@ -135,7 +173,7 @@ function parseLog(log, opts = {}) {
     format, formatId: toID(format), gametype, rated,
     turns, winner, tie, forfeit, timeout,
     finished: !!(winner || tie),
-    me, opp, result,
+    me, opp, result, tv: TV,
     p1: S.p1, p2: S.p2
   };
 }
@@ -149,4 +187,4 @@ function parseFile(text, opts = {}) {
   return { summary: r, log: x.log };
 }
 
-module.exports = { toID, stripMega, extractLog, parseLog, parseFile, unpackTeam };
+module.exports = { TV, PROTECT, toID, stripMega, extractLog, parseLog, parseFile, unpackTeam };

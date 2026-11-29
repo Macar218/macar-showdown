@@ -6,7 +6,7 @@
  * - Sonido: Showdown arranca silenciado; el botón del altavoz lo activa o lo vuelve a silenciar.
  * - Aviso de versión nueva (se descarga sola y se instala al reiniciar).
  */
-/* global api, DB, P, $, esc, SET, NoteHL, M, Stats, spr, show, newId, I18N, MVER, Viewer */
+/* global api, DB, P, $, esc, SET, NoteHL, M, Stats, spr, show, newId, I18N, MVER, Viewer, teamOf */
 
 const Play = (() => {
   const st = { cur: null, mid: null, saveT: null, open: true, muted: true };
@@ -156,11 +156,24 @@ const Play = (() => {
     box.classList.remove('hide');
   }
   /* ---------- antes de jugar: tus errores más repetidos (entre combate y combate) ---------- */
+  /** Lo más predecible que haces con tu equipo actual (regulación actual), si llega al 70% en 5 partidas o más. */
+  function predHint() {
+    if (!SET.teamId || typeof teamOf !== 'function') return '';
+    const ms = M.filter(s => s.me && Stats.regOfMatch(s) === P.regCur() && teamOf(s) === SET.teamId);
+    const x = Stats.tendencies(ms).top.find(t => t.p >= 0.7);
+    if (!x) return '';
+    const p = Math.round(x.p * 100), mv = m => (m === 'switch' ? '<span>⇄ Cambio</span>' : `<span class="nolang">${esc(m)}</span>`);
+    const txt = x.k === 'lead' ? `<span>Abres con</span> <b class="nolang">${esc(x.key)}</b> <span>el ${p}% de las partidas</span>`
+      : x.k === 'bring' ? `<span>Sacas los mismos 4 el ${p}% de las partidas</span>`
+        : x.k === 't1' ? `<b class="nolang">${esc(x.mon)}</b> <span>en el turno 1:</span> <b>${mv(x.key)}</b> <span>el ${p}% de las veces</span>`
+          : `<span>Cuando atacáis los dos en el turno 1, vais a por el mismo rival el ${p}% de las veces</span>`;
+    return `<span class="ptd" title="Dashboard → Tu equipo → Tus tendencias"><span>Ojo, eres predecible:</span> ${txt}</span>`;
+  }
   function preTips(c) {
     const box = $('#preTips');
     if (!box) return;
     const inBattle = !!(c && c.player && !c.ended);
-    const key = `${inBattle}|${typeof MVER !== 'undefined' ? MVER : 0}|${P.regCur()}|${typeof I18N !== 'undefined' ? I18N.lang : ''}`;
+    const key = `${inBattle}|${typeof MVER !== 'undefined' ? MVER : 0}|${P.regCur()}|${SET.teamId}|${typeof I18N !== 'undefined' ? I18N.lang : ''}`;
     if (key === st.tipsKey) return;
     st.tipsKey = key;
     if (inBattle || st.tipsHidden) { box.classList.add('hide'); return; }
@@ -168,8 +181,10 @@ const Play = (() => {
     const L = M.filter(s => s.me && s.result === 'loss' && Stats.regOfMatch(s) === P.regCur()).sort((a, b) => b.endedAt - a.endedAt).slice(0, 20);
     const W = Stats.whyCount(L), en = typeof I18N !== 'undefined' && I18N.lang === 'en';
     const top = Stats.WHY.filter(w => W.n[w.k]).sort((a, b) => W.n[b.k] - W.n[a.k]).slice(0, 3);
-    if (!top.length) { box.classList.add('hide'); return; }
-    box.innerHTML = `<b class="ptt">Antes de jugar</b><span class="note">tus errores más repetidos:</span>${top.map((w, i) => `<span class="ptw${i ? '' : ' top'}"><span class="nolang">${esc(en ? w.en : w.es)}</span> <small>${W.n[w.k]}</small></span>`).join('')}<span style="flex:1"></span><button class="btn sm ibtn" data-pt="hide" title="Esconderlo hasta que vuelvas a abrir la app">×</button>`;
+    // Y lo que más repites con el equipo que llevas (el 70% o más): lo que esperará un rival que te conozca.
+    const tend = predHint();
+    if (!top.length && !tend) { box.classList.add('hide'); return; }
+    box.innerHTML = `<b class="ptt">Antes de jugar</b>${top.length ? `<span class="note">tus errores más repetidos:</span>${top.map((w, i) => `<span class="ptw${i ? '' : ' top'}"><span class="nolang">${esc(en ? w.en : w.es)}</span> <small>${W.n[w.k]}</small></span>`).join('')}` : ''}${tend}<span style="flex:1"></span><button class="btn sm ibtn" data-pt="hide" title="Esconderlo hasta que vuelvas a abrir la app">×</button>`;
     box.classList.remove('hide');
   }
   $('#preTips').addEventListener('click', e => { if (e.target.closest('[data-pt=hide]')) { st.tipsHidden = true; $('#preTips').classList.add('hide'); } });

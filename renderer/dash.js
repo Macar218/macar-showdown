@@ -214,9 +214,11 @@ const Dash = (() => {
     if (!ARCH.has(k)) { let a = ''; try { a = P.archetypeOf(mons); } catch (e) { a = ''; } ARCH.set(k, a ? a.split(' · ') : ['Sin arquetipo claro']); }
     return ARCH.get(k);
   }
+  /** Los arquetipos necesitan los datos de la Macar Dex: al llegar, se rehacen. */
+  function askDex() { if (!dexAsked) { dexAsked = true; P.dex().then(() => { ARCH.clear(); if (D.tab === 'riv' || D.tab === 'team') render(); }).catch(() => {}); } }
   /** Victorias y derrotas contra cada arquetipo (un equipo puede ser de dos: cuenta en los dos). */
   function archCard(ms) {
-    if (!dexAsked) { dexAsked = true; P.dex().then(() => { ARCH.clear(); if (D.tab === 'riv') render(); }).catch(() => {}); }
+    askDex();
     const L = Stats.byGroup(ms, archOf);
     if (!L.length) return '';
     return `<div class="card darchc"><h2>Contra cada arquetipo <span class="note">· en gris, menos de 5 partidas</span></h2>
@@ -280,7 +282,52 @@ const Dash = (() => {
             ${mon ? `<div class="dbs"><div><h4 class="okc">Brilla contra</h4>${mon.best.length ? `<div class="rows">${rowHead}${mon.best.map(x => wrRow(x, monLabel(x))).join('')}</div>` : '<p class="note">Pocas partidas aún.</p>'}</div><div><h4 class="badc">Sufre contra</h4>${mon.worst.length ? `<div class="rows">${rowHead}${mon.worst.map(x => wrRow(x, monLabel(x))).join('')}</div>` : '<p class="note">Pocas partidas aún.</p>'}</div></div>` : '<p class="note">Sin datos.</p>'}</div></div>`;
       })()}
       <div class="grid dgrid">${rowsCard('Tus parejas de leads', r.myLeads.slice(0, 10), pairLabel, 'Sin datos.', 'flead', '<p class="note" style="margin:-4px 0 8px">De más a menos jugadas.</p>')}
-        <div class="card"><h2>¿Abriendo o desde atrás?</h2>${(() => { const a = Stats.advanced(ms); return a.mons.length ? `<table class="lb"><thead><tr><th></th><th>De lead</th><th>De reserva</th></tr></thead><tbody>${a.mons.slice(0, 8).map(m => `<tr><td>${spr(m.key, 'sm')}${esc(m.key)}</td><td>${m.lead.n ? `<b>${wrp(m.lead)}%</b> <small>${m.lead.n}</small>` : '—'}</td><td>${m.back.n ? `<b>${wrp(m.back)}%</b> <small>${m.back.n}</small>` : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Sin datos.</p>'; })()}</div></div>`;
+        <div class="card"><h2>¿Abriendo o desde atrás?</h2>${(() => { const a = Stats.advanced(ms); return a.mons.length ? `<table class="lb"><thead><tr><th></th><th>De lead</th><th>De reserva</th></tr></thead><tbody>${a.mons.slice(0, 8).map(m => `<tr><td>${spr(m.key, 'sm')}${esc(m.key)}</td><td>${m.lead.n ? `<b>${wrp(m.lead)}%</b> <small>${m.lead.n}</small>` : '—'}</td><td>${m.back.n ? `<b>${wrp(m.back)}%</b> <small>${m.back.n}</small>` : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Sin datos.</p>'; })()}</div></div>
+      ${tendCard(ms)}`;
+  }
+
+  /* ---------- Tus tendencias: qué eliges en cada momento y lo predecible que eres ---------- */
+  const mvName = mv => (mv === 'switch' ? '<span>⇄ Cambio</span>' : `<span class="nolang">${esc(mv)}</span>`);
+  const games = n => (n === 1 ? '1 partida' : `${n} partidas`);
+  function tendCard(ms) {
+    askDex();
+    const T = Stats.tendencies(ms, archOf);
+    const head = '<h3 class="dsec">Tus tendencias</h3>';
+    if (!T.n) return `${head}<div class="card"><p class="note">Cuando juegues partidas verás aquí con qué abres, qué haces en el turno 1 y lo predecible que eres.</p></div>`;
+    const P100 = p => Math.round(p * 100);
+    const lv = T.idx == null ? 'mut' : T.idx >= 70 ? 'bad' : T.idx >= 40 ? 'mid' : 'ok';
+    const lvT = T.idx == null ? 'Pocos datos' : T.idx >= 70 ? 'Muy predecible' : T.idx >= 40 ? 'Algo predecible' : 'Variado';
+    const sub = x => `<small>${x.n >= 1 ? `ganas el ${Math.round((x.w / x.n) * 100)}% · ${games(x.n)}` : ''}</small>`;
+    const bar = (label, x) => `<div class="tndrow${x.n < 5 ? ' few' : ''}"><span class="tndl">${label}</span><i><b style="width:${P100(x.p)}%"></b></i><em>${P100(x.p)}%</em>${sub(x)}</div>`;
+    const mons = key => `<span class="tndm nolang" title="${esc(key)}">${key.split(' + ').map(n => spr(n, 'sm')).join('')}</span>`;
+    const topLi = x => x.k === 'lead' ? `<li><span>Abres con</span> <b class="nolang">${esc(x.key)}</b> <span>el ${P100(x.p)}% de las partidas</span></li>`
+      : x.k === 'bring' ? `<li><span>Sacas los mismos 4 el ${P100(x.p)}% de las partidas:</span> <b class="nolang">${esc(x.key)}</b></li>`
+        : x.k === 't1' ? `<li><b class="nolang">${esc(x.mon)}</b> <span>en el turno 1:</span> <b>${mvName(x.key)}</b> <span>el ${P100(x.p)}% de las veces</span></li>`
+          : `<li><span>Cuando atacáis los dos en el turno 1, vais a por el mismo rival el ${P100(x.p)}% de las veces</span></li>`;
+    const H = T.hab, of = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+    const hrow = (label, v, note) => `<div class="tndh"><span>${label}</span><b>${v}</b><small>${note}</small></div>`;
+    const swAvg = (H.sw / T.n).toLocaleString(EN() ? 'en-GB' : 'es-ES', { maximumFractionDigits: 1 });
+    const big = T.arch.filter(a => a.n >= 3);
+    return `${head}
+      <div class="card tndtop">
+        <div class="tndidx ${lv}"><small>Lo predecible que eres</small><b>${T.idx == null ? '—' : T.idx}</b><em>${lvT}</em><i>${games(T.n)}</i></div>
+        <div class="tndrep"><h2>Lo que más repites</h2>${T.top.length ? `<ul class="ins">${T.top.map(topLi).join('')}</ul>` : '<p class="note">Nada se repite tanto como para que te lo lean (el 60% o más, con 5 partidas o más).</p>'}
+          <p class="note">Cuánto repites la misma elección en cada momento: leads, los 4 que sacas y el turno 1 de cada uno. 0 = siempre distinto, 100 = siempre lo mismo. Repetir no siempre es malo: si ganas con ello, sigue; pero un rival que te haya visto ya lo sabe.</p>
+          ${T.n < 30 ? `<p class="note">Con menos de 30 partidas son pistas, no conclusiones.</p>` : ''}</div>
+      </div>
+      <div class="grid dgrid tndgrid">
+        <div class="card"><h2>Con qué abres <span class="note">· en gris, menos de 5 partidas</span></h2>${T.leads.length ? T.leads.slice(0, 6).map(x => bar(mons(x.key), x)).join('') : '<p class="note">Sin datos.</p>'}</div>
+        <div class="card"><h2>Qué hace cada uno en el turno 1</h2>${T.t1.length ? T.t1.slice(0, 6).map(m => `<div class="tndt1${m.n < 5 ? ' few' : ''}"><span class="tndl">${spr(m.key, 'sm')}<b class="nolang">${esc(m.key)}</b><small>${m.n === 1 ? '1 vez' : `${m.n} veces`}</small></span><span class="tndch">${m.opts.slice(0, 4).map(o => `<span class="tndc">${mvName(o.key)} <em>${P100(o.p)}%</em></span>`).join('')}</span></div>`).join('') : '<p class="note">Sin datos.</p>'}</div>
+        <div class="card"><h2>Los 4 que sacas</h2>${T.bring.length ? T.bring.slice(0, 5).map(x => bar(mons(x.key), x)).join('') : '<p class="note">Sin datos.</p>'}</div>
+        <div class="card"><h2>Tus costumbres</h2>
+          ${hrow('Protect (o parecido) en el turno 1', of(H.protT1, T.n), 'de las partidas')}
+          ${hrow('Protect dos turnos seguidos', of(H.pr2, T.n), 'de las partidas')}
+          ${hrow('Los dos al mismo rival en el turno 1', of(H.dblSame, H.dbl), H.dbl === 1 ? 'de 1 vez que atacáis los dos' : `de ${H.dbl} veces que atacáis los dos`)}
+          ${hrow('Cambios a mano', swAvg, 'por partida')}
+          ${hrow('Mega en el turno 1', of(H.megaT1, H.mega), H.mega === 1 ? 'de 1 partida con mega' : `de ${H.mega} partidas con mega`)}</div>
+        ${T.arch.length ? `<div class="card"><h2>Con qué abres contra cada arquetipo</h2>${T.arch.slice(0, 6).map(a => `<div class="tndrow tnda${a.n < 3 ? ' few' : ''}">${a.key === 'Sin arquetipo claro' ? '<span class="tndl">Sin arquetipo claro</span>' : `<span class="tndl nolang">${esc(a.key)}</span>`}<span class="tndm">${a.lead.split(' + ').map(n => spr(n, 'sm')).join('')}</span><em>${P100(a.p)}%</em><small>${games(a.n)}</small></div>`).join('')}
+          ${big.length >= 2 ? `<p class="hverd ${T.same ? 'bad' : 'ok'}">${T.same ? 'Abres igual contra todos: al rival que te conozca se lo pones fácil.' : 'Cambias el lead según el rival.'}</p>` : ''}</div>` : ''}
+      </div>`;
   }
 
   /* ---------- Hábitos: cada tarjeta, un dato y lo que significa ---------- */

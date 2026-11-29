@@ -6,7 +6,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { parseLog } = require('./parser');
+const { parseLog, TV } = require('./parser');
 
 /** Identificador estable de una partida: "formato-número" (sin "battle-" ni la contraseña de los replays privados). */
 const matchId = raw => String(raw || '').replace(/^battle-/, '').split('-').slice(0, 2).join('-');
@@ -156,10 +156,11 @@ class Store {
           let t = 0;
           try { t = (await fsp.stat(file)).mtimeMs; } catch (e) { return; }
           const prev = seen.get(f);
-          if (prev && prev.t === t && old.has(prev.id)) { cache.set(prev.id, old.get(prev.id)); mtimes.set(f, prev); return; }
+          if (prev && prev.t === t && old.has(prev.id) && old.get(prev.id).tv === TV) { cache.set(prev.id, old.get(prev.id)); mtimes.set(f, prev); return; }
           changed = true;
           let m = null;
           try { m = JSON.parse(await fsp.readFile(file, 'utf8')); } catch (e) { m = this.readJSON(file, null); }
+          this.upgrade(m);
           if (m && m.summary && m.summary.id) { cache.set(m.summary.id, m.summary); mtimes.set(f, { t, id: m.summary.id }); }
         }));
       }
@@ -190,8 +191,8 @@ class Store {
       let t = 0;
       try { t = fs.statSync(file).mtimeMs; } catch (e) { continue; }
       const prev = seen.get(f);
-      if (prev && prev.t === t && old.has(prev.id)) { cache.set(prev.id, old.get(prev.id)); mtimes.set(f, prev); continue; }
-      const m = this.readJSON(file, null);
+      if (prev && prev.t === t && old.has(prev.id) && old.get(prev.id).tv === TV) { cache.set(prev.id, old.get(prev.id)); mtimes.set(f, prev); continue; }
+      const m = this.upgrade(this.readJSON(file, null));
       if (m && m.summary && m.summary.id) { cache.set(m.summary.id, m.summary); mtimes.set(f, { t, id: m.summary.id }); }
     }
     const changed = !this.cache || cache.size !== this.cache.size || [...cache].some(([id, s]) => this.cache.get(id) !== s);
@@ -199,7 +200,13 @@ class Store {
     if (changed) this.touched();
   }
 
-  get(id) { return fs.existsSync(this.file(id)) ? this.readJSON(this.file(id), null) : null; }
+  get(id) { return fs.existsSync(this.file(id)) ? this.upgrade(this.readJSON(this.file(id), null)) : null; }
+
+  /** Resumen hecho con una versión anterior del lector: se rehace desde su registro (sin reescribir el archivo). */
+  upgrade(m) {
+    if (m && m.summary && m.summary.id && m.log && m.summary.tv !== TV) { try { m.summary = this.summarize(m.summary.id, m, m.summary.endedAt); } catch (e) { /* se queda el de antes */ } }
+    return m;
+  }
 
   /** Guarda (o actualiza, si el registro ha crecido) una partida a partir de su registro. */
   saveLog({ id, log, clientName = null, endedAt = null, source = 'auto' }) {
