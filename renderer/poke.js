@@ -5,7 +5,7 @@
  * cálculo de daño y velocidad, el editor de un Pokémon y los datos guardados (equipos, Mi PC, documentos).
  * Lo usan la Calculadora, la Multicalc, el Teambuilder, Mi PC, el Optimizador y el Documento.
  */
-/* global calc, api, $, $$, esc, spr, closeModal */
+/* global calc, api, $, $$, esc, spr, closeModal, SET */
 
 /* ---------- datos guardados (en la carpeta de datos: se sincronizan si está en OneDrive) ---------- */
 const DB = (() => {
@@ -512,29 +512,92 @@ const P = (() => {
   /** Lista ordenada por uso de los Pokémon del formato. */
   const usageRank = U => (U && U.sets ? Object.entries(U.sets).sort((a, b) => b[1].usage - a[1].usage).map(([k]) => k) : []);
 
+  /* ---------- regulaciones: equipos y Mi PC van por regulación ---------- */
+  // Lo de antes de la 0.29 (sin regulación) es de la Reg M-C.
+  const REG_OLD = 'gen9championsvgc2026regmc';
+  /** Id de una regulación (el formato de Showdown sin «bo3»). */
+  const regId = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/bo\d+$/, '');
+  /** La regulación de un equipo o de un set de Mi PC. */
+  const regOf = x => regId(x && x.reg) || REG_OLD;
+  /** La regulación con la que juegas (Ajustes). */
+  const regCur = () => regId(typeof SET !== 'undefined' && SET && SET.reg && SET.reg.id) || REG_OLD;
+  // La que ves en Equipo, Mi PC y la Calculadora: al abrir la app, la actual.
+  let REGV = '';
+  const regView = () => (REGV === 'all' ? 'all' : REGV || regCur());
+  const setRegView = v => { REGV = v === 'all' ? 'all' : regId(v) === regCur() ? '' : regId(v); };
+  /** ¿Es de esa regulación? ('all' = todas). */
+  const inReg = (x, r = regView()) => r === 'all' || regOf(x) === r;
+  /** Dónde va lo nuevo: la regulación que ves (con «Todas», la actual). */
+  const regTarget = () => (regView() === 'all' ? regCur() : regView());
+  const USED = new Set();
+  /** Nombre de una regulación: el de Ajustes o el de las conocidas; si no, su id. */
+  function regName(id) {
+    const r = typeof SET !== 'undefined' && SET ? [SET.reg, ...(SET.regs || [])].filter(Boolean).find(x => regId(x.id) === id) : null;
+    if (r && r.name) return r.name;
+    const m = /reg([a-z0-9]+)$/.exec(id || '');
+    return m ? `Reg ${m[1].toUpperCase().replace(/^([A-Z])([A-Z])$/, '$1-$2')}` : id;
+  }
+  /** Las regulaciones que hay: la actual, las conocidas y las que tienen equipos o sets. */
+  function regs(extra = []) {
+    const L = [regCur(), ...(typeof SET !== 'undefined' && SET && SET.regs ? SET.regs.map(x => regId(x.id)) : []), ...USED, ...extra].filter(Boolean);
+    return [...new Set(L)];
+  }
+  /** El selector de regulación (Equipo, Mi PC, Calculadora). */
+  function regSel() {
+    const v = regView(), cur = regCur();
+    return `<label class="regview" title="Ves los equipos, cajas y sets de esta regulación. Lo nuevo se guarda en ella."><span>Regulación</span><select data-regview>${regs().map(r => `<option value="${esc(r)}"${v === r ? ' selected' : ''}>${esc(regName(r))}${r === cur ? ' ✓' : ''}</option>`).join('')}<option value="all"${v === 'all' ? ' selected' : ''}>Todas</option></select></label>`;
+  }
+
   /* ---------- equipos (Team Box) y Mi PC ---------- */
-  async function teams() { return (await DB.get('equipos')) || []; }
+  async function teams() { const L = (await DB.get('equipos')) || []; for (const t of L) USED.add(regOf(t)); return L; }
+  /** Tus equipos (y los de rivales) de la regulación que ves (o de la que digas). */
+  async function teamsReg(r) { return (await teams()).filter(t => inReg(t, r)); }
   async function teamById(id) { return (await teams()).find(t => t.id === id) || null; }
   async function saveTeam(t) {
     const list = (await teams()).slice();
     const i = list.findIndex(x => x.id === t.id);
-    const v = { id: t.id || newId('t'), name: String(t.name || 'Equipo').slice(0, 100), notes: String(t.notes || '').slice(0, 5000), side: t.side === 'foe' ? 'foe' : 'me', text: String(t.text || '').slice(0, 20000), up: Date.now() };
+    // Regulación: la que traiga; si ya existía, la suya; si es nuevo, la que ves.
+    const reg = regId(t.reg) || (i >= 0 ? regOf(list[i]) : regTarget());
+    const v = { id: t.id || newId('t'), name: String(t.name || 'Equipo').slice(0, 100), notes: String(t.notes || '').slice(0, 5000), side: t.side === 'foe' ? 'foe' : 'me', text: String(t.text || '').slice(0, 20000), reg, up: Date.now() };
     if (i >= 0) list[i] = { ...list[i], ...v }; else list.unshift(v);
     await DB.set('equipos', list);
     return v;
   }
   async function removeTeam(id) { await DB.set('equipos', (await teams()).filter(t => t.id !== id)); }
+  /**
+   * Copia un equipo a otra regulación: el equipo y los sets de su caja de Mi PC (con sus notas y cálculos).
+   * Devuelve el equipo nuevo.
+   */
+  async function copyTeamToReg(id, to) {
+    const t = await teamById(id), rg = regId(to);
+    if (!t || !rg) return null;
+    const v = await saveTeam({ name: t.name, notes: t.notes, side: t.side, text: t.text, reg: rg });
+    const list = (await pcList()).slice(), add = [];
+    for (const x of list) if (String(x.auto || '').startsWith(`${t.id}|`)) add.push({ ...x, id: newId('s'), auto: `${v.id}|${x.auto.split('|')[1]}`, reg: rg, up: Date.now() });
+    if (add.length) await DB.set('pc', [...add, ...list]);
+    return v;
+  }
+  /** Copia los sets de una caja de Mi PC (de la regulación from) a otra regulación, sin repetir los que ya estén. */
+  async function copyBoxToReg(box, from, to) {
+    const rg = regId(to), list = (await pcList()).slice();
+    const src = list.filter(x => (x.box || '') === box && regOf(x) === regId(from));
+    const add = src.filter(x => !list.some(y => regOf(y) === rg && y.text === x.text && y.side === x.side)).map(x => { const c = { ...x, id: newId('s'), reg: rg, up: Date.now() }; delete c.auto; delete c.abox; return c; });
+    if (add.length) await DB.set('pc', [...add, ...list]);
+    return add.length;
+  }
   async function myTeam() {
     const s = await api.settings();
     const t = s.teamId ? await teamById(s.teamId) : null;
     return t ? { team: t, sets: parseTeam(t.text).sets } : { team: null, sets: [] };
   }
-  async function pcList() { return (await DB.get('pc')) || []; }
-  async function pcAdd(set, { name = '', notes = '', side = 'me', box = '' } = {}) {
+  async function pcList() { const L = (await DB.get('pc')) || []; for (const x of L) USED.add(regOf(x)); return L; }
+  /** Los sets de Mi PC de la regulación que ves (o de la que digas). */
+  async function pcReg(r) { return (await pcList()).filter(x => inReg(x, r)); }
+  async function pcAdd(set, { name = '', notes = '', side = 'me', box = '', reg = '' } = {}) {
     const list = (await pcList()).slice();
-    const text = exportSet(set);
-    if (list.some(x => x.text === text && x.side === side)) return { ok: false, why: 'Ese set ya está en tu PC.' };
-    const v = { id: newId('s'), name: String(name || '').slice(0, 80), notes: String(notes || '').slice(0, 3000), side, box: String(box || '').slice(0, 40), text, up: Date.now() };
+    const text = exportSet(set), rg = regId(reg) || regTarget();
+    if (list.some(x => x.text === text && x.side === side && regOf(x) === rg)) return { ok: false, why: 'Ese set ya está en tu PC.' };
+    const v = { id: newId('s'), name: String(name || '').slice(0, 80), notes: String(notes || '').slice(0, 3000), side, box: String(box || '').slice(0, 40), text, reg: rg, up: Date.now() };
     list.unshift(v);
     await DB.set('pc', list);
     return { ok: true, item: v };
@@ -691,7 +754,7 @@ const P = (() => {
     const side = opts.side || 'me';
     const U = opts.usage === undefined ? await usage() : opts.usage;
     const T = await tour();
-    const PC = await pcList();
+    const PC = await pcReg();
     const box = $('#modalBox');
     let msg = '', itOpen = false, itTab = 'top', itQ = '';
     // Lo que ya lleva el set sale en verde; pulsarlo otra vez lo quita.
@@ -817,7 +880,7 @@ const P = (() => {
   /* ---------- elegir un Pokémon (rejilla) ---------- */
   /** opts: { side, title, onPick(set) } — pestañas: más llevados en torneos, Mi PC, todos. */
   async function pickMon(opts) {
-    const [U, T, PC] = await Promise.all([usage(), tour(), pcList()]);
+    const [U, T, PC] = await Promise.all([usage(), tour(), pcReg()]);
     const box = $('#modalBox');
     box.onclick = box.onchange = box.oninput = null;
     let tab = T ? 'tour' : 'all', q = '';
@@ -899,6 +962,7 @@ const P = (() => {
     pct, koClass, koEs, bar, cell, typeDot, typeBadge, typeShort, moveTile, sheetCard, statBlock, spLine,
     usage, usageOf, usageSet, usageRank, tour, tourOf, tourSet, tourTeamSets, tourRank, spreadFor, unpackSheet, spreadGuess, sheetSet,
     teams, teamById, saveTeam, removeTeam, myTeam, pcList, pcAdd,
+    REG_OLD, regId, regOf, regCur, regView, setRegView, inReg, regTarget, regName, regs, regSel, teamsReg, pcReg, copyTeamToReg, copyBoxToReg,
     openEditor, datalists, itemPanel, movePanel, dex, dexSet, moveInfo, learnOf
   };
 })();

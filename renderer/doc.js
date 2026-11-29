@@ -39,7 +39,7 @@ const Doc = (() => {
     const MU = typeof Matchups !== 'undefined' ? await Matchups.forDoc(team.id) : { paste: '', code: '', rows: [] };
     const pages = [];
     const foes = threats(U, T, r);
-    const PC = await P.pcList();
+    const PC = await P.pcReg(P.regOf(team));
 
     // 1. Resumen: tu equipo de un vistazo
     pages.push(page([
@@ -300,7 +300,7 @@ const Doc = (() => {
 
   async function render() {
     const el = $('#v-doc');
-    const teams = (await P.teams()).filter(t => t.side === 'me');
+    const teams = (await P.teamsReg()).filter(t => t.side === 'me');
     if (!V.teamId || !teams.some(t => t.id === V.teamId)) V.teamId = SET.teamId && teams.some(t => t.id === SET.teamId) ? SET.teamId : (teams[0] || {}).id;
     const team = teams.find(t => t.id === V.teamId);
     const head = `<div class="head"><div><h1>Documento <span>de preparación</span></h1><p class="note" style="margin-top:4px">Tu PDF de preparación, listo para retocar. Escribe directamente en la hoja.</p></div>
@@ -693,7 +693,7 @@ const Doc = (() => {
   const modalOff = () => { const box = $('#modalBox'); $('#modal').classList.add('hide'); box.onclick = box.onchange = box.oninput = null; };
   /** Elegir cálculos: los tuyos de Mi PC (por Pokémon, ofensivos y defensivos) o calcular uno nuevo. */
   async function calcPicker(doc, bid) {
-    const PC = await P.pcList(), b = bid ? findBlock(doc, bid) : null;
+    const PC = await P.pcReg(), b = bid ? findBlock(doc, bid) : null;
     const pg = bid ? whereBlock(doc, bid) : null;
     const guess = (b && b.calcs) || ((pg && pg.p.title) || '').replace(/^Pokémon \d+ · /, '').replace(/ \(\d+\)$/, '');
     const all = [];

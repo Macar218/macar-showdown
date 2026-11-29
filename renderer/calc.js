@@ -456,7 +456,8 @@ function makeCalc(cfg) {
         ${srcSeg}
         <p class="note csrcnote">${S.sheet ? 'Rival con hoja de equipo: objeto, habilidad, naturaleza y movimientos son los suyos; el reparto (SP) es el más común con esa naturaleza.' : 'Sin hoja de equipo: lo que no se ha visto sale de la fuente elegida y se corrige según se ve en el combate.'}</p>`;
     }
-    const teamOpt = (side, v) => `<option value="">${side === 'me' ? 'Tu equipo…' : 'Equipo rival…'}</option>${TEAMS.filter(t => t.side === side).map(t => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}`;
+    // Solo los equipos de la regulación (en Jugar, la actual; en la página, la que ves); el elegido siempre sale.
+    const teamOpt = (side, v) => `<option value="">${side === 'me' ? 'Tu equipo…' : 'Equipo rival…'}</option>${TEAMS.filter(t => t.side === side && (t.id === v || P.inReg(t, LIVE ? P.regCur() : P.regView()))).map(t => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}`;
     return `<div class="ctop"><span class="pill">ESTUDIO</span><span>Tus equipos, Mi PC y los rivales de tus partidas</span><span style="flex:1"></span><button class="btn sm" data-dex="1" title="Info Pokémon: busca por nombre o número">Pokédex</button></div>
       <div class="cmode"><span class="note">Tus Pokémon:</span><div class="seg">${[['team', 'Tu equipo'], ['free', 'Los que tú elijas']].map(([k, l]) => `<button data-cmode="${k}" aria-pressed="${(S.meMode || 'team') === k}" title="${k === 'team' ? 'Un equipo tuyo: por defecto, el de tu sesión' : 'Empieza vacío y añade con + los Pokémon que quieras: de Mi PC, de tus equipos o nuevos'}">${l}</button>`).join('')}</div>
         ${S.meMode === 'free' ? `<span class="note">Añade los tuyos con + en «Tus Pokémon».</span>${S.manual.me.length ? '<button class="btn sm" data-cclear="me" title="Quitar todos tus Pokémon">Vaciar los tuyos</button>' : ''}` : ''}</div>
@@ -465,7 +466,7 @@ function makeCalc(cfg) {
         <select data-cteam="foe" title="Equipo del rival: sus sets mandan sobre los más usados">${teamOpt('foe', S.teamFoe)}</select>
         <button class="btn sm" data-cmatch="1" title="Los rivales de una partida tuya: su hoja de equipo (OTS) con el reparto más común">De una partida</button>
         <button class="btn sm" data-cpaste="1" title="Pegar o traer de Pokepaste un equipo rival">Pegar rival</button>
-        ${S.manual.foe.length || S.teamFoe ? '<button class="btn sm" data-cclear="foe" title="Quitar a todos los rivales">Vaciar rivales</button>' : ''}</div>
+        ${S.manual.foe.length || S.teamFoe ? '<button class="btn sm" data-cclear="foe" title="Quitar a todos los rivales">Vaciar rivales</button>' : ''}${LIVE ? '' : P.regSel()}</div>
       ${srcSeg}`;
   }
 
@@ -627,9 +628,11 @@ function makeCalc(cfg) {
     if (!m) return;
     const id = toID(P.baseSpecies(m.species));
     let list = (await P.pcList()).slice();
-    let hits = list.filter(x => { const s = P.parseSet(x.text); return s && !s.bad && toID(P.baseSpecies(s.species)) === id && (x.side || 'me') === side; });
+    // En la regulación de esta calculadora (en Jugar, la actual; en la página, la que ves).
+    const rg = LIVE ? P.regCur() : P.regTarget();
+    let hits = list.filter(x => { const s = P.parseSet(x.text); return s && !s.bad && toID(P.baseSpecies(s.species)) === id && (x.side || 'me') === side && P.regOf(x) === rg; });
     if (!hits.length) {
-      const r = await P.pcAdd(P.cleanSet(m), { name: m.nick && m.nick !== m.species ? m.nick : P.baseSpecies(m.species), side, box: side === 'foe' ? 'Rivales' : '' });
+      const r = await P.pcAdd(P.cleanSet(m), { name: m.nick && m.nick !== m.species ? m.nick : P.baseSpecies(m.species), side, box: side === 'foe' ? 'Rivales' : '', reg: rg });
       if (!r.ok) { S.keepMsg = r.why; render(); return; }
       list = (await P.pcList()).slice();
       hits = list.filter(x => x.id === r.item.id);
@@ -647,11 +650,12 @@ function makeCalc(cfg) {
     const m = cur(side), inp = q1(`#cPcName-${side}`);
     if (!m) return;
     const name = inp ? inp.value.trim().slice(0, 80) : '';
-    const r = await P.pcAdd(P.cleanSet(m), { name, side, box: side === 'foe' ? 'Rivales' : '' });
+    const rg = LIVE ? P.regCur() : P.regTarget();
+    const r = await P.pcAdd(P.cleanSet(m), { name, side, box: side === 'foe' ? 'Rivales' : '', reg: rg });
     let msg = r.ok ? `Guardado en Mi PC${name ? `: ${name}` : ''}.` : r.why;
     // Ese mismo set ya estaba: se le pone el nombre nuevo.
     if (!r.ok && name) {
-      const text = P.exportSet(P.cleanSet(m)), L = (await P.pcList()).slice(), k = L.findIndex(x => x.text === text && x.side === side);
+      const text = P.exportSet(P.cleanSet(m)), L = (await P.pcList()).slice(), k = L.findIndex(x => x.text === text && x.side === side && P.regOf(x) === rg);
       if (k >= 0) { L[k] = { ...L[k], name, up: Date.now() }; await DB.set('pc', L); msg = `Ya estaba en Mi PC: ahora se llama ${name}.`; }
     }
     S.pcName = null;

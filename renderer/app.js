@@ -44,7 +44,8 @@ if (W2) {
  * Filtros del Dashboard. scope: qué partidas cuentan (la sesión abierta o todas); team: solo las jugadas con ese
  * equipo tuyo ('' = con cualquiera). Una sesión puede tener partidas con varios equipos.
  */
-const F = { result: 'all', days: 0, from: 0, to: 0, lead: '', back: '', rival: '', oppLead: '', minElo: 0, mark: '', why: '', scope: 'session', team: '', sid: '' };
+// reg: la regulación del Dashboard (al abrir la app, la actual; 'all' = todas).
+const F = { result: 'all', days: 0, from: 0, to: 0, lead: '', back: '', rival: '', oppLead: '', minElo: 0, mark: '', why: '', scope: 'session', team: '', sid: '', reg: null };
 const F_CLEAR = { result: 'all', days: 0, from: 0, to: 0, lead: '', back: '', rival: '', oppLead: '', minElo: 0, mark: '', why: '' };
 
 /* ---------- sprites ---------- */
@@ -109,7 +110,7 @@ function hubBar(v) {
   document.body.classList.toggle('hubon', on);
   if (!on) return;
   try { localStorage.setItem('msHubTab', v); } catch (e) { /* nada */ }
-  el.innerHTML = `<span class="hubt">Equipo</span><div class="hubtabs">${HUB.map(([k, l], i) => `<button data-hub="${k}" aria-current="${k === v ? 'page' : 'false'}" title="${HUB_TIP[k]}"><small>${i + 1}</small>${l}</button>`).join('')}</div>`;
+  el.innerHTML = `<span class="hubt">Equipo</span><div class="hubtabs">${HUB.map(([k, l], i) => `<button data-hub="${k}" aria-current="${k === v ? 'page' : 'false'}" title="${HUB_TIP[k]}"><small>${i + 1}</small>${l}</button>`).join('')}</div>${typeof P !== 'undefined' && P.regSel ? P.regSel() : ''}`;
 }
 function show(v) {
   if (W2 && v === 'jugar') v = 'dash'; // Showdown solo en la ventana principal
@@ -138,6 +139,7 @@ async function load() {
   const [r, set] = await Promise.all([api.listIf(MVER), api.settings()]);
   if (!r.same) { M = r.list; MVER = r.ver; }
   SET = set;
+  if (F.reg == null) F.reg = P.regCur();
   if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel();
   await loadTeams();
   loadLadder();
@@ -234,12 +236,13 @@ function scopeInfo() {
 /** Partidas de la sesión (si está elegida) sin mirar el equipo. */
 function sessionMatches() {
   const { session } = scopeInfo();
-  return session && F.scope !== 'all' ? M.filter(s => s.session === session.id) : M;
+  const L = session && F.scope !== 'all' ? M.filter(s => s.session === session.id) : M;
+  return !F.reg || F.reg === 'all' ? L : L.filter(s => Stats.regOfMatch(s) === F.reg);
 }
 /** Partidas que cuentan según F.scope y F.team: null = todas. */
 function scopeIds() {
   const { session } = scopeInfo();
-  if ((!session || F.scope === 'all') && !F.team) return null;
+  if ((!session || F.scope === 'all') && !F.team && (!F.reg || F.reg === 'all')) return null;
   return new Set(sessionMatches().filter(s => !F.team || teamOf(s) === F.team).map(s => s.id));
 }
 const wrp = x => (x && x.n ? Math.round((x.w / x.n) * 100) : 0);
@@ -291,6 +294,14 @@ document.addEventListener('click', e => {
   if (f) { F[f.dataset.f] = f.dataset.f === 'days' ? +f.dataset.val : f.dataset.val; if (f.dataset.f === 'days' && +f.dataset.val !== -1) { F.from = 0; F.to = 0; } if (f.dataset.f === 'scope' && f.dataset.val === 'all') F.sid = ''; render(); }
 });
 document.addEventListener('change', e => { const s = e.target.closest('[data-fs]'); if (s) { F[s.dataset.fs] = s.value; render(); } });
+// La regulación que ves en Equipo, Mi PC y la Calculadora (al abrir la app, la actual).
+document.addEventListener('change', e => {
+  const s = e.target.closest('[data-regview]');
+  if (!s) return;
+  P.setRegView(s.value);
+  if (typeof Calc !== 'undefined' && Calc.reloadTeams) Calc.reloadTeams();
+  hubBar(VIEW); render();
+});
 
 /* ---------- Partidas ---------- */
 /* Bo3: los juegos seguidos contra el mismo rival en un formato Bo3 forman un match. */
@@ -384,7 +395,7 @@ async function openSet(ids, opts) {
       $('#bo3Saved').textContent = 'Notas guardadas';
     }, 600);
   };
-  const sheetMeta = { opp: s0[opSd].name, at: s0.endedAt, id: s0.id };
+  const sheetMeta = { opp: s0[opSd].name, at: s0.endedAt, id: s0.id, reg: P.regId(s0.formatId) };
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ext) api.openExternal(b.dataset.ext); if (b.dataset.view) Viewer.open(b.dataset.view); if (b.dataset.open) openDetail(b.dataset.open, ids); if (sheet) sheetClick(b, sheet, sheetMeta); };
 }
 /** Hoja de equipo abierta → sus sets, con botón para llevar cada uno a Mi PC y el equipo a la calculadora. */
@@ -400,10 +411,10 @@ async function sheetToTeam(sheet, meta) {
   if (!sets.length) return null;
   const text = P.exportTeam(sets);
   const all = await P.teams();
-  const same = all.find(t => t.side === 'foe' && t.text === text);
+  const same = all.find(t => t.side === 'foe' && t.text === text && P.regOf(t) === (P.regId(meta.reg) || P.regOf(t)));
   if (same) return { dup: true, team: same };
   const day = meta.at ? new Date(meta.at).toLocaleDateString(I18N && I18N.lang === 'en' ? 'en-GB' : 'es-ES', { day: 'numeric', month: 'short' }) : '';
-  const team = await P.saveTeam({ name: `vs ${meta.opp || '?'}${day ? ` · ${day}` : ''}`, side: 'foe', text, notes: '' });
+  const team = await P.saveTeam({ name: `vs ${meta.opp || '?'}${day ? ` · ${day}` : ''}`, side: 'foe', text, notes: '', reg: meta.reg });
   if (typeof Calc !== 'undefined' && Calc.reloadTeams) Calc.reloadTeams();
   return { team };
 }
@@ -421,7 +432,7 @@ async function sheetToPC(list, meta) {
     const m = P.sheetSet(x, null);
     if (!m) continue;
     m.sp = [0, 0, 0, 0, 0, 0];
-    const r = await P.pcAdd(P.cleanSet(m), { side: 'foe', box: 'Rivales', notes: '' });
+    const r = await P.pcAdd(P.cleanSet(m), { side: 'foe', box: 'Rivales', notes: '', reg: meta && meta.reg });
     if (!r.ok) continue;
     const L = (await P.pcList()).slice(), i = L.findIndex(y => y.id === r.item.id);
     if (i >= 0) { L[i] = { ...L[i], from: meta }; await DB.set('pc', L); }
@@ -610,7 +621,7 @@ async function renderSettings() {
   $('#extFolder').onclick = async () => extDone(await api.extAdd('folder'));
   $$('[data-extdel]').forEach(b => { b.onclick = async () => { if (!confirm('¿Quitar esta extensión?')) return; await api.extRemove(b.dataset.extdel); extDone({ ok: true }, 'Quitada. Showdown se ha recargado.'); }; });
   $$('[data-lang]').forEach(b => { b.onclick = () => { if (b.dataset.lang !== I18N.lang) I18N.setLang(b.dataset.lang); }; });
-  const regSet = async reg => { Object.assign(SET, await api.setSettings({ reg })); $('#regMsg').textContent = `Regulación: ${SET.reg.name}.`; if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel(); };
+  const regSet = async reg => { Object.assign(SET, await api.setSettings({ reg })); F.reg = P.regCur(); P.setRegView(''); $('#regMsg').textContent = `Regulación: ${SET.reg.name}.`; if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel(); };
   $('#regSel').onchange = e => { const x = (SET.regs || []).find(r => r.id === e.target.value); $('.regother').classList.toggle('hide', !!x); if (x) regSet(x); };
   $('#regSave').onclick = () => { const id = $('#regId').value.trim(); if (!id) { $('#regMsg').textContent = 'Falta el formato de Showdown.'; return; } regSet({ id, name: $('#regName').value.trim(), limitless: $('#regLim').value.trim() }); };
   const bkMsg = (t, ok) => { const m = $('#bkMsg'); m.className = ok ? 'okmsg' : 'errmsg'; m.textContent = t; };

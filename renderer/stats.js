@@ -6,6 +6,9 @@
   'use strict';
   const toID = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
   const DAY = 864e5;
+  // Regulación de una partida: su formato sin «bo3». Las que no lo dicen, de la Reg M-C (como los equipos de antes de la 0.29).
+  const REG_OLD = 'gen9championsvgc2026regmc';
+  const regOfMatch = s => toID(s && s.formatId).replace(/bo\d+$/, '') || REG_OLD;
   const mine = s => (s.me ? s[s.me] : null);
   const theirs = s => (s.opp ? s[s.opp] : null);
   const leadKey = arr => (arr || []).slice(0, 2).slice().sort().join(' + ');
@@ -25,6 +28,7 @@
       if (f.days === 1 && s.endedAt < midnight.getTime()) return false;
       if (f.days > 1 && s.endedAt < now - f.days * DAY) return false;
       if (f.format && s.formatId !== f.format) return false;
+      if (f.reg && f.reg !== 'all' && regOfMatch(s) !== f.reg) return false;
       if (f.ids && !f.ids.has(s.id)) return false;
       const me = mine(s), op = theirs(s);
       // Lead: un Pokémon («Garchomp») o una pareja («Garchomp + Kingambit»).
@@ -364,5 +368,5 @@
     return { total: L.length, done, n, lessons };
   }
 
-  return { toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
+  return { regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
 });

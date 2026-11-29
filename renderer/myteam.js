@@ -19,10 +19,10 @@ const MyTeam = (() => {
   async function render() {
     const el = $('#v-miequipo');
     const { s, team } = await teamOfSession();
-    const mine = (await P.teams()).filter(t => t && t.side === 'me');
+    const mine = (await P.teamsReg()).filter(t => t && t.side === 'me');
     await P.dex(); // descripciones de los movimientos (Macar Dex)
     const sets = team ? P.parseTeam(team.text).sets : [];
-    const PC = await P.pcList();
+    const PC = await P.pcReg(team ? P.regOf(team) : undefined);
     if (V.sel >= sets.length) V.sel = 0;
     const name = m => (m.nick && m.nick !== m.species ? `${m.nick} (${m.species})` : m.species);
     el.innerHTML = `<div class="head"><div><h1>Tu <span>equipo</span></h1><p class="note" style="margin-top:4px">El equipo con el que juegas ahora. Puedes cambiarlo cuando quieras, también en mitad de una sesión: cada partida guarda con qué equipo la jugaste.</p></div>

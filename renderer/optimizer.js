@@ -171,7 +171,7 @@ const Opt = (() => {
     const el = $('#v-opt');
     const { team } = await Team.current();
     const S = Team.sets(team);
-    const allTeams = (await P.teams()).filter(t => t.side === 'foe');
+    const allTeams = (await P.teamsReg()).filter(t => t.side === 'foe');
     if (V.slot >= S.length) V.slot = 0;
     let out = `<div class="head"><div><h1>Optimizador <span>SP</span></h1><p class="note" style="margin-top:4px">Busca el mejor reparto de puntos y naturaleza para un Pokémon de tu equipo contra los rivales que elijas.</p></div></div>`;
     if (!S.length) { el.innerHTML = `${out}<div class="card"><p class="note">Primero crea o importa tu equipo en el Teambuilder.</p></div>`; return; }

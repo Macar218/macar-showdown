@@ -79,6 +79,13 @@ t('estadísticas', () => {
   assert.strictEqual(r.myLeads[0].key, 'Charizard + Incineroar');
   assert.strictEqual(Stats.filter([s], { rival: 'Garchomp' }).length, 1);
   assert.strictEqual(Stats.filter([s], { rival: 'Pikachu' }).length, 0);
+  // Regulación: el formato sin «bo3»; las que no lo dicen, de la Reg M-C.
+  assert.strictEqual(Stats.regOfMatch({ formatId: 'gen9championsvgc2026regmcbo3' }), 'gen9championsvgc2026regmc');
+  assert.strictEqual(Stats.regOfMatch({}), 'gen9championsvgc2026regmc');
+  const sN = { ...s, id: 'n', formatId: 'gen9championsvgc2027regma' };
+  assert.strictEqual(Stats.filter([s, sN], { reg: 'gen9championsvgc2026regmc' }).length, 1);
+  assert.strictEqual(Stats.filter([s, sN], { reg: 'gen9championsvgc2027regma' })[0].id, 'n');
+  assert.strictEqual(Stats.filter([s, sN], { reg: 'all' }).length, 2);
   assert.deepStrictEqual(r.elo.map(x => x.r), [1000, 1030, 1000, 1030]);
 });
 

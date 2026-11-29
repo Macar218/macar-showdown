@@ -59,7 +59,7 @@ const Home = (() => {
     const openId = SET.sessionId || '';
     // La sesión abierta, con lo que el cronómetro aún no ha guardado.
     const list = sess.map(s => (s.id === openId ? { ...s, track: Sess.trackOf(s) } : s));
-    return { sess: list, plan: normPlan(plan), tours: Array.isArray(tours) ? tours : [], teams: (Array.isArray(teams) ? teams : []).filter(t => t && t.side === 'me'), openId };
+    return { sess: list, plan: normPlan(plan), tours: Array.isArray(tours) ? tours : [], teams: (Array.isArray(teams) ? teams : []).filter(t => t && t.side === 'me' && P.inReg(t, P.regCur())), openId };
   }
   const stateX = (s, d) => { const st = Season.stateOf(s, d.openId); return st === 'done' && !(s.planMin > 0) ? 'extra' : st; };
 

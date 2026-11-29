@@ -1,6 +1,6 @@
 'use strict';
 /* Macar Showdown · Teambuilder: tus equipos, el equipo con el que juegas y su análisis. */
-/* global P, DB, api, $, $$, esc, spr, closeModal, VIEWS, show, Calc, SET, newId, Sess, keepScroll */
+/* global P, DB, api, $, $$, esc, spr, closeModal, VIEWS, show, Calc, SET, newId, Sess, keepScroll, PC */
 
 const Team = (() => {
   const T = { id: null, msg: '' };
@@ -11,7 +11,8 @@ const Team = (() => {
   const AB_IMMUNE = { Levitate: 'Ground', 'Flash Fire': 'Fire', 'Water Absorb': 'Water', 'Storm Drain': 'Water', 'Dry Skin': 'Water', 'Volt Absorb': 'Electric', 'Lightning Rod': 'Electric', 'Motor Drive': 'Electric', 'Sap Sipper': 'Grass', 'Earth Eater': 'Ground', 'Well-Baked Body': 'Fire' };
 
   const sets = t => (t ? P.parseTeam(t.text).sets : []);
-  async function myTeams() { return (await P.teams()).filter(t => t.side === 'me'); }
+  // Los de la regulación que ves (selector de la barra de Equipo).
+  async function myTeams() { return (await P.teamsReg()).filter(t => t.side === 'me'); }
   async function current() {
     const list = await myTeams();
     if (!T.id || !list.some(t => t.id === T.id)) T.id = SET.teamId && list.some(t => t.id === SET.teamId) ? SET.teamId : (list[0] ? list[0].id : null);
@@ -133,11 +134,11 @@ const Team = (() => {
     el.innerHTML = `<div class="head"><div><h1>Team<span>builder</span></h1><p class="note" style="margin-top:4px">Elige un Pokémon arriba y cambia sus puntos, objeto, habilidad y movimientos. Se guarda solo.</p></div>
       <div class="row-btns"><button class="btn" id="tbNew">Nuevo equipo</button><button class="btn primary" id="tbImp">Importar equipo</button></div></div>
       <div class="tblayout">
-        <aside class="tblist">${list.length ? list.map(t => `<button class="tbitem${t.id === T.id ? ' on' : ''}" data-tsel="${esc(t.id)}"><b>${esc(t.name)}${SET.teamId === t.id ? ' <span class="pill win">mi equipo</span>' : ''}</b><span>${sets(t).map(m => spr(m.species, 'xs')).join('')}</span></button>`).join('') : '<p class="note">Aún no tienes equipos. Crea uno o impórtalo.</p>'}</aside>
+        <aside class="tblist">${list.length ? list.map(t => `<button class="tbitem${t.id === T.id ? ' on' : ''}" data-tsel="${esc(t.id)}"><b>${esc(t.name)}${SET.teamId === t.id ? ' <span class="pill win">mi equipo</span>' : ''}</b><span>${sets(t).map(m => spr(m.species, 'xs')).join('')}</span></button>`).join('') : (P.regView() === 'all' ? '<p class="note">Aún no tienes equipos. Crea uno o impórtalo.</p>' : `<p class="note"><span>No tienes equipos en esta regulación</span> (<b class="nolang">${esc(P.regName(P.regView()))}</b>). <span>Crea uno, impórtalo o trae uno de otra regulación: elige «Todas» arriba y pulsa «⇢ Otra regulación» en el equipo.</span></p>`)}</aside>
         <div class="tbmain">${team ? `
           <div class="tbtitle"><input type="text" id="tbName" value="${esc(team.name)}" aria-label="Nombre del equipo">
             ${isMine ? '<span class="pill win">Mi equipo</span>' : '<button class="btn primary sm" id="tbMine">Usar como mi equipo</button>'}
-            <span style="flex:1"></span><button class="btn sm" id="tbCopy">Copiar</button><button class="btn sm" id="tbSd" title="Lo añade a tu teambuilder de Showdown (pestaña Jugar)">Enviar a Showdown</button><button class="btn sm" id="tbPC" title="Guarda cada Pokémon como un set en Mi PC">Sets a Mi PC</button><button class="btn sm" id="tbCalc" title="Abrirlo en la Calculadora como tu equipo">A la calculadora</button><button class="btn sm danger" id="tbDel">Borrar</button></div>
+            <span style="flex:1"></span><button class="btn sm" id="tbCopy">Copiar</button><button class="btn sm" id="tbSd" title="Lo añade a tu teambuilder de Showdown (pestaña Jugar)">Enviar a Showdown</button><button class="btn sm" id="tbPC" title="Guarda cada Pokémon como un set en Mi PC">Sets a Mi PC</button><button class="btn sm" id="tbCalc" title="Abrirlo en la Calculadora como tu equipo">A la calculadora</button><button class="btn sm" id="tbReg" title="Una copia del equipo (y de su caja de Mi PC) en otra regulación">⇢ <span>Otra regulación</span></button><button class="btn sm danger" id="tbDel">Borrar</button></div>
           <p class="note" id="tbMsg">${esc(T.msg)}</p>
           ${tabs(S)}
           ${editor(S)}
@@ -272,6 +273,7 @@ const Team = (() => {
     const m = T.draft || S[T.slot];
     T.live = null;
     if (d.tsel) { T.id = d.tsel; T.msg = ''; T.slot = 0; T.draft = null; T.itOpen = false; T.mvOpen = null; render(); }
+    else if (t.id === 'tbReg') { if (T.id) PC.regCopy('team', T.id); }
     else if (t.id === 'tbNew') { const v = await P.saveTeam({ name: `Equipo ${(await myTeams()).length + 1}`, side: 'me', text: '' }); T.id = v.id; T.slot = 0; T.draft = P.blankMon(''); render(); }
     else if (t.id === 'tbImp') importModal();
     else if (!team) return;

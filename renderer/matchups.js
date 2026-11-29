@@ -24,7 +24,7 @@ const Matchups = (() => {
     A[teamId] = { ...data, up: Date.now() };
     await DB.set('matchups', A);
   }
-  async function myTeams() { return (await P.teams()).filter(t => t.side === 'me'); }
+  async function myTeams() { return (await P.teamsReg()).filter(t => t.side === 'me'); }
   async function pickTeam() {
     const T = await myTeams();
     if (V.teamId && T.some(t => t.id === V.teamId)) return T.find(t => t.id === V.teamId);
@@ -179,7 +179,7 @@ const Matchups = (() => {
       }
       items = [...seen.values()].slice(0, 40);
     } else {
-      items = (await P.teams()).filter(t => t.side === 'foe').map(t => { const S = P.parseTeam(t.text).sets; return { name: t.name, mons: S.map(m => m.species), sets: t.text, setsList: S }; });
+      items = (await P.teamsReg()).filter(t => t.side === 'foe').map(t => { const S = P.parseTeam(t.text).sets; return { name: t.name, mons: S.map(m => m.species), sets: t.text, setsList: S }; });
     }
     box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>${kind === 'games' ? 'Rivales de tus partidas' : 'Equipos rivales de tu Team Box'}</h2>
       <p class="note">${kind === 'games' ? 'Los equipos contra los que has jugado con este equipo (con hoja de equipo si la había). Pulsa uno para añadirlo.' : 'Pulsa uno para añadirlo.'}</p>

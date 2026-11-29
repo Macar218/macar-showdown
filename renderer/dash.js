@@ -327,7 +327,10 @@ const Dash = (() => {
     for (const s of sessionMatches()) { const t = s.me ? teamOf(s) : ''; if (t) tcount.set(t, (tcount.get(t) || 0) + 1); }
     const tlist = TEAMS_ME.filter(t => tcount.has(t.id) || t.id === F.team);
     const tsel = tlist.length ? `<select class="dteamsel" data-fs="team" title="Solo las partidas jugadas con este equipo"><option value="">Con todos tus equipos</option>${tlist.map(t => `<option value="${esc(t.id)}"${F.team === t.id ? ' selected' : ''}>${esc(t.name)} (${tcount.get(t.id) || 0})</option>`).join('')}</select>` : '';
-    const sub = `<span>${inSess ? `<span class="nolang">${esc(info.session.name)}</span>${info.session.goal ? ` · Objetivo: <span class="nolang">${esc(info.session.goal)}</span>` : ''}` : 'Todas tus partidas'}${info.team ? ` · con <span class="nolang">${esc(info.team)}</span>` : ''}</span>`;
+    // Regulación: la actual al abrir la app; también las de tus partidas y «Todas».
+    const rlist = [...new Set([P.regCur(), ...M.map(Stats.regOfMatch), ...(F.reg && F.reg !== 'all' ? [F.reg] : [])])];
+    const rsel = `<select class="dregsel" data-fs="reg" title="Solo las partidas de esta regulación">${rlist.map(r => `<option value="${esc(r)}"${F.reg === r ? ' selected' : ''}>${esc(P.regName(r))}${r === P.regCur() ? ' ✓' : ''}</option>`).join('')}<option value="all"${F.reg === 'all' ? ' selected' : ''}>Todas las regulaciones</option></select>`;
+    const sub = `<span>${inSess ? `<span class="nolang">${esc(info.session.name)}</span>${info.session.goal ? ` · Objetivo: <span class="nolang">${esc(info.session.goal)}</span>` : ''}` : 'Todas tus partidas'}${info.team ? ` · con <span class="nolang">${esc(info.team)}</span>` : ''}${F.reg && F.reg !== 'all' ? ` · <span class="nolang">${esc(P.regName(F.reg))}</span>` : ''}</span>`;
     if (!M.length) { el.innerHTML = `<div class="head"><div><h1>Dash<span>board</span></h1></div></div>${emptyState()}`; return; }
     const ids = scopeIds();
     const base = Stats.usable(M).filter(s => !ids || ids.has(s.id));
@@ -340,7 +343,7 @@ const Dash = (() => {
       games = groupBo3(all).filter(g => g.games.some(s => hit.has(s.id))).flatMap(g => g.games);
     }
     const body = D.tab === 'games' ? partidas(games) : D.tab === 'riv' ? rivales(ms) : D.tab === 'team' ? equipo(ms) : D.tab === 'hab' ? habitos(ms) : resumen(ms);
-    el.innerHTML = `<div class="head"><div><h1>Dash<span>board</span></h1><p class="note" style="margin-top:4px">${sub}</p></div><div class="row-btns" style="margin:0">${seg}${tsel}<button class="btn sm" data-go="doc" title="Documento de preparación">PDF</button></div></div>
+    el.innerHTML = `<div class="head"><div><h1>Dash<span>board</span></h1><p class="note" style="margin-top:4px">${sub}</p></div><div class="row-btns" style="margin:0">${rsel}${seg}${tsel}<button class="btn sm" data-go="doc" title="Documento de preparación">PDF</button></div></div>
       <div class="seg dtabs">${TABS.map(([k, l]) => `<button data-dtab="${k}" aria-pressed="${D.tab === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>${l}</button>`).join('')}</div>
       ${unknown ? `<div class="warnbox"><span>${unknown} partida${unknown === 1 ? '' : 's'} sin identificar: no sé qué jugador eras. Pon tu usuario de Showdown en Tu equipo.</span><button class="btn" data-go="miequipo">Ir a Tu equipo</button></div>` : ''}
       ${filtersHTML(base)}

@@ -120,7 +120,7 @@ const Study = (() => {
 
   async function render() {
     const el = $('#v-estudio');
-    const all = (await P.teams()).filter(t => t.side === 'me');
+    const all = (await P.teamsReg()).filter(t => t.side === 'me');
     if (!V.id || !all.some(t => t.id === V.id)) V.id = SET.teamId && all.some(t => t.id === SET.teamId) ? SET.teamId : (all[0] ? all[0].id : null);
     const team = all.find(t => t.id === V.id);
     const S = team ? P.parseTeam(team.text).sets.filter(m => m.species) : [];

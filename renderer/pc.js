@@ -1,6 +1,6 @@
 'use strict';
 /* Macar Showdown · Mi PC: tus sets guardados (por cajas) y el Team Box (todos los equipos, tuyos y de rivales). */
-/* global P, DB, api, $, $$, esc, spr, closeModal, VIEWS, show, Calc, SET, newId, I18N, Team, Sess */
+/* global P, DB, api, $, $$, esc, spr, closeModal, VIEWS, show, Calc, SET, newId, I18N, Team, Sess, Undo */
 
 const PC = (() => {
   const V = { tab: 'sets', q: '', side: '', box: '', sort: 'new', page: 0, tq: '', tmine: false, tpage: 0, T: null, U: null, sel: null, msg: '' };
@@ -20,7 +20,9 @@ const PC = (() => {
           if (old.text !== text) { old.text = text; changed = true; }
           // Si cambias el nombre del equipo, su caja también (salvo que la hayas movido tú a otra).
           if ((old.abox === undefined || old.box === old.abox) && old.box !== bx) { old.box = bx; old.abox = bx; changed = true; }
-        } else { list.unshift({ id: newId('s'), name: '', notes: '', side: 'me', box: bx, abox: bx, text, up: Date.now(), auto: key }); changed = true; }
+          // La caja de un equipo es de la regulación del equipo.
+          if (P.regOf(old) !== P.regOf(t)) { old.reg = P.regOf(t); changed = true; }
+        } else { list.unshift({ id: newId('s'), name: '', notes: '', side: 'me', box: bx, abox: bx, text, reg: P.regOf(t), up: Date.now(), auto: key }); changed = true; }
       }
     }
     if (changed) await DB.set('pc', list);
@@ -31,12 +33,13 @@ const PC = (() => {
   async function render() {
     const el = $('#v-pc');
     if (!V.synced) { V.synced = true; try { await syncSessions(); } catch (e) { /* nada */ } }
-    const [list, teams] = await Promise.all([P.pcList(), P.teams()]);
+    // Solo lo de la regulación que ves (selector arriba).
+    const [list, teams] = await Promise.all([P.pcReg(), P.teamsReg()]);
     V.tnames = new Set(teams.filter(t => t.side === 'me').map(t => String(t.name || '').slice(0, 40)));
     const boxes = [...new Set(list.map(x => x.box).filter(Boolean))].sort();
     P.datalists();
     el.innerHTML = `<div class="head"><div><h1>Mi <span>PC</span></h1><p class="note" style="margin-top:4px">Tus sets y repartos guardados, y todos tus equipos. Se guardan en tu carpeta de datos.</p></div>
-      <div class="seg">${[['sets', `Sets (${list.length})`], ['teams', `Team Box (${teams.length})`]].map(([k, l]) => `<button data-ptab="${k}" aria-pressed="${V.tab === k}">${l}</button>`).join('')}</div></div>
+      <div class="row-btns" style="margin:0">${P.regSel()}<div class="seg">${[['sets', `Sets (${list.length})`], ['teams', `Team Box (${teams.length})`]].map(([k, l]) => `<button data-ptab="${k}" aria-pressed="${V.tab === k}">${l}</button>`).join('')}</div></div></div>
       ${V.tab === 'teams' ? teamsView(teams) : setsView(list, boxes)}
       <datalist id="dlBoxes">${boxes.map(b => `<option value="${esc(b)}">`).join('')}</datalist>`;
     paintTeamSel();
@@ -75,6 +78,7 @@ const PC = (() => {
           <div class="pcboxhead"><button class="btn sm" data-pcbox="${bi - 1}"${bi > 0 ? '' : ' disabled'} title="Caja anterior">◀</button>
             <select id="pcBox" title="Cada equipo tuyo tiene su caja con sus sets"><option value="">Todas las cajas (${list.length})</option>${boxOpts(list, boxes)}</select>
             <button class="btn sm" data-pcbox="${bi + 1}"${bi < names.length - 1 ? '' : ' disabled'} title="Caja siguiente">▶</button>
+            ${V.box ? '<button class="btn sm" id="pcBoxReg" title="Copia los sets de esta caja a otra regulación">⇢ <span>Otra regulación</span></button>' : ''}
             ${pages > 1 ? `<span class="note">${V.page + 1}/${pages}</span><button class="btn sm" id="pcPrev"${V.page ? '' : ' disabled'}>‹</button><button class="btn sm" id="pcNext"${V.page < pages - 1 ? '' : ' disabled'}>›</button>` : ''}</div>
           <div class="pcgrid">${slots.map(o => (o ? `<button class="pcslot ${o.x.side}${o.x.id === V.sel ? ' on' : ''}" data-psel="${o.x.id}" title="${esc(o.x.name || o.s.species)}">${spr(o.s.species, 'pcspr')}<small class="nolang">${esc(o.x.name || o.s.species)}</small>${o.x.side === 'foe' ? '<i class="pcfoe">Rival</i>' : ''}<span class="pcx" data-pcx="${o.x.id}" role="button" title="Borrar de Mi PC (Ctrl+Z para deshacer)">×</span></button>` : '<span class="pcslot empty"></span>')).join('')}</div>
           ${!list.length ? '<p class="note" style="margin-top:8px">Tu PC está vacío. Añade sets con «Añadir sets» o empieza una sesión con tu equipo.</p>' : !L.length ? '<p class="note" style="margin-top:8px">Ningún set coincide.</p>' : ''}
@@ -120,7 +124,7 @@ const PC = (() => {
     if (!el) return;
     const list = await P.pcList(), x = list.find(y => y.id === V.sel), s = x && parse(x);
     const base = s ? P.toID(P.baseSpecies(s.species)) : '';
-    const teams = (await P.teams()).filter(t => t.side === 'me');
+    const teams = (await P.teamsReg()).filter(t => t.side === 'me');
     el.innerHTML = teams.length ? teams.map(t => {
       const S = P.parseTeam(t.text).sets, has = S.some(m => P.toID(P.baseSpecies(m.species)) === base);
       const why = has ? 'Ya está' : S.length >= 6 ? 'Lleno' : '';
@@ -149,7 +153,7 @@ const PC = (() => {
         <div class="pcmons">${S.map(m => spr(m.species, 'sm')).join('')}</div>
         ${t.notes ? `<p class="pcnotes">${esc(t.notes)}</p>` : ''}
         <div class="pcbtns">${t.side === 'me' ? `<button class="btn sm" data-tbopen="${t.id}">Abrir en el Teambuilder</button>${SET.teamId === t.id ? '' : `<button class="btn sm" data-tbmine="${t.id}">Usar como mi equipo</button>`}` : `<button class="btn sm" data-tbrival="${t.id}" title="La Calculadora usará sus sets">Rival en la calculadora</button>`}
-          <button class="btn sm" data-tbside="${t.id}">${t.side === 'me' ? 'Pasar a rival' : 'Pasar a mío'}</button><button class="btn sm" data-tbcopy="${t.id}">Copiar</button><button class="btn sm danger" data-tbdel="${t.id}">Borrar</button></div>
+          <button class="btn sm" data-tbside="${t.id}">${t.side === 'me' ? 'Pasar a rival' : 'Pasar a mío'}</button><button class="btn sm" data-tbcopy="${t.id}">Copiar</button><button class="btn sm" data-tbreg="${t.id}" title="Una copia del equipo y de su caja en otra regulación">⇢ <span>Otra regulación</span></button><button class="btn sm danger" data-tbdel="${t.id}">Borrar</button></div>
       </div>`; }).join('')}</div>` : `<div class="card"><p class="note">${L.length ? 'Ningún equipo con estos filtros.' : 'Todavía no hay equipos.'}</p></div>`}`;
   }
 
@@ -218,7 +222,7 @@ const PC = (() => {
     $('#modal').classList.remove('hide');
   }
   async function toTeam(x) {
-    const teams = (await P.teams()).filter(t => t.side === 'me');
+    const teams = (await P.teamsReg()).filter(t => t.side === 'me');
     const box = $('#modalBox');
     box.onclick = box.onchange = null;
     box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>Añadir al equipo</h2>
@@ -270,7 +274,7 @@ const PC = (() => {
       if (!set) return;
       let team;
       await Undo.snap('equipos', d.pdnew ? 'Equipo nuevo creado' : 'Pokémon añadido al equipo');
-      if (d.pdnew) { const name = $('#pdNewTeam').value.trim() || `${set.species} · equipo ${(await P.teams()).filter(t => t.side === 'me').length + 1}`; team = await P.saveTeam({ name, side: 'me', text: P.exportTeam([set]) }); }
+      if (d.pdnew) { const name = $('#pdNewTeam').value.trim() || `${set.species} · equipo ${(await P.teamsReg()).filter(t => t.side === 'me').length + 1}`; team = await P.saveTeam({ name, side: 'me', text: P.exportTeam([set]) }); }
       else {
         team = await P.teamById(d.pdto); const S = P.parseTeam(team.text).sets;
         if (S.length >= 6 || S.some(m => P.toID(P.baseSpecies(m.species)) === P.toID(P.baseSpecies(set.species)))) return;
@@ -298,13 +302,15 @@ const PC = (() => {
     else if (d.pdel) { const x = find(d.pdel); await Undo.snap('pc', `${x.name || parse(x).species} borrado de Mi PC`); await DB.set('pc', list.filter(y => y.id !== d.pdel)); V.sel = null; render(); }
     else if (t.id === 'pcTeamAdd') { show('equipo'); setTimeout(() => $('#tbImp') && $('#tbImp').click(), 50); }
     else if (t.id === 'pcTeamExport') {
-      const teams = await P.teams();
-      const txt = teams.map(x => `=== [${(typeof SET !== 'undefined' && SET.reg && SET.reg.id) || 'gen9championsvgc2026regmc'}] ${x.side === 'me' ? '' : 'Rival/'}${x.name} ===\n\n${x.text}`).join('\n\n\n');
+      const teams = await P.teamsReg();
+      const txt = teams.map(x => `=== [${P.regOf(x)}] ${x.side === 'me' ? '' : 'Rival/'}${x.name} ===\n\n${x.text}`).join('\n\n\n');
       navigator.clipboard.writeText(txt); t.textContent = 'Copiado al portapapeles';
     } else if (d.tbopen) { show('equipo'); Team && (await Team.current()); setTimeout(() => $(`[data-tsel="${d.tbopen}"]`) && $(`[data-tsel="${d.tbopen}"]`).click(), 50); }
     else if (d.tbmine) { await Sess.useTeam(d.tbmine); render(); }
     else if (d.tbrival) { Calc.setTeams(undefined, d.tbrival); show('calc'); }
     else if (d.tbside) { await Undo.snap('equipos', 'Equipo cambiado de lado'); const tm = await P.teamById(d.tbside); tm.side = tm.side === 'me' ? 'foe' : 'me'; await P.saveTeam(tm); Calc.reloadTeams(); render(); }
+    else if (d.tbreg) regCopy('team', d.tbreg);
+    else if (t.id === 'pcBoxReg') regCopy('box', V.box);
     else if (d.tbcopy) { navigator.clipboard.writeText((await P.teamById(d.tbcopy)).text); t.textContent = 'Copiado'; }
     else if (d.tbdel) { const tm = await P.teamById(d.tbdel); await Undo.snap('equipos', `Equipo «${tm ? tm.name : ''}» borrado`); await P.removeTeam(d.tbdel); Calc.reloadTeams(); render(); }
   });
@@ -339,5 +345,34 @@ const PC = (() => {
   });
 
   VIEWS.pc = render;
-  return { render };
+  /**
+   * Copiar a otra regulación: un equipo (con los sets de su caja) o una caja de Mi PC.
+   * Lo de la regulación de antes se queda como estaba.
+   */
+  async function regCopy(kind, key) {
+    const from = kind === 'team' ? P.regOf(await P.teamById(key)) : P.regView() === 'all' ? P.regCur() : P.regView();
+    const L = P.regs().filter(r => r !== from);
+    const box = $('#modalBox');
+    box.onclick = box.onchange = null;
+    const what = kind === 'team' ? ((await P.teamById(key)) || {}).name : key;
+    box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>Copiar a otra regulación</h2>
+      <p class="note">${kind === 'team' ? 'Se copia el equipo y los sets de su caja (con sus notas y cálculos). El de la regulación de antes se queda como está.' : 'Se copian los sets de la caja que no estén ya en la otra regulación.'}</p>
+      <p><b class="nolang">${esc(what || '')}</b> · <span class="nolang">${esc(P.regName(from))}</span> →</p>
+      ${L.length ? `<label class="field">Regulación<select id="rcTo">${L.map(r => `<option value="${esc(r)}">${esc(P.regName(r))}${r === P.regCur() ? ' ✓' : ''}</option>`).join('')}</select></label>
+      <div class="row-btns"><button class="btn primary" id="rcGo">Copiar</button></div>` : '<p class="note">No hay otra regulación: elige la nueva en Ajustes (Regulación) y vuelve aquí.</p>'}
+      <p class="note" id="rcMsg"></p>`;
+    $('#mClose').onclick = closeModal;
+    box.onclick = async e => {
+      if (e.target.id !== 'rcGo') return;
+      const to = $('#rcTo').value;
+      await Undo.snap(kind === 'team' ? 'equipos' : 'pc', kind === 'team' ? 'Equipo copiado a otra regulación' : 'Caja copiada a otra regulación');
+      const rn = `<b class="nolang">${esc(P.regName(to))}</b>`;
+      if (kind === 'team') { const v = await P.copyTeamToReg(key, to); $('#rcMsg').innerHTML = v ? `<span>Copiado a</span> ${rn}` : 'No se ha podido copiar.'; }
+      else { const n = await P.copyBoxToReg(key, from, to); $('#rcMsg').innerHTML = `<span>${n === 1 ? '1 set copiado a' : `${n} sets copiados a`}</span> ${rn}`; }
+      $('#rcGo').disabled = true;
+      if (typeof Calc !== 'undefined' && Calc.reloadTeams) Calc.reloadTeams();
+    };
+    $('#modal').classList.remove('hide');
+  }
+  return { render, regCopy };
 })();
