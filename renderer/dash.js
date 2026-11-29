@@ -141,12 +141,17 @@ const Dash = (() => {
     const txt = d.toLocaleDateString(EN() ? 'en-GB' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
     return txt.charAt(0).toUpperCase() + txt.slice(1);
   }
-  /** Las marcas de las partidas de una fila: buena / indiferente / mala y «analizar». */
+  /**
+   * Las marcas de cada partida de una fila, en iconos: cómo fue (✓ buena, – regular, ✗ mala), 🔍 análisis
+   * (amarillo por analizar, verde analizada), ✎ notas y los motivos (qué decidió la partida).
+   */
   function markTags(games) {
-    const L = { good: 'Buena', meh: 'Indiferente', bad: 'Mala' };
-    const rows = games.map((y, i) => { const mk = y.mark || {}; const note = String(y.notes || '').trim();
-      if (!mk.r && !mk.a && !note) return '';
-      return `<span class="mkg"><b class="mkgn">G${i + 1}</b>${mk.r ? `<i class="mktag mk-${mk.r}">${L[mk.r]}</i>` : '<i class="mktag mkempty"></i>'}${mk.a === 'done' ? '<i class="mktag mk-done">✓ Analizada</i>' : mk.a ? '<i class="mktag mk-a">🔍 Por analizar</i>' : '<i class="mktag mkempty"></i>'}${note ? `<i class="mktag mk-n" title="${esc(note.slice(0, 300))}">✎ Notas</i>` : '<i class="mktag mkempty"></i>'}</span>`; }).join('');
+    const L = { good: ['✓', 'Buena'], meh: ['–', 'Indiferente'], bad: ['✗', 'Mala'] };
+    const W = new Map(Stats.ALL.map(w => [w.k, w]));
+    const rows = games.map((y, i) => { const mk = y.mark || {}; const note = String(y.notes || '').trim(); const why = [...Stats.whyOf(y)].filter(k => W.has(k));
+      if (!mk.r && !mk.a && !note && !why.length) return '';
+      const r = L[mk.r], ws = why.slice(0, 2).map(k => { const w = W.get(k); return `<i class="mkw${w.g === 3 ? ' good' : ''}"><span class="nolang">${esc(EN() ? w.en : w.es)}</span></i>`; }).join('') + (why.length > 2 ? `<i class="mkw more" title="${esc(why.slice(2).map(k => (EN() ? W.get(k).en : W.get(k).es)).join(', '))}">+${why.length - 2}</i>` : '');
+      return `<span class="mkg2"><b class="mkgn">G${i + 1}</b>${r ? `<i class="mki r-${mk.r}" title="${r[1]}">${r[0]}</i>` : '<i class="mki"></i>'}${mk.a ? `<i class="mki ${mk.a === 'done' ? 'a-done' : 'a-pend'}" title="${mk.a === 'done' ? 'Analizada' : 'Por analizar'}">🔍</i>` : '<i class="mki"></i>'}${note ? `<i class="mki n" title="${esc(note.slice(0, 300))}">✎</i>` : '<i class="mki"></i>'}<span class="mkws">${ws}</span></span>`; }).join('');
     return `<span class="mkcol mkrows">${rows}</span>`;
   }
   /** Un equipo en su fila: siempre 6 huecos fijos; los leads con raya amarilla y los que salieron detrás, azul. */
@@ -330,7 +335,7 @@ const Dash = (() => {
     // Regulación: la actual al abrir la app; también las de tus partidas y «Todas».
     const rlist = [...new Set([P.regCur(), ...M.map(Stats.regOfMatch), ...(F.reg && F.reg !== 'all' ? [F.reg] : [])])];
     const rsel = `<select class="dregsel" data-fs="reg" title="Solo las partidas de esta regulación">${rlist.map(r => `<option value="${esc(r)}"${F.reg === r ? ' selected' : ''}>${esc(P.regName(r))}${r === P.regCur() ? ' ✓' : ''}</option>`).join('')}<option value="all"${F.reg === 'all' ? ' selected' : ''}>Todas las regulaciones</option></select>`;
-    const sub = `<span>${inSess ? `<span class="nolang">${esc(info.session.name)}</span>${info.session.goal ? ` · Objetivo: <span class="nolang">${esc(info.session.goal)}</span>` : ''}` : 'Todas tus partidas'}${info.team ? ` · con <span class="nolang">${esc(info.team)}</span>` : ''}${F.reg && F.reg !== 'all' ? ` · <span class="nolang">${esc(P.regName(F.reg))}</span>` : ''}</span>`;
+    const sub = `<span>${inSess ? `<span class="nolang">${esc(info.session.name)}</span>${info.session.goal ? ` · Objetivo: <span class="nolang">${esc(info.session.goal)}</span>` : ''}` : '<span>Todas tus partidas</span>'}${info.team ? ` · con <span class="nolang">${esc(info.team)}</span>` : ''}${F.reg && F.reg !== 'all' ? ` · <span class="nolang">${esc(P.regName(F.reg))}</span>` : ''}</span>`;
     if (!M.length) { el.innerHTML = `<div class="head"><div><h1>Dash<span>board</span></h1></div></div>${emptyState()}`; return; }
     const ids = scopeIds();
     const base = Stats.usable(M).filter(s => !ids || ids.has(s.id));

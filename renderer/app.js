@@ -139,6 +139,7 @@ async function load() {
   const [r, set] = await Promise.all([api.listIf(MVER), api.settings()]);
   if (!r.same) { M = r.list; MVER = r.ver; }
   SET = set;
+  await syncRegFromPlan();
   if (F.reg == null) F.reg = P.regCur();
   if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel();
   await loadTeams();
@@ -324,6 +325,29 @@ function markHTML(s) {
   return `<div class="mkrow" data-mkid="${esc(s.id)}"><span class="mklbl">Cómo fue</span><div class="seg mkseg">${MARKS.map(([k, l]) => `<button data-mk="${k}" class="mk-${k}" aria-pressed="${mk.r === k}">${l}</button>`).join('')}</div>
     <button class="btn sm mka${mk.a === 'done' ? ' done' : mk.a ? ' on' : ''}" data-mka="1" aria-pressed="${!!mk.a}" title="Pulsa para pasar de «Por analizar» a «Analizada» (y otra vez para quitarlo)">${mk.a === 'done' ? '✓ Analizada' : mk.a ? '🔍 Por analizar' : '+ Para analizar'}</button></div>`;
 }
+/** «¿Qué ha decidido la partida?»: los mismos motivos que en el análisis del visor (rojo mal hecho, verde bien hecho). */
+const REVIEWS = new Map(); // lo último guardado de cada partida (para no pisar «Lo que te llevas»)
+function whyHTML(s, review) {
+  if (review !== undefined) REVIEWS.set(s.id, review || null);
+  const on = new Set((review && review.why) || []), inN = Stats.whyOf({ notes: s.notes || '' });
+  const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+  return `<div class="rwhy" data-rwid="${esc(s.id)}"><span class="mklbl">${s.result === 'loss' ? '¿Por qué has perdido?' : '¿Qué ha decidido la partida?'}</span>
+    <div class="rwchips">${Stats.ALL.map(w => `<button class="rwc${w.g === 3 ? ' good' : ''}${on.has(w.k) ? ' on' : ''}${!on.has(w.k) && inN.has(w.k) ? ' innotes' : ''}" data-rwk="${w.k}" aria-pressed="${on.has(w.k)}"${!on.has(w.k) && inN.has(w.k) ? ' title="Ya está en tus notas"' : ''}><span class="nolang">${esc(en ? w.en : w.es)}</span></button>`).join('')}</div></div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.rwhy [data-rwk]');
+  if (!b) return;
+  const id = b.closest('.rwhy').dataset.rwid, x = M.find(y => y.id === id) || {};
+  const cur = REVIEWS.has(id) ? REVIEWS.get(id) : x.review;
+  const r = { why: [...((cur && cur.why) || [])], lesson: (cur && cur.lesson) || '' };
+  const w = new Set(r.why); if (w.has(b.dataset.rwk)) w.delete(b.dataset.rwk); else w.add(b.dataset.rwk);
+  r.why = Stats.ALL.map(z => z.k).filter(k => w.has(k));
+  const on = w.has(b.dataset.rwk);
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) b.classList.remove('innotes');
+  const v = r.why.length || r.lesson.trim() ? r : null;
+  REVIEWS.set(id, v); x.review = v;
+  await api.setReview(id, r);
+});
 /** Pulsar una marca: se guarda al momento en la partida. */
 document.addEventListener('click', async e => {
   const b = e.target.closest('.mkrow button');
@@ -372,6 +396,7 @@ async function openSet(ids, opts) {
       <div class="rhead"><b>G${i + 1}</b>${pill(s.result)}<span class="note">${s.turns} turnos</span><span style="flex:1"></span><button class="btn sm" data-open="${esc(s.id)}">Detalles</button></div>
       <button class="btn rwatch ${s.result || ''}" data-view="${esc(s.id)}">▶ Ver replay · ${s.result === 'win' ? 'Victoria' : s.result === 'loss' ? 'Derrota' : 'Empate'}</button>
       ${markHTML(s)}
+      ${whyHTML({ ...s, notes: g.notes || '' }, g.review)}
       <div class="rface"><div class="rfside"><small>Tú</small><span class="rfl" title="Leads">${s[meSd].leads.map(n => spr(n, 'big')).join('')}</span><span class="rfb" title="Reserva">${back(meSd, s).map(n => spr(n, 'sm')).join('') || '—'}</span></div>
         <b class="rfvs">vs</b>
         <div class="rfside op"><small>Rival</small><span class="rfl" title="Leads">${s[opSd].leads.map(n => spr(n, 'big')).join('')}</span><span class="rfb" title="Reserva">${back(opSd, s).map(n => spr(n, 'sm')).join('') || '—'}</span></div></div>
@@ -517,7 +542,7 @@ async function openDetail(id, back) {
   if ($('#mReplay')) $('#mReplay').onclick = () => api.openExternal(s.replay);
   if ($('#mReplayCopy')) $('#mReplayCopy').onclick = () => { navigator.clipboard.writeText(s.replay); $('#mLinkMsg').textContent = 'Enlace copiado'; };
   $('#mReplayDl').onclick = async () => { const r = await api.downloadReplay(id); if (r.ok) $('#mLinkMsg').textContent = 'Replay guardada.'; };
-  $('#modalBox').onclick = e => { const bt = e.target.closest('button'); if (bt && s[b].sheet) sheetClick(bt, s[b].sheet, { opp: s[b].name, at: s.endedAt, id: s.id }); };
+  $('#modalBox').onclick = e => { const bt = e.target.closest('button'); if (bt && s[b].sheet) sheetClick(bt, s[b].sheet, { opp: s[b].name, at: s.endedAt, id: s.id, reg: P.regId(s.formatId) }); };
   if ($('#mBack')) $('#mBack').onclick = () => openSet(back);
   if ($('#mReplayUp')) $('#mReplayUp').onclick = async () => { $('#mLinkMsg').textContent = 'Subiendo…'; const r = await api.replayNow(id); $('#mLinkMsg').textContent = r.ok ? 'Replay subida.' : r.why; if (r.ok) { s.replay = r.url; openDetail(id, back); } };
   if ($('#mSess')) $('#mSess').onchange = async e => { await api.setMatchSession(id, e.target.value); $('#mSaved').textContent = 'Sesión cambiada'; };
@@ -550,9 +575,26 @@ VIEWS.dex = () => {
   $('#dexData').onclick = async e => { e.target.textContent = 'Actualizando…'; await P.dex(true); e.target.textContent = 'Datos al día'; };
 };
 
+/**
+ * Las regulaciones de Inicio mandan: si la de hoy tiene otro formato que el de Ajustes, Ajustes la sigue
+ * (Buscar partida, sets de uso y de torneos, equipos, Mi PC y el Dashboard).
+ */
+async function syncRegFromPlan() {
+  try {
+    await DB.get('plan');
+    const pr = P.planRegNow(), cur = P.fmtOfPlan(pr);
+    if (!pr || !cur || cur === P.regId(SET.reg && SET.reg.id)) return false;
+    Object.assign(SET, await api.setSettings({ reg: { id: cur, name: P.regName(cur), limitless: String(pr.name || '').replace(/^Reg\s+/i, '') } }));
+    F.reg = cur; P.setRegView('');
+    if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel();
+    return true;
+  } catch (e) { return false; }
+}
 /* ---------- Ajustes ---------- */
 /** Regulación: las conocidas y «Otra» con sus tres datos. */
 function regForm() {
+  const pr = P.planRegNow();
+  if (pr) return `<div class="regform"><p class="note"><span>La regulación sale de tus regulaciones de Inicio (Temporada): hoy toca</span> <b class="nolang">${esc(P.regName(P.regCur()))}</b> <span class="nolang">(${esc(P.regCur())})</span>. <span>Cámbiala o crea la siguiente allí, con sus fechas y su formato de Showdown.</span></p><button class="btn sm" data-go="inicio" id="regToHome">Ir a Temporada</button></div>`;
   const r = SET.reg || {}, regs = SET.regs || [], known = regs.some(x => x.id === r.id);
   return `<div class="regform"><label class="field">Regulación<select id="regSel">${regs.map(x => `<option value="${esc(x.id)}"${x.id === r.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value=""${known ? '' : ' selected'}>Otra…</option></select></label>
     <div class="regother${known ? ' hide' : ''}"><label class="field">Formato de Showdown<input type="text" id="regId" value="${esc(known ? '' : r.id || '')}" placeholder="gen9championsvgc2026regmc"></label>
@@ -622,8 +664,9 @@ async function renderSettings() {
   $$('[data-extdel]').forEach(b => { b.onclick = async () => { if (!confirm('¿Quitar esta extensión?')) return; await api.extRemove(b.dataset.extdel); extDone({ ok: true }, 'Quitada. Showdown se ha recargado.'); }; });
   $$('[data-lang]').forEach(b => { b.onclick = () => { if (b.dataset.lang !== I18N.lang) I18N.setLang(b.dataset.lang); }; });
   const regSet = async reg => { Object.assign(SET, await api.setSettings({ reg })); F.reg = P.regCur(); P.setRegView(''); $('#regMsg').textContent = `Regulación: ${SET.reg.name}.`; if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel(); };
-  $('#regSel').onchange = e => { const x = (SET.regs || []).find(r => r.id === e.target.value); $('.regother').classList.toggle('hide', !!x); if (x) regSet(x); };
-  $('#regSave').onclick = () => { const id = $('#regId').value.trim(); if (!id) { $('#regMsg').textContent = 'Falta el formato de Showdown.'; return; } regSet({ id, name: $('#regName').value.trim(), limitless: $('#regLim').value.trim() }); };
+  if ($('#regToHome')) $('#regToHome').onclick = () => { if (typeof Home !== 'undefined') Home.state.tab = 'temp'; };
+  if ($('#regSel')) $('#regSel').onchange = e => { const x = (SET.regs || []).find(r => r.id === e.target.value); $('.regother').classList.toggle('hide', !!x); if (x) regSet(x); };
+  if ($('#regSave')) $('#regSave').onclick = () => { const id = $('#regId').value.trim(); if (!id) { $('#regMsg').textContent = 'Falta el formato de Showdown.'; return; } regSet({ id, name: $('#regName').value.trim(), limitless: $('#regLim').value.trim() }); };
   const bkMsg = (t, ok) => { const m = $('#bkMsg'); m.className = ok ? 'okmsg' : 'errmsg'; m.textContent = t; };
   $('#bkSave').onclick = async () => { const r = await api.backupSave(); if (r.ok) bkMsg(`Copia guardada: ${r.matches} partidas y ${r.files - r.matches} archivos más.`, true); else if (r.why) bkMsg(r.why); };
   $('#bkFolder').onclick = () => api.backupFolder();

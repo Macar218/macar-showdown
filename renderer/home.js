@@ -12,7 +12,7 @@
  * Jugar volumen, Jugar serio o Análisis). Sin horas fijas: el objetivo de horas de cada semana es opcional; lo que
  * cuenta es el reparto (tipos de sesión y estudio del periodo en Temporada). Los cálculos están en season.js.
  */
-/* global $, $$, esc, spr, api, DB, P, M, SET, F, Sess, Season, Stats, Dash, VIEWS, VIEW, show, load, closeModal, I18N, W2, Undo, Viewer */
+/* global $, $$, esc, spr, api, DB, P, M, SET, F, Sess, Season, Stats, Dash, VIEWS, VIEW, show, load, closeModal, I18N, W2, Undo, Viewer, syncRegFromPlan, Calc */
 
 const Home = (() => {
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* nada */ } return null; };
@@ -746,6 +746,7 @@ const Home = (() => {
     modal(`<div class="head"><div><h1 style="font-size:22px">${id ? 'Regulación' : 'Nueva regulación'}</h1><p class="note">Las semanas entre sus fechas cuentan para ella.</p></div><button class="btn" id="mClose">Cerrar</button></div>
       <div class="hmform">
         <div class="hmline"><label class="field hmgrow">Nombre<input type="text" id="rfName" maxlength="60" value="${esc(r.name)}" placeholder="M-C"></label><label class="field">Inicio<input type="date" id="rfStart" value="${esc(r.start)}"></label><label class="field">Fin<input type="date" id="rfEnd" value="${esc(r.end || '')}"></label></div>
+        <label class="field">Formato de Showdown <span class="note">(sus equipos, Mi PC y partidas van con él)</span><input type="text" id="rfFormat" list="dlRegFmt" maxlength="80" value="${esc(P.fmtOfPlan(r) || (id ? '' : P.regId(SET.reg && SET.reg.id)))}" placeholder="gen9championsvgc2026regmc"><datalist id="dlRegFmt">${[...new Set([...(SET.regs || []).map(x => P.regId(x.id)), ...P.regs()])].map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
         <label class="field">Objetivo<textarea id="rfGoal" rows="2" maxlength="500">${esc(r.goal || '')}</textarea></label>
         <h3 class="hmfh">Al terminar</h3>
         <div class="hmline"><span class="field">¿Objetivo cumplido?<span class="seg" id="rfOk"><button data-ok="1" aria-pressed="${r.ok === true}">✔ Sí</button><button data-ok="0" aria-pressed="${r.ok === false}">✘ No</button></span></span><label class="field hmgrow">Resultado final<input type="text" id="rfResult" maxlength="300" value="${esc(r.result || '')}" placeholder="ELO, rango, torneo…"></label></div>
@@ -766,7 +767,10 @@ const Home = (() => {
       if (Season.isDay(end) && end < start) { $('#rfMsg').textContent = 'El fin va después del inicio.'; $('#rfMsg').className = 'errmsg'; return; }
       const ev2 = {}; for (const s of box.querySelectorAll('[data-rfev]')) ev2[s.dataset.rfev] = s.value;
       const x = { ...r, id: r.id || `r${Date.now().toString(36)}`, name: name.slice(0, 60), start, end: Season.isDay(end) ? end : '', goal: $('#rfGoal').value.trim().slice(0, 500), ok, result: $('#rfResult').value.trim().slice(0, 300), eval: ev2, error: $('#rfError').value.trim().slice(0, 300), impr: $('#rfImpr').value.trim().slice(0, 2000), change: $('#rfChange').value.trim().slice(0, 2000) };
+      x.format = P.regId($('#rfFormat').value) || undefined;
       await savePlan(pp => { const i = pp.regs.findIndex(y => y.id === x.id); if (i >= 0) pp.regs[i] = x; else pp.regs.push(x); });
+      // Si es la de hoy, Ajustes, equipos, Mi PC y el Dashboard pasan a ella.
+      if (typeof syncRegFromPlan === 'function' && await syncRegFromPlan()) { if (typeof Calc !== 'undefined' && Calc.reloadTeams) Calc.reloadTeams(); }
       H.reg = x.id; closeModal(); paint();
     };
   }

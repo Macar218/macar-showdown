@@ -5,7 +5,7 @@
  * cálculo de daño y velocidad, el editor de un Pokémon y los datos guardados (equipos, Mi PC, documentos).
  * Lo usan la Calculadora, la Multicalc, el Teambuilder, Mi PC, el Optimizador y el Documento.
  */
-/* global calc, api, $, $$, esc, spr, closeModal, SET */
+/* global calc, api, $, $$, esc, spr, closeModal, SET, DB */
 
 /* ---------- datos guardados (en la carpeta de datos: se sincronizan si está en OneDrive) ---------- */
 const DB = (() => {
@@ -519,8 +519,30 @@ const P = (() => {
   const regId = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/bo\d+$/, '');
   /** La regulación de un equipo o de un set de Mi PC. */
   const regOf = x => regId(x && x.reg) || REG_OLD;
-  /** La regulación con la que juegas (Ajustes). */
-  const regCur = () => regId(typeof SET !== 'undefined' && SET && SET.reg && SET.reg.id) || REG_OLD;
+  /*
+   * Las regulaciones son las de Inicio (Temporada): cada una con su nombre, fechas y formato de Showdown.
+   * La actual es la de Inicio que toca hoy; si no hay ninguna, la de Ajustes.
+   */
+  const setReg = () => (typeof SET !== 'undefined' && SET && SET.reg) || null;
+  const regKey = s => toID(s).replace(/^reg/, '');
+  function planRegs() { const p = typeof DB !== 'undefined' && DB.peek ? DB.peek('plan') : null; return p && Array.isArray(p.regs) ? p.regs : []; }
+  /** El formato de una regulación de Inicio: el que le pusiste o, si se llama como la de Ajustes, el de Ajustes. */
+  function fmtOfPlan(r) {
+    if (!r) return '';
+    if (regId(r.format)) return regId(r.format);
+    const s = setReg();
+    return s && regKey(r.name) && (regKey(r.name) === regKey(s.name) || regKey(r.name) === regKey(s.limitless)) ? regId(s.id) : '';
+  }
+  const todayDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  /** La regulación de Inicio que toca hoy (con formato), o null. */
+  function planRegNow() {
+    const t = todayDay();
+    return planRegs().filter(r => r.start && r.start <= t && (!r.end || r.end >= t) && fmtOfPlan(r)).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0] || null;
+  }
+  /** La regulación de Inicio de un formato (la más reciente), o null. */
+  const planRegFor = id => planRegs().filter(r => fmtOfPlan(r) === id).sort((a, b) => String(b.start).localeCompare(String(a.start)))[0] || null;
+  /** La regulación con la que juegas: la de Inicio de hoy o, si no hay, la de Ajustes. */
+  const regCur = () => fmtOfPlan(planRegNow()) || regId(setReg() && setReg().id) || REG_OLD;
   // La que ves en Equipo, Mi PC y la Calculadora: al abrir la app, la actual.
   let REGV = '';
   const regView = () => (REGV === 'all' ? 'all' : REGV || regCur());
@@ -532,6 +554,8 @@ const P = (() => {
   const USED = new Set();
   /** Nombre de una regulación: el de Ajustes o el de las conocidas; si no, su id. */
   function regName(id) {
+    const pr = planRegFor(id);
+    if (pr && pr.name) return /^reg\b/i.test(pr.name) ? pr.name : `Reg ${pr.name}`;
     const r = typeof SET !== 'undefined' && SET ? [SET.reg, ...(SET.regs || [])].filter(Boolean).find(x => regId(x.id) === id) : null;
     if (r && r.name) return r.name;
     const m = /reg([a-z0-9]+)$/.exec(id || '');
@@ -539,7 +563,8 @@ const P = (() => {
   }
   /** Las regulaciones que hay: la actual, las conocidas y las que tienen equipos o sets. */
   function regs(extra = []) {
-    const L = [regCur(), ...(typeof SET !== 'undefined' && SET && SET.regs ? SET.regs.map(x => regId(x.id)) : []), ...USED, ...extra].filter(Boolean);
+    const fromPlan = planRegs().slice().sort((a, b) => String(b.start).localeCompare(String(a.start))).map(fmtOfPlan);
+    const L = [regCur(), ...fromPlan, ...(typeof SET !== 'undefined' && SET && SET.regs ? SET.regs.map(x => regId(x.id)) : []), ...USED, ...extra].filter(Boolean);
     return [...new Set(L)];
   }
   /** El selector de regulación (Equipo, Mi PC, Calculadora). */
@@ -962,7 +987,7 @@ const P = (() => {
     pct, koClass, koEs, bar, cell, typeDot, typeBadge, typeShort, moveTile, sheetCard, statBlock, spLine,
     usage, usageOf, usageSet, usageRank, tour, tourOf, tourSet, tourTeamSets, tourRank, spreadFor, unpackSheet, spreadGuess, sheetSet,
     teams, teamById, saveTeam, removeTeam, myTeam, pcList, pcAdd,
-    REG_OLD, regId, regOf, regCur, regView, setRegView, inReg, regTarget, regName, regs, regSel, teamsReg, pcReg, copyTeamToReg, copyBoxToReg,
+    REG_OLD, regId, regOf, regCur, planRegNow, planRegFor, fmtOfPlan, regView, setRegView, inReg, regTarget, regName, regs, regSel, teamsReg, pcReg, copyTeamToReg, copyBoxToReg,
     openEditor, datalists, itemPanel, movePanel, dex, dexSet, moveInfo, learnOf
   };
 })();
