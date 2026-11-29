@@ -2774,3 +2774,7 @@ body.navmini .sbinfo,body.navmini .sbles{display:none}
 .csrc .seg{flex-wrap:wrap;max-width:100%;min-width:0}
 .csrc .seg button{white-space:nowrap}
 @container (max-width:420px){.csrc .seg button{padding:4px 7px;font-size:11.5px}}
+/* Estrecho (700-900 px): una ficha por fila en «Tu equipo» y el Documento se desplaza dentro de su caja, no la página. */
+@media (max-width:900px){.dtcards3{grid-template-columns:1fr}}
+.dlay{min-width:0}.dlay>*{min-width:0}
+.dsheetwrap{overflow-x:auto;justify-content:safe center}

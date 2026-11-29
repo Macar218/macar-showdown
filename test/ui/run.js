@@ -10,6 +10,7 @@
  *   npm run test:ui -- --todo               700, 1366 y 1920, en español y en inglés
  *   npm run test:ui -- --sizes 1000x740 --langs en
  *   npm run test:ui -- --datos <carpeta>    otra carpeta de datos (se copia, no se toca)
+ *   npm run test:ui -- _directo             mira un combate público en directo (necesita internet)
  */
 const fs = require('fs');
 const os = require('os');
@@ -72,7 +73,8 @@ function runOne(esc, lang, [w, h], src) {
   const steps = esc.steps(helpers(lang, w, h));
   const pasos = path.join(dir, 'pasos.json');
   fs.writeFileSync(pasos, JSON.stringify(steps));
-  const env = { ...process.env, MACAR_PERFIL: prof, MACAR_DATOS: data, MACAR_CAPTURAS: dir, MACAR_PASOS: pasos };
+  // PDF y copia de seguridad sin diálogos: a archivos de la carpeta de salida.
+  const env = { ...process.env, MACAR_PERFIL: prof, MACAR_DATOS: data, MACAR_CAPTURAS: dir, MACAR_PASOS: pasos, MACAR_PDF: path.join(dir, 'documento.pdf'), MACAR_COPIA: path.join(dir, 'copia.macarbackup') };
   delete env.ELECTRON_RUN_AS_NODE;
   return new Promise(resolve => {
     const t0 = Date.now();
@@ -97,7 +99,8 @@ function runOne(esc, lang, [w, h], src) {
 (async () => {
   const all = fs.readdirSync(path.join(__dirname, 'escenarios')).filter(f => f.endsWith('.js')).sort()
     .map(f => ({ name: f.replace(/\.js$/, ''), ...require(path.join(__dirname, 'escenarios', f)) }));
-  const list = opt.names.length ? all.filter(e => opt.names.includes(e.name)) : all;
+  // Los que empiezan por «_» (necesitan internet, como _directo) solo se ejecutan si los nombras.
+  const list = opt.names.length ? all.filter(e => opt.names.includes(e.name)) : all.filter(e => !e.name.startsWith('_'));
   if (!list.length) { console.error(`No hay escenarios con ese nombre. Hay: ${all.map(e => e.name).join(', ')}`); process.exit(2); }
   const src = sourceData();
   console.log(`Datos: ${src ? `copia de ${src}` : 'carpeta vacía (sin partidas: muchas comprobaciones se saltan)'}`);
