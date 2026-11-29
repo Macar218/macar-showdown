@@ -6,6 +6,7 @@ module.exports = {
   desc: 'Todas las pantallas y pestañas',
   steps: c => [
     c.start("localStorage.removeItem('msHomeTab');"),
+    c.A(`(() => { const v = document.querySelector('#appVer'); return v && /^v\\d+\\.\\d+\\.\\d+/.test(v.textContent) && v.offsetParent ? 'OK versión a la vista: ' + v.textContent : 'FALLO versión: ' + (v && v.textContent); })()`),
     // Inicio y sus pestañas.
     ...['hoy', 'semana', 'cal', 'temp', 'torneos'].flatMap(k => [c.J(`show('inicio'); Home.state.tab = '${k}'; Home.render(); 1`, 1500), c.C(`inicio_${k}`)]),
     // Jugar.

@@ -139,6 +139,7 @@ async function load() {
   const [r, set] = await Promise.all([api.listIf(MVER), api.settings()]);
   if (!r.same) { M = r.list; MVER = r.ver; }
   SET = set;
+  { const v = $('#appVer'); if (v && SET.version && !v.dataset.upd) v.textContent = `v${SET.version}`; }
   await syncRegFromPlan();
   if (F.reg == null) F.reg = P.regCur();
   if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel();

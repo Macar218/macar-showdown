@@ -257,6 +257,14 @@ const Play = (() => {
 
   /* ---------- versión nueva ---------- */
   function showUpdate(u) {
+    // La versión del menú: si hay una nueva lista, también lo dice ahí.
+    const v = $('#appVer');
+    if (v && typeof SET !== 'undefined' && SET.version) {
+      const ready = u && u.state === 'ready' && u.version;
+      v.textContent = ready ? `v${SET.version} → ${u.version}` : `v${SET.version}`;
+      v.classList.toggle('upd', !!ready);
+      if (ready) v.dataset.upd = '1'; else delete v.dataset.upd;
+    }
     const el = $('#updBox');
     if (!u || u.state === 'idle' || u.state === 'checking' || u.state === 'error') { el.classList.add('hide'); return; }
     el.classList.remove('hide');
