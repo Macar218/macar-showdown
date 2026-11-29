@@ -2732,3 +2732,45 @@ body.navmini .sbinfo,body.navmini .sbles{display:none}
 .mkg2{width:100%}
 /* Barra de Equipo estrecha: solo el número en las pestañas que no son la tuya (el nombre, al pasar el ratón). */
 @media (max-width:900px){.hubtabs button:not([aria-current=page]) .hubl{display:none}}
+
+/* 0.30: evolución de errores (Hábitos) y arquetipos (Rivales) */
+.dtrend .dtrg{display:grid;gap:4px 6px;align-items:end;margin:8px 0}
+.dtrh{text-align:center;font-size:10.5px;color:var(--muted);line-height:1.2}
+.dtrh b{color:var(--ink);font-family:var(--mono)}
+.dtrh.few b{color:var(--muted)}
+.dtrl{font-size:13px;align-self:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dtrc{height:38px;display:flex;align-items:flex-end;justify-content:center;border-radius:6px;background:rgba(6,18,52,.6)}
+.dtrc i{display:block;width:62%;border-radius:4px 4px 0 0;background:var(--bad);opacity:.85}
+.dtrc.few i{background:var(--muted);opacity:.45}
+.dtrv{align-self:center;font-weight:700;font-size:12px;white-space:nowrap}
+.dtrv.mut{color:var(--muted);font-weight:400}
+.darchc{margin-bottom:14px}
+.darchrows{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.darchrow{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr) 46px minmax(110px,150px);gap:10px;align-items:center;font-size:13px}
+.darchrow>i{height:10px;border-radius:6px;background:rgba(6,18,52,.8);overflow:hidden}
+.darchrow>i b{display:block;height:100%;border-radius:6px;background:var(--muted)}
+.darchrow>i b.ok{background:var(--good)}.darchrow>i b.bad{background:var(--bad)}.darchrow>i b.mid{background:var(--warn)}
+.darchrow em{font-style:normal;font-family:var(--mono);font-weight:700;text-align:right}
+.darchrow small{color:var(--muted)}
+.darchrow.few{opacity:.55}
+
+/* 0.30: Jugar — antes de jugar (tus errores) y el matchup preparado en la team preview */
+.pretips{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 12px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(255,107,107,.12),rgba(6,18,52,.92) 60%);font-size:13px}
+.ptt{font-family:var(--display);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+.ptw{padding:2px 9px;border-radius:999px;background:rgba(255,107,107,.15);color:#ffc4c4;font-weight:700}
+.ptw.top{background:rgba(255,107,107,.28);color:#fff}
+.ptw small{font-family:var(--mono);opacity:.8}
+.muprep{flex:none;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(56,212,255,.12),rgba(6,18,52,.92) 60%);padding:6px 12px;max-height:40%;overflow:auto}
+.mphead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.mphead .pill{font-size:10px}
+.mpbody{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;margin-top:6px}
+.mpplan{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:10px;background:rgba(6,18,52,.7);border:1px solid var(--line)}
+.mpplan b{font-size:12px;color:var(--accent)}
+.mplead{display:flex;padding-bottom:2px;border-bottom:3px solid var(--gold)}
+.mpback{display:flex;padding-bottom:2px;border-bottom:3px solid var(--accent)}
+.mpnotes{margin:0;font-size:13px;max-width:560px}
+.mpnotes b{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-right:4px}
+/* Calculadora estrecha: el selector de fuente se encoge en vez de cortarse. */
+.csrc .seg{flex-wrap:wrap;max-width:100%;min-width:0}
+.csrc .seg button{white-space:nowrap}
+@container (max-width:420px){.csrc .seg button{padding:4px 7px;font-size:11.5px}}

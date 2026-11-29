@@ -216,6 +216,9 @@ class Store {
       // Y con el equipo que tenías puesto (así en una sesión puedes cambiar de equipo y cada partida sabe el suyo).
       team: prev ? prev.team || null : (this.settings().teamId || null), review: (prev && prev.review) || null };
     m.summary = this.summarize(mid, m, endedAt || (prev && prev.summary.endedAt) || Date.now());
+    // Las salas que no son un combate (el marcador de un Bo3, «game-bestof3-…») no se guardan.
+    const named = p => !!(p && p.name);
+    if (/^game-bestof/.test(mid) || (!m.summary.turns && !named(m.summary.p1) && !named(m.summary.p2))) return { saved: false, summary: null };
     this.writeMatch(mid, m);
     this.cache.set(mid, m.summary);
     return { saved: true, summary: m.summary, isNew: !prev };

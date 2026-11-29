@@ -12,7 +12,7 @@ module.exports = `(function(tag){
     if (cs.visibility === 'hidden' || cs.display === 'none') continue;
     const ox = cs.overflowX, extra = el.scrollWidth - el.clientWidth;
     if (extra > 3 && el.clientWidth > 0) {
-      if (ox === 'auto' || ox === 'scroll') add('HSCROLL ' + desc(el) + ' +' + extra);
+      if ((ox === 'auto' || ox === 'scroll') && !el.matches('.rvstrip')) add('HSCROLL ' + desc(el) + ' +' + extra);
       else if ((ox === 'hidden' || ox === 'clip') && cs.textOverflow !== 'ellipsis') add('CORTA ' + desc(el) + ' +' + extra);
       else if (ox === 'visible' && (el.tagName === 'BUTTON' || el.tagName === 'LABEL' || el.tagName === 'TD' || el.tagName === 'TH')) add('DESBORDA ' + desc(el) + ' "' + el.innerText.slice(0, 25).replace(/\s+/g, ' ') + '" +' + extra);
     }

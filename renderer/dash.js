@@ -205,12 +205,30 @@ const Dash = (() => {
   }
 
   /* ---------- Rivales ---------- */
+  // Arquetipo del rival por sus 6 (como en Matchups); se guarda por equipo para no recalcularlo.
+  const ARCH = new Map();
+  let dexAsked = false;
+  function archOf(s) {
+    const th = Stats.theirs(s), mons = (th.preview && th.preview.length ? th.preview : th.brought || []).slice(0, 6);
+    const k = mons.join('|');
+    if (!ARCH.has(k)) { let a = ''; try { a = P.archetypeOf(mons); } catch (e) { a = ''; } ARCH.set(k, a ? a.split(' · ') : ['Sin arquetipo claro']); }
+    return ARCH.get(k);
+  }
+  /** Victorias y derrotas contra cada arquetipo (un equipo puede ser de dos: cuenta en los dos). */
+  function archCard(ms) {
+    if (!dexAsked) { dexAsked = true; P.dex().then(() => { ARCH.clear(); if (D.tab === 'riv') render(); }).catch(() => {}); }
+    const L = Stats.byGroup(ms, archOf);
+    if (!L.length) return '';
+    return `<div class="card darchc"><h2>Contra cada arquetipo <span class="note">· en gris, menos de 5 partidas</span></h2>
+      <div class="darchrows">${L.map(x => { const p = Math.round((x.w / x.n) * 100), few = x.n < 5; return `<div class="darchrow${few ? ' few' : ''}">${x.key === 'Sin arquetipo claro' ? '<span>Sin arquetipo claro</span>' : `<span class="nolang">${esc(x.key)}</span>`}<i><b class="${few ? '' : p >= 55 ? 'ok' : p < 45 ? 'bad' : 'mid'}" style="width:${p}%"></b></i><em>${p}%</em><small>${x.w}–${x.n - x.w} · ${x.n === 1 ? '1 partida' : `${x.n} partidas`}</small></div>`; }).join('')}</div>
+      <p class="note">El arquetipo sale de los 6 que enseña el rival (habilidades y movimientos más usados). Prepara los que peor te van en Matchups.</p></div>`;
+  }
   function rivales(ms) {
     const r = Stats.compute(ms);
     if (!r.oppPreview.length) return '<div class="card"><p class="note">Aún no hay partidas con estos filtros.</p></div>';
     const sel = D.rv && r.oppPreview.some(x => x.key === D.rv) ? D.rv : r.oppPreview[0].key;
     const R = Stats.rival(ms, sel);
-    return `<div class="card"><div class="dch"><h2>Los que más ves <span class="note">· elige uno</span></h2>
+    return `${archCard(ms)}<div class="card"><div class="dch"><h2>Los que más ves <span class="note">· elige uno</span></h2>
         <label class="rvsearch"><input list="dlRivals" id="rvFind" placeholder="Buscar cualquier Pokémon rival…" autocomplete="off"><datalist id="dlRivals">${r.oppPreview.map(x => `<option value="${esc(x.key)}">`).join('')}</datalist></label></div>
         ${D.rvMsg ? `<p class="note">${esc(D.rvMsg)}</p>` : ''}
         <div class="rvstrip">${(r.oppPreview.slice(0, 10).some(x => x.key === sel) ? r.oppPreview.slice(0, 10) : [r.oppPreview.find(x => x.key === sel), ...r.oppPreview.slice(0, 9)]).map(x => `<button class="rvchip${x.key === sel ? ' on' : ''}" data-rv="${esc(x.key)}" title="${esc(x.key)}">${spr(x.key, 'sm')}<span><b class="nolang">${esc(x.key)}</b><small>${Math.round((x.n / r.n) * 100)}% · <em class="${cls(x)}">${wrp(x)}%</em></small></span></button>`).join('')}</div></div>
@@ -276,6 +294,27 @@ const Dash = (() => {
     const les = W.lessons.length ? `<div class="whyles"><small>Lo que te has llevado</small>${W.lessons.map(x => `<button class="whyl ${x.result || ''}" data-view="${esc(x.id)}" title="Ver la replay"><span class="note">${new Date(x.t).toLocaleDateString(EN() ? 'en-GB' : 'es-ES')}</span> <span class="nolang">${esc(x.text.slice(0, 160))}</span></button>`).join('')}</div>` : '';
     return `<div class="card whycard"><h3>Por qué pierdes <span class="note">${W.done} de ${W.total} derrotas analizadas</span></h3>${body}${les}</div>`;
   }
+  /** Evolución de tus errores: por semana, en cuántas partidas analizadas aparece cada uno de tus 4 más repetidos. */
+  function trendCard(ms) {
+    const T = Stats.errorTrend(ms, 8);
+    if (!T.top.length) return `<div class="card dtrend"><h3>Cómo evolucionan tus errores</h3><p class="note">Cuando analices partidas (motivos en el visor o en las notas) verás aquí, semana a semana, si tus errores bajan.</p></div>`;
+    const W = new Map(Stats.WHY.map(w => [w.k, w]));
+    const wk = T.weeks, lab = t => new Date(t).toLocaleDateString(EN() ? 'en-GB' : 'es-ES', { day: 'numeric', month: 'numeric' });
+    const rate = (w, k) => (w.n ? (w.c[k] || 0) / w.n : null);
+    const trend = k => {
+      const xs = wk.filter(w => w.n >= 3).map(w => rate(w, k));
+      if (xs.length < 2) return '<small class="dtrv mut">pocos datos</small>';
+      const half = Math.ceil(xs.length / 2), a = xs.slice(0, xs.length - half), b = xs.slice(-half);
+      const avg = l => l.reduce((x, y) => x + y, 0) / l.length, d = avg(b) - avg(a || [0]);
+      return Math.abs(d) < 0.05 ? '<small class="dtrv">= igual</small>' : d < 0 ? '<small class="dtrv okc">↓ baja</small>' : '<small class="dtrv badc">↑ sube</small>';
+    };
+    return `<div class="card dtrend"><h3>Cómo evolucionan tus errores <span class="note">· partidas analizadas con ese error, por semana</span></h3>
+      <div class="dtrg" style="grid-template-columns:minmax(110px,1.3fr) repeat(${wk.length},minmax(0,1fr)) 70px">
+        <span></span>${wk.map(w => `<small class="dtrh${w.n < 3 ? ' few' : ''}" title="${w.n} analizadas">${lab(w.k)}<br><b>${w.n}</b></small>`).join('')}<span></span>
+        ${T.top.map(k => `<span class="dtrl"><span class="nolang">${esc(EN() ? W.get(k).en : W.get(k).es)}</span></span>${wk.map(w => { const r = rate(w, k); return `<span class="dtrc${w.n < 3 ? ' few' : ''}" title="${r == null ? '—' : `${w.c[k] || 0} de ${w.n}`}"><i style="height:${r == null ? 0 : Math.max(4, Math.round(r * 100))}%"></i></span>`; }).join('')}${trend(k)}`).join('')}
+      </div>
+      <p class="note">Arriba, la semana y cuántas partidas analizaste; en gris, menos de 3 (pocos datos). Barra más alta: ese error sale en más partidas.</p></div>`;
+  }
   function habitos(ms) {
     const H = Stats.habits(ms), r = Stats.compute(ms), a = Stats.advanced(ms);
     const d = (x, y) => (x.n >= 3 && y.n >= 3 ? wrp(x) - wrp(y) : null);
@@ -300,6 +339,7 @@ const Dash = (() => {
     const un = unusedMoves(a);
     return `${H.n < 30 ? `<div class="warnbox hprog"><span><b>Con 30 partidas se ve claro qué te hace ganar o perder.</b> <span>Llevas ${H.n}: de momento son pistas, no conclusiones.</span></span><i><b style="width:${Math.min(100, (H.n / 30) * 100)}%"></b></i></div>` : ''}
       ${whyCard(ms)}
+      ${trendCard(ms)}
       <p class="note hbase">Tu media: ${Math.round(H.base * 100)}% de victorias. Al lado, cuánto más o menos ganas en cada caso.</p>
       <div class="dgrid2">
         <div class="card"><h2 class="okh2">Lo que más te hace ganar</h2>${H.win.map(row).join('') || '<p class="note">Nada destaca todavía.</p>'}</div>
@@ -340,7 +380,8 @@ const Dash = (() => {
     const ids = scopeIds();
     const base = Stats.usable(M).filter(s => !ids || ids.has(s.id));
     const ms = Stats.filter(M, { ...F, ids });
-    const unknown = M.length - Stats.usable(M).length;
+    // Sin identificar: combates con jugadores en los que no sabemos cuál eras (no cuentan las salas que no son combates).
+    const unknown = M.filter(s => !s.me && s.p1 && s.p1.name && s.p2 && s.p2.name).length;
     // En Partidas, con el filtro de marcas se ve el Bo3 entero si alguna de sus partidas cumple.
     let games = ms;
     if (Stats.fList(F.mark).length) {

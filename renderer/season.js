@@ -129,19 +129,6 @@ const Season = (() => {
       sessions: uniq.sort((a, b) => (dayCount(a, openId) || '').localeCompare(dayCount(b, openId) || '') || (a.created || 0) - (b.created || 0))
     };
   }
-  /** Estudio (TB + Análisis) de las últimas 3 semanas hasta k: real y previsto (lo hecho en las pasadas, lo planeado en la de k si aún no ha acabado). */
-  function study(k, sessions, plan, matches, openId) {
-    const ks = [addDays(k, -14), addDays(k, -7), k];
-    const real = zero(), prev = zero();
-    for (const x of ks) {
-      const w = week(x, sessions, plan, matches, openId);
-      for (const p of PK) real[p] += w.done[p];
-      const src = x === k && w.end >= today() ? w.prev : w.done;
-      for (const p of PK) prev[p] += src[p];
-    }
-    const r = (m) => { const t = sum(m); return t ? (m.tb + m.an) / t : null; };
-    return { real: r(real), prev: r(prev) };
-  }
   /** Semáforo del estudio: good (verde), warn (amarillo) o bad (rojo); '' sin datos. */
   function light(v, plan) {
     if (v == null) return '';
@@ -149,15 +136,6 @@ const Season = (() => {
     if (p >= c.green[0] && p <= c.green[1]) return 'good';
     if (p >= c.yellow[0] && p <= c.yellow[1]) return 'warn';
     return 'bad';
-  }
-  /** El foco que toca según el estudio (como las reglas del plan). */
-  function advice(v, plan) {
-    const l = light(v, plan);
-    if (!l) return '';
-    if (l === 'good') return 'Equilibrio bien: foco libre.';
-    const hi = v * 100 > cfgOf(plan).green[1];
-    if (l === 'warn') return hi ? 'Mucho estudio: se recomienda foco Jugar.' : 'Poco estudio: se recomienda más Análisis antes de jugar más.';
-    return hi ? 'Demasiado estudio: esta semana, foco Jugar.' : 'Muy poco estudio: esta semana, foco Análisis o TB.';
   }
   /*
    * Base (no regla): por cada hora de análisis, entre 2 y 3 de juego (Jugar + Juego serio). TB va aparte.
@@ -294,6 +272,6 @@ const Season = (() => {
     return 0;
   }
 
-  return { ratio, ratioLight, ratioAdvice, ratioTxt, PILLARS, PK, TYPES, TYPE, FOCUS, DURS, CFG, CP_TABLE, TIERS, TIER, GROUPS, dayOf, isDay, parseDay, addDays, weekOf, diffDays, today, cfgOf, zero, sum, split, round5, stateOf, dayCount, tracked, realMin, planMin, estimate, week, study, light, advice, lastPlay, next, pendingPast, reg, regOf, cpFor, seasonOf, tour, seasonSum, dur, parseDur };
+  return { ratio, ratioLight, ratioAdvice, ratioTxt, PILLARS, PK, TYPES, TYPE, FOCUS, DURS, CFG, CP_TABLE, TIERS, TIER, GROUPS, dayOf, isDay, parseDay, addDays, weekOf, diffDays, today, cfgOf, zero, sum, split, round5, stateOf, dayCount, tracked, realMin, planMin, estimate, week, light, lastPlay, next, pendingPast, reg, regOf, cpFor, seasonOf, tour, seasonSum, dur, parseDur };
 })();
 if (typeof module !== 'undefined') module.exports = Season;

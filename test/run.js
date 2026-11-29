@@ -86,6 +86,20 @@ t('estadísticas', () => {
   assert.strictEqual(Stats.filter([s, sN], { reg: 'gen9championsvgc2026regmc' }).length, 1);
   assert.strictEqual(Stats.filter([s, sN], { reg: 'gen9championsvgc2027regma' })[0].id, 'n');
   assert.strictEqual(Stats.filter([s, sN], { reg: 'all' }).length, 2);
+  // Evolución de errores por semana (por partida analizada) y victorias por grupo.
+  const NOW = new Date(2026, 10, 29, 12).getTime(), D7 = 7 * 864e5;
+  const tr = Stats.errorTrend([
+    { endedAt: NOW, result: 'loss', review: { why: ['macro', 'predict'] } },
+    { endedAt: NOW - 864e5, result: 'win', review: { why: ['gplay'] } },
+    { endedAt: NOW - D7, result: 'loss', review: { why: ['macro'] } },
+    { endedAt: NOW - D7, result: 'loss' }
+  ], 4, NOW);
+  assert.strictEqual(tr.weeks.length, 4);
+  assert.deepStrictEqual(tr.weeks.map(w => w.n), [0, 0, 1, 2]);
+  assert.deepStrictEqual(tr.weeks[3].c, { macro: 1, predict: 1 });
+  assert.deepStrictEqual(tr.top, ['macro', 'predict']);
+  const bg = Stats.byGroup([{ result: 'win', t: ['TR', 'TW'] }, { result: 'loss', t: ['TR'] }, { result: 'tie', t: ['TR'] }], s => s.t);
+  assert.deepStrictEqual(bg, [{ key: 'TR', n: 2, w: 1 }, { key: 'TW', n: 1, w: 1 }]);
   assert.deepStrictEqual(r.elo.map(x => x.r), [1000, 1030, 1000, 1030]);
 });
 
@@ -362,6 +376,9 @@ t('copia de seguridad: guarda todo, se lee y se restaura sin perder lo de antes'
   // En otra carpeta con una partida propia: se añaden las de la copia y se conserva la propia.
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-')), st2 = new Store(dir2);
   st2.saveLog({ id: 'battle-gen9championsvgc2026regmc-8', log: LOG });
+  // La sala del marcador de un Bo3 no es un combate: no se guarda.
+  assert.strictEqual(st2.saveLog({ id: 'game-bestof3-gen9championsvgc2026regmcbo3-1', log: '|fieldhtml|<center>Best-of-3 progress</center>' }).saved, false);
+  assert.strictEqual(st2.list().length, 1);
   const x = backup.restore(dir2, f, path.join(out, 'antes.macarbackup'), 'x');
   assert.ok(fs.existsSync(x.before));
   assert.strictEqual(new Store(dir2).list().length, 2);
@@ -449,10 +466,7 @@ t('plan de temporada: reparto, semanas, estudio, días sin jugar y regulación',
   const w0 = S.week('2026-11-16', sess, plan, [], '');
   assert.strictEqual(w0.prevH, 1); assert.strictEqual(w0.doneH, 0);
   assert.strictEqual(S.week('2026-11-30', sess, plan, [], '').target, null); // sin horas fijas
-  const st = S.study('2026-11-23', sess, plan, [], '');
-  assert.ok(st.real > 0.6 && st.real < 0.65); // (150 + 90) / (150 + 230)
   assert.strictEqual(S.light(0.4, plan), 'good'); assert.strictEqual(S.light(0.25, plan), 'warn'); assert.strictEqual(S.light(0.1, plan), 'bad');
-  assert.ok(/Jugar/.test(S.advice(0.7, plan)));
   const lp = S.lastPlay(sess, [{ me: 'p1', endedAt: new Date(2026, 10, 20, 20).getTime() }], '', '2026-11-29');
   assert.deepStrictEqual(lp, { last: '2026-11-26', days: 3 });
   assert.strictEqual(S.next(sess, '2026-11-26').id, 'c');

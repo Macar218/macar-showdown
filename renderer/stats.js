@@ -358,6 +358,37 @@
     for (const t of tagsOf(s && s.notes)) out.add(t.k);
     return out;
   }
+  /** Lunes (00:00, hora local) de la semana de un momento. */
+  const mondayOf = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+  /**
+   * Evolución de tus errores por semana: de las partidas analizadas (con algún motivo), cuántas tienen cada error.
+   * Por partida analizada, no en total, para que analizar más no parezca jugar peor. Las 4 que más se repiten.
+   */
+  function errorTrend(ms, weeks = 8, now = Date.now()) {
+    const last = mondayOf(now), W = [];
+    for (let i = weeks - 1; i >= 0; i--) { const d = new Date(last); d.setDate(d.getDate() - i * 7); W.push({ k: d.getTime(), n: 0, c: {} }); }
+    const tot = {};
+    for (const s of ms) {
+      const why = [...whyOf(s)].filter(k => WHY.some(w => w.k === k));
+      const any = whyOf(s).size;
+      if (!any) continue;
+      const wk = W.find(x => x.k === mondayOf(s.endedAt));
+      if (!wk) continue;
+      wk.n++;
+      for (const k of why) { wk.c[k] = (wk.c[k] || 0) + 1; tot[k] = (tot[k] || 0) + 1; }
+    }
+    const top = Object.keys(tot).sort((a, b) => tot[b] - tot[a]).slice(0, 4);
+    return { weeks: W, top, tot };
+  }
+  /** Victorias y derrotas por grupo (p. ej. arquetipo del rival); keysOf(s) da los grupos de una partida. */
+  function byGroup(ms, keysOf) {
+    const m = new Map();
+    for (const s of ms) {
+      if (s.result !== 'win' && s.result !== 'loss') continue;
+      for (const k of new Set(keysOf(s) || [])) { const x = m.get(k) || { key: k, n: 0, w: 0 }; x.n++; if (s.result === 'win') x.w++; m.set(k, x); }
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n || b.w - a.w);
+  }
   /** Cuántas partidas tienen cada motivo (por defecto, solo las derrotas) y las últimas lecciones. */
   function whyCount(ms, onlyLosses = true) {
     const L = ms.filter(s => !onlyLosses || s.result === 'loss');
@@ -368,5 +399,5 @@
     return { total: L.length, done, n, lessons };
   }
 
-  return { regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
+  return { errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
 });

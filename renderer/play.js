@@ -6,7 +6,7 @@
  * - Sonido: Showdown arranca silenciado; el botón del altavoz lo activa o lo vuelve a silenciar.
  * - Aviso de versión nueva (se descarga sola y se instala al reiniciar).
  */
-/* global api, DB, P, $, esc, SET, NoteHL */
+/* global api, DB, P, $, esc, SET, NoteHL, M, Stats, spr, show, newId, I18N, MVER, Viewer */
 
 const Play = (() => {
   const st = { cur: null, mid: null, saveT: null, open: true, muted: true };
@@ -110,6 +110,8 @@ const Play = (() => {
     st.cur = c;
     showCur(c);
     knownRival(st.fake || c);
+    preTips(st.fake || c);
+    muPrep(st.fake || c);
   }
 
   /* ---------- rival conocido: si ya has jugado contra él, qué pasó ---------- */
@@ -153,8 +155,66 @@ const Play = (() => {
       </div>` : ''}`;
     box.classList.remove('hide');
   }
-  // Solo para las pruebas de interfaz: simular el combate abierto (Play.fake({ player: true, opp: 'nombre', mid: 'x' })).
-  const fake = c => { st.fake = c || null; st.knownKey = null; knownRival(st.fake); };
+  /* ---------- antes de jugar: tus errores más repetidos (entre combate y combate) ---------- */
+  function preTips(c) {
+    const box = $('#preTips');
+    if (!box) return;
+    const inBattle = !!(c && c.player && !c.ended);
+    const key = `${inBattle}|${typeof MVER !== 'undefined' ? MVER : 0}|${P.regCur()}|${typeof I18N !== 'undefined' ? I18N.lang : ''}`;
+    if (key === st.tipsKey) return;
+    st.tipsKey = key;
+    if (inBattle || st.tipsHidden) { box.classList.add('hide'); return; }
+    // De tus últimas 20 derrotas analizadas de la regulación actual.
+    const L = M.filter(s => s.me && s.result === 'loss' && Stats.regOfMatch(s) === P.regCur()).sort((a, b) => b.endedAt - a.endedAt).slice(0, 20);
+    const W = Stats.whyCount(L), en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+    const top = Stats.WHY.filter(w => W.n[w.k]).sort((a, b) => W.n[b.k] - W.n[a.k]).slice(0, 3);
+    if (!top.length) { box.classList.add('hide'); return; }
+    box.innerHTML = `<b class="ptt">Antes de jugar</b><span class="note">tus errores más repetidos:</span>${top.map((w, i) => `<span class="ptw${i ? '' : ' top'}"><span class="nolang">${esc(en ? w.en : w.es)}</span> <small>${W.n[w.k]}</small></span>`).join('')}<span style="flex:1"></span><button class="btn sm ibtn" data-pt="hide" title="Esconderlo hasta que vuelvas a abrir la app">×</button>`;
+    box.classList.remove('hide');
+  }
+  $('#preTips').addEventListener('click', e => { if (e.target.closest('[data-pt=hide]')) { st.tipsHidden = true; $('#preTips').classList.add('hide'); } });
+
+  /* ---------- team preview: tus matchups preparados contra estos 6 ---------- */
+  const monId = n => P.toID(P.baseSpecies(String(n || '')));
+  async function muPrep(c) {
+    const box = $('#muPrep');
+    if (!box) return;
+    const mons = c && c.player && !c.ended && Array.isArray(c.foeMons) ? c.foeMons.filter(Boolean) : [];
+    const key = mons.length >= 4 ? `${c.mid}|${mons.join(',')}|${SET.teamId}|${st.muSaved || ''}` : '';
+    if (key === st.muKey) return;
+    st.muKey = key;
+    if (!key || st.muHidden === c.mid) { box.classList.add('hide'); box.innerHTML = ''; return; }
+    const ids = mons.map(monId), team = SET.teamId ? await P.teamById(SET.teamId) : null;
+    const rows = team ? (((await DB.get('matchups')) || {})[team.id] || {}).rows || [] : [];
+    const hits = rows.map(r => ({ r, n: (r.mons || []).filter(Boolean).map(monId).filter(i => ids.includes(i)).length })).filter(x => x.n >= 4).sort((a, b) => b.n - a.n);
+    const plan = (l, t) => (l || []).some(Boolean) ? `<div class="mpplan"><b>${t}</b><span class="mplead">${l.slice(0, 2).filter(Boolean).map(n => spr(n, 'sm')).join('')}</span><span class="mpback">${l.slice(2, 4).filter(Boolean).map(n => spr(n, 'sm')).join('')}</span></div>` : '';
+    if (hits.length) {
+      const { r, n } = hits[0];
+      box.innerHTML = `<div class="mphead"><span class="pill win">Matchup preparado</span><b class="nolang">${esc(r.name || 'Sin nombre')}</b>${r.arch ? `<span class="note nolang">${esc(r.arch)}</span>` : ''}<span class="note">· <span>${n} de 6 iguales</span></span><span style="flex:1"></span><button class="btn sm" data-mp="go" title="Abrirlo en Matchups">Matchups</button><button class="btn sm ibtn" data-mp="hide" title="Esconderlo en este combate">×</button></div>
+        <div class="mpbody">${plan(r.a, 'Plan A')}${plan(r.b, 'Plan B')}${String(r.notes || '').trim() ? `<p class="mpnotes"><b>A tener en cuenta</b> <span class="nolang">${esc(String(r.notes).trim().slice(0, 400))}</span></p>` : ''}${!(r.a || []).some(Boolean) && !(r.b || []).some(Boolean) && !String(r.notes || '').trim() ? '<p class="note">Lo tienes guardado pero sin plan: complétalo en Matchups.</p>' : ''}</div>`;
+    } else {
+      box.innerHTML = `<div class="mphead"><span class="pill">Sin matchup preparado</span><span class="note">${team ? 'contra estos 6 con tu equipo' : 'elige con qué equipo juegas para ver tus matchups'}</span><span style="flex:1"></span>${team ? (st.muSaved === c.mid ? '<span class="okmsg">Guardado: complétalo en Matchups</span>' : '<button class="btn sm" data-mp="save" title="Lo guarda en Matchups con estos 6 para que lo prepares después">+ Guardarlo para prepararlo</button>') : ''}<button class="btn sm ibtn" data-mp="hide" title="Esconderlo en este combate">×</button></div>`;
+    }
+    box.classList.remove('hide');
+  }
+  $('#muPrep').addEventListener('click', async e => {
+    const t = e.target.closest('[data-mp]');
+    if (!t) return;
+    const c = st.fake || st.cur || {};
+    if (t.dataset.mp === 'hide') { st.muHidden = c.mid; st.muKey = null; muPrep(c); return; }
+    if (t.dataset.mp === 'go') { show('mu'); return; }
+    if (t.dataset.mp === 'save' && SET.teamId) {
+      const A = { ...((await DB.get('matchups')) || {}) }, D = A[SET.teamId] || { paste: '', code: '', rows: [] };
+      const mons = (c.foeMons || []).slice(0, 6); while (mons.length < 6) mons.push('');
+      const row = { id: newId('mu'), name: c.opp ? `vs ${c.opp}` : '', arch: '', mons, sets: '', paste: '', code: '', a: ['', '', '', ''], b: ['', '', '', ''], notes: '', up: Date.now() };
+      A[SET.teamId] = { ...D, rows: [...(D.rows || []), row], up: Date.now() };
+      await DB.set('matchups', A);
+      st.muSaved = c.mid; st.muKey = null; muPrep(c);
+    }
+  });
+
+  // Solo para las pruebas de interfaz: simular el combate abierto (Play.fake({ player: true, opp: 'nombre', mid: 'x', foeMons: [...] })).
+  const fake = c => { st.fake = c || null; st.knownKey = null; st.tipsKey = null; st.muKey = null; knownRival(st.fake); preTips(st.fake); muPrep(st.fake); };
   $('#rivKnown').addEventListener('click', e => {
     const t = e.target.closest('button');
     if (!t) return;

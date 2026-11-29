@@ -21,10 +21,13 @@ const CURRENT = `(() => {
     const q = b.stepQueue;
     for (let i = q.length - 1; !fin && i >= Math.max(0, q.length - 40); i--) if (/^\\|(win|tie)\\|/.test(q[i])) fin = true;
     const me = b.mySide || null, foe = me && me.foe;
+    // Los 6 del rival: los de su lado o, si aún no están, las líneas |poke| de la team preview.
+    let foeMons = foe && Array.isArray(foe.pokemon) ? foe.pokemon.map(p => p && (p.speciesForme || p.species)).filter(Boolean) : [];
+    if (foe && foeMons.length < 4) { const sid = foe.sideid || ''; foeMons = q.filter(l => sid && l.indexOf('|poke|' + sid + '|') === 0).map(l => l.split('|')[3].split(',')[0].trim()); }
     return {
       id: room.id, turn: b.turn || 0, ended: fin,
       player: !!(room.side || room.request || (b.myPokemon && b.myPokemon.length)),
-      me: me ? me.name : '', opp: foe ? foe.name : '', format: b.tier || ''
+      me: me ? me.name : '', opp: foe ? foe.name : '', format: b.tier || '', foeMons: foeMons.slice(0, 6)
     };
   } catch (e) { return null; }
 })()`;
