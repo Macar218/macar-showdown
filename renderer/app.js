@@ -110,7 +110,7 @@ function hubBar(v) {
   document.body.classList.toggle('hubon', on);
   if (!on) return;
   try { localStorage.setItem('msHubTab', v); } catch (e) { /* nada */ }
-  el.innerHTML = `<span class="hubt">Equipo</span><div class="hubtabs">${HUB.map(([k, l], i) => `<button data-hub="${k}" aria-current="${k === v ? 'page' : 'false'}" title="${HUB_TIP[k]}"><small>${i + 1}</small>${l}</button>`).join('')}</div>${typeof P !== 'undefined' && P.regSel ? P.regSel() : ''}`;
+  el.innerHTML = `<span class="hubt">Equipo</span><div class="hubtabs">${HUB.map(([k, l], i) => `<button data-hub="${k}" aria-current="${k === v ? 'page' : 'false'}" title="${HUB_TIP[k]}"><small>${i + 1}</small><span class="hubl">${l}</span></button>`).join('')}</div>${typeof P !== 'undefined' && P.regSel ? P.regSel() : ''}`;
 }
 function show(v) {
   if (W2 && v === 'jugar') v = 'dash'; // Showdown solo en la ventana principal
