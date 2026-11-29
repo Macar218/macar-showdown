@@ -2716,3 +2716,17 @@ body.navmini .sbinfo,body.navmini .sbles{display:none}
 .mkw{font-style:normal;font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:999px;white-space:nowrap;background:rgba(255,107,107,.16);color:#ffb4b4}
 .mkw.good{background:rgba(79,224,138,.16);color:#a8f5c6}
 .mkw.more{background:rgba(255,255,255,.08);color:var(--muted);cursor:help}
+
+/* 0.29.2: marcas en columnas fijas (análisis primero) y filas con las mismas columnas siempre */
+.dmatch{grid-template-columns:50px 90px 170px 280px minmax(230px,1fr) 140px}
+.dmatch .vs,.dmatch .mkcol{min-width:0;overflow:hidden}
+.mkcol.mkrows{align-self:center;justify-content:center}
+.mkg2{grid-template-columns:24px 32px 26px 26px minmax(0,1fr)}
+.mki.an{width:32px;height:28px;font-size:18px;border-radius:8px}
+.mki.an.a-pend{background:rgba(255,196,64,.14);box-shadow:inset 0 0 0 1px rgba(255,196,64,.5)}
+.mki.an.a-done{background:rgba(79,224,138,.12);box-shadow:inset 0 0 0 1px rgba(79,224,138,.45)}
+.mki.an:empty{background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+@media (max-width:1250px){.dmatch{grid-template-columns:46px 84px 140px 230px minmax(190px,1fr) 112px}}
+@media (max-width:1060px){.dmatch{grid-template-columns:48px 86px minmax(0,1fr) auto}.dmatch .mkcol{grid-column:1/-1;overflow:visible}.dmatch .mkcol:empty{display:none}.mkg2{max-width:420px}}
+.dmatch .mkcol.mkrows{justify-self:stretch;align-items:flex-start;align-content:flex-start;flex-wrap:nowrap;width:100%}
+.mkg2{width:100%}

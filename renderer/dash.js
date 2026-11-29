@@ -142,8 +142,8 @@ const Dash = (() => {
     return txt.charAt(0).toUpperCase() + txt.slice(1);
   }
   /**
-   * Las marcas de cada partida de una fila, en iconos: cómo fue (✓ buena, – regular, ✗ mala), 🔍 análisis
-   * (amarillo por analizar, verde analizada), ✎ notas y los motivos (qué decidió la partida).
+   * Las marcas de cada partida de una fila, en columnas fijas: análisis (🔍 por analizar, 🎯 analizada),
+   * cómo fue (✓ buena, – regular, ✗ mala), ✎ notas y los motivos (qué decidió la partida).
    */
   function markTags(games) {
     const L = { good: ['✓', 'Buena'], meh: ['–', 'Indiferente'], bad: ['✗', 'Mala'] };
@@ -151,7 +151,7 @@ const Dash = (() => {
     const rows = games.map((y, i) => { const mk = y.mark || {}; const note = String(y.notes || '').trim(); const why = [...Stats.whyOf(y)].filter(k => W.has(k));
       if (!mk.r && !mk.a && !note && !why.length) return '';
       const r = L[mk.r], ws = why.slice(0, 2).map(k => { const w = W.get(k); return `<i class="mkw${w.g === 3 ? ' good' : ''}"><span class="nolang">${esc(EN() ? w.en : w.es)}</span></i>`; }).join('') + (why.length > 2 ? `<i class="mkw more" title="${esc(why.slice(2).map(k => (EN() ? W.get(k).en : W.get(k).es)).join(', '))}">+${why.length - 2}</i>` : '');
-      return `<span class="mkg2"><b class="mkgn">G${i + 1}</b>${r ? `<i class="mki r-${mk.r}" title="${r[1]}">${r[0]}</i>` : '<i class="mki"></i>'}${mk.a ? `<i class="mki ${mk.a === 'done' ? 'a-done' : 'a-pend'}" title="${mk.a === 'done' ? 'Analizada' : 'Por analizar'}">🔍</i>` : '<i class="mki"></i>'}${note ? `<i class="mki n" title="${esc(note.slice(0, 300))}">✎</i>` : '<i class="mki"></i>'}<span class="mkws">${ws}</span></span>`; }).join('');
+      return `<span class="mkg2"><b class="mkgn">G${i + 1}</b>${mk.a ? `<i class="mki an ${mk.a === 'done' ? 'a-done' : 'a-pend'}" title="${mk.a === 'done' ? 'Analizada' : 'Por analizar'}">${mk.a === 'done' ? '🎯' : '🔍'}</i>` : '<i class="mki an"></i>'}${r ? `<i class="mki r-${mk.r}" title="${r[1]}">${r[0]}</i>` : '<i class="mki"></i>'}${note ? `<i class="mki n" title="${esc(note.slice(0, 300))}">✎</i>` : '<i class="mki"></i>'}<span class="mkws">${ws}</span></span>`; }).join('');
     return `<span class="mkcol mkrows">${rows}</span>`;
   }
   /** Un equipo en su fila: siempre 6 huecos fijos; los leads con raya amarilla y los que salieron detrás, azul. */
