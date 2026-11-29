@@ -12,7 +12,7 @@
  * Jugar volumen, Jugar serio o Análisis). Sin horas fijas: el objetivo de horas de cada semana es opcional; lo que
  * cuenta es el reparto (tipos de sesión y estudio del periodo en Temporada). Los cálculos están en season.js.
  */
-/* global $, $$, esc, spr, api, DB, P, M, SET, F, Sess, Season, Stats, Dash, VIEWS, VIEW, show, load, closeModal, I18N, W2, Undo */
+/* global $, $$, esc, spr, api, DB, P, M, SET, F, Sess, Season, Stats, Dash, VIEWS, VIEW, show, load, closeModal, I18N, W2, Undo, Viewer */
 
 const Home = (() => {
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* nada */ } return null; };
@@ -100,7 +100,7 @@ const Home = (() => {
     const errs = Object.entries(W.n).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => ({ k, n, label: lab(k) }));
     const err = errs[0] || null;
     const les = [
-      ...d.sess.filter(s => String(s.lesson || '').trim()).map(s => ({ t: Season.parseDay(Season.dayCount(s, d.openId) || Season.today()).getTime() + 1, text: s.lesson.trim(), from: 's' })),
+      ...d.sess.filter(s => String(s.lesson || '').trim()).map(s => ({ t: Season.parseDay(Season.dayCount(s, d.openId) || Season.today()).getTime() + 1, text: s.lesson.trim(), from: 's', sid: s.id })),
       ...Stats.whyCount(ms).lessons.map(x => ({ t: x.t, text: x.text, id: x.id, result: x.result, from: 'm' }))
     ].sort((a, b) => b.t - a.t).slice(0, 5);
     const toAn = ms.filter(s => s.mark && s.mark.a === true).length;
@@ -216,7 +216,7 @@ const Home = (() => {
     const g = fo.goals, pct = g.n ? Math.round((g.ok / g.n) * 100) : 0;
     const goals = g.n ? `<div class="hfgoal"><b class="hfbig ${pct >= 70 ? 'good' : pct >= 40 ? 'warn' : 'bad'}">${g.ok} / ${g.n}</b><span class="hfdots">${fo.closed.map(s => `<i class="${s.ok ? 'ok' : 'ko'}" title="${esc(`${tt(typeN(s.type))} · ${dShort(Season.dayCount(s, ''))}${s.goal ? ` · ${s.goal}` : ''}`)}">${s.ok ? '✔' : '✘'}</i>`).join('')}</span></div><span class="note">${g.n === 1 ? `${pct}% · tu última sesión cerrada` : `${pct}% · tus últimas ${g.n} sesiones cerradas, la más reciente a la izquierda`}</span>`
       : '<span class="note">Al cerrar una sesión, marca si cumpliste el objetivo: aquí ves cuántos cumples.</span>';
-    const les = fo.les.length ? `<ul class="hmles hfles">${fo.les.map(x => `<li${x.id ? ` data-view="${esc(x.id)}" class="link ${x.result || ''}" title="Ver la replay"` : ''}><small>${esc(dShort(Season.dayOf(x.t)))} · <span>${x.from === 's' ? 'de una sesión' : x.result === 'win' ? 'de una victoria' : x.result === 'loss' ? 'de una derrota' : 'de una partida'}</span></small><span class="nolang">${esc(x.text.slice(0, 200))}</span></li>`).join('')}</ul>`
+    const les = fo.les.length ? `<ul class="hmles hfles">${fo.les.map(x => `<li${x.id ? ` data-view="${esc(x.id)}" class="link ${x.result || ''}" title="Ver la replay"` : x.sid ? ` data-hm="edit" data-id="${esc(x.sid)}" class="link" title="Ver la sesión"` : ''}><small>${esc(dShort(Season.dayOf(x.t)))} · <span>${x.from === 's' ? 'de una sesión' : x.result === 'win' ? 'de una victoria' : x.result === 'loss' ? 'de una derrota' : 'de una partida'}</span></small><span class="nolang">${esc(x.text.slice(0, 200))}</span></li>`).join('')}</ul>`
       : '<span class="note">Cuando cierres una sesión o analices una partida, lo que te llevas sale aquí.</span>';
     return `<div class="card hmcard hyfocus"><h2>Tu foco</h2>
       <div class="hffoc${foc ? '' : ' none'}"><small>Foco de la semana</small>${foc ? `<b>${foc}</b>` : '<button class="clink" data-hmtab="semana">Sin foco: elígelo en la Semana</button>'}${fo.err ? `<span class="note">Trabaja sobre todo: <b class="hmerr">${esc(fo.err.label)}</b></span>` : ''}</div>
@@ -307,7 +307,19 @@ const Home = (() => {
         ${x.m.length ? `<span class="hmdm" title="Partidas de ese día">${x.m.length} · ${w}-${l}</span>` : ''}</button>`;
     };
     // Semanas sin nada (ni sesiones ni objetivo puesto): sin números.
-    const wkCol = k => { const w = Season.week(k, d.sess, d.plan, M, d.openId); if (!w.sessions.length && !d.plan.weeks[k]) return '<div class="hmwk empty"></div>'; return w.target ? `<div class="hmwk" title="Hecho / objetivo"><b>${num(w.doneH)}</b><small>/ ${num(w.target)} h</small><div class="hmprogbar"><i class="${w.doneH >= w.target ? 'ok' : ''}" style="width:${Math.round(w.progress * 100)}%"></i></div></div>` : `<div class="hmwk" title="Horas hechas"><b>${num(w.doneH)}</b><small>h</small></div>`; };
+    // La casilla de cada semana: cómo fue (lo que pusiste en la Semana), horas hechas / mínimo y sus partidas.
+    const wkCol = k => {
+      const w = Season.week(k, d.sess, d.plan, M, d.openId), end = Season.addDays(k, 6);
+      let n = 0, wn = 0, ln = 0;
+      for (const [day, x] of byDay) if (day >= k && day <= end) { n += x.m.length; wn += x.m.filter(s => s.result === 'win').length; ln += x.m.filter(s => s.result === 'loss').length; }
+      if (!w.sessions.length && !d.plan.weeks[k] && !n) return '<div class="hmwk empty"></div>';
+      const r = RATE.find(x => x[0] === w.rate);
+      return `<button class="hmwk${r ? ` r-${w.rate}` : ''}" data-hmweekgo="${k}" title="${esc(tt('Ver la semana'))}">
+        ${r ? `<span class="hmwkr">${r[1]}</span>` : ''}
+        <span class="hmwkh"><b>${num(w.doneH)}</b><small>${w.target ? `/ ${num(w.target)} h` : 'h'}</small></span>
+        ${w.target ? `<div class="hmprogbar"><i class="${w.doneH >= w.target ? 'ok' : ''}" style="width:${Math.round(w.progress * 100)}%"></i></div>` : ''}
+        ${n ? `<span class="hmwkm" title="${esc(tt('Partidas de la semana'))}">${n} · <i class="w">${wn}</i>-<i class="l">${ln}</i></span>` : ''}</button>`;
+    };
     const sel = byDay.get(H.day) || { s: [], m: [], t: [] };
     const sw = sel.m.filter(s => s.result === 'win').length, sl = sel.m.filter(s => s.result === 'loss').length;
     const title = fd(first, { month: 'long', year: 'numeric' });
@@ -515,6 +527,11 @@ const Home = (() => {
       if (!n) { H.month = Season.today().slice(0, 7); H.day = Season.today(); } else { const [y, m] = H.month.split('-').map(Number); const x = new Date(y, m - 1 + n, 1); H.month = Season.dayOf(x).slice(0, 7); }
       paint(); return;
     }
+    // Ver la replay de una partida (lo que te has llevado, partidas de un día del Calendario).
+    const vw = e.target.closest('[data-view]');
+    if (vw && vw.dataset.view) { if (typeof Viewer !== 'undefined') Viewer.open(vw.dataset.view); return; }
+    const wg = e.target.closest('[data-hmweekgo]');
+    if (wg) { H.week = wg.dataset.hmweekgo; H.tab = 'semana'; ls('msHomeTab', H.tab); H.msg = ''; paint(); return; }
     const rt = e.target.closest('[data-hmrate]');
     if (rt) { const k = H.week, v = rt.dataset.hmrate; await savePlan(p => { const w = { ...(p.weeks[k] || {}) }; if (w.rate === v) delete w.rate; else w.rate = v; p.weeks[k] = w; }); paint(); return; }
     const ts = e.target.closest('[data-hmtst]');
