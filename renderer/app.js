@@ -768,3 +768,13 @@ pollStatus();
 })();
 /** Otra ventana: con dos monitores, en el otro; con uno, las dos una al lado de la otra. */
 document.addEventListener('click', e => { if (e.target.closest('#winNew')) api.newWindow(VIEW === 'jugar' ? 'calc' : VIEW); });
+
+/*
+ * Nada se arrastra salvo lo que lo tiene puesto (las sesiones previstas de la Semana) y el texto de los campos.
+ * Un arrastre suelto de una etiqueta o un sprite (al pulsar y mover un poco el ratón) podía dejar la ventana colgada en Windows.
+ */
+document.addEventListener('dragstart', e => {
+  const t = e.target, el = t && t.nodeType === 1 ? t : t && t.parentElement;
+  if (el && (el.closest('[draggable=true]') || el.closest('input, textarea'))) return;
+  e.preventDefault();
+}, true);

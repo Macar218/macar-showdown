@@ -2931,3 +2931,5 @@ button.hmbtour:hover{filter:brightness(1.15)}
 .hmdtour{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .hmdtour .btn{margin-left:auto}
 .hmtname .hmstate{align-self:flex-start;width:auto}
+img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
+[draggable=true]{-webkit-user-drag:element}

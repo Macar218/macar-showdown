@@ -14,6 +14,8 @@ module.exports = {
     c.A(`(async () => { const t = ((await DB.get('misTorneos')) || []).find(x => x.name === 'Regional de prueba'); window.__tid = t && t.id; return t && t.planned && t.venue === 'Madrid' && document.querySelector('#modal').classList.contains('hide') ? 'OK guardado como previsto' : 'FALLO no se ha guardado bien: ' + JSON.stringify(t); })()`),
     c.A(`(() => [...document.querySelectorAll('#v-inicio .hmbtour.mine')].some(x => /Regional de prueba/.test(x.textContent)) ? 'OK sale en la Semana' : 'FALLO no sale en la Semana')()`),
     c.C('torneo_semana'),
+    // Arrastrar: una etiqueta suelta no se arrastra (colgaba la ventana); las sesiones previstas, sí.
+    c.A(`(() => { const ev = () => new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }); const chip = document.querySelector('#v-inicio .hmbtour'), e1 = ev(); chip.dispatchEvent(e1); const card = document.querySelector('#v-inicio [draggable=true]'), e2 = ev(); if (card) card.dispatchEvent(e2); return e1.defaultPrevented && (!card || !e2.defaultPrevented) ? 'OK solo se arrastran las sesiones' : 'FALLO arrastre: etiqueta ' + e1.defaultPrevented + ', sesión ' + (card && e2.defaultPrevented); })()`),
     c.J(`Home.state.tab = 'cal'; Home.state.month = '2026-12'; Home.state.day = '2026-12-12'; Home.render(); 1`, 1200),
     c.A(`(() => [...document.querySelectorAll('#v-inicio .hmchip.tour')].some(x => /Regional de prueba/.test(x.textContent)) && document.querySelector('#v-inicio .hmdtour [data-hm=tedit]') ? 'OK sale en el Calendario' : 'FALLO no sale en el Calendario')()`),
     // 2) Ya ha pasado: en Hoy pide cómo fue y se rellena entero.

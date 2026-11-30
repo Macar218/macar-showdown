@@ -66,6 +66,7 @@ Repositorio: `Macar218/macar-showdown` (público). Cada push a `main` compila el
 - Documento: no inventar texto, cálculos ni replays. Lo que no ponga el usuario queda en blanco (`fill`); lo automático va solo con «Auto-build».
 - Otra ventana: nunca leer Showdown ni capturar desde ella; las pantallas se pintan cuando ya están cargados todos los archivos (`window` 'load').
 - Ninguna ventana (`#modal`, visor de replays) se cierra con un clic fuera ni con Esc: solo con sus botones (Cerrar, ← Atrás, Guardar, Quitar). Toda ventana nueva necesita su botón Cerrar (`#mClose`).
+- Arrastrar (0.32.1): solo lo que lleva `draggable=true` y el texto de los campos; el resto se bloquea en `dragstart` (app.js). Un arrastre suelto colgaba la ventana en Windows.
 - Nada de `prompt()` (Electron no lo tiene): formularios propios. `confirm()` sí funciona (y se traduce).
 - Idioma: cada texto nuevo de la interfaz necesita su traducción en `renderer/i18n.js`. No traducir trozos de una sola palabra corriente (cambiarían nombres puestos por el usuario).
 

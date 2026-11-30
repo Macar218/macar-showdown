@@ -955,9 +955,9 @@ const Home = (() => {
   // Arrastrar una sesión prevista a otro día de la semana.
   el.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-drag]'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.drag); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
   el.addEventListener('dragend', () => { $$('#v-inicio .dragging, #v-inicio .dropon').forEach(x => x.classList.remove('dragging', 'dropon')); });
-  el.addEventListener('dragover', e => { const c = e.target.closest('[data-drop]'); if (!c) return; e.preventDefault(); $$('#v-inicio .dropon').forEach(x => x !== c && x.classList.remove('dropon')); c.classList.add('dropon'); });
+  el.addEventListener('dragover', e => { const c = e.target.closest ? e.target.closest('[data-drop]') : null; if (!c) return; e.preventDefault(); $$('#v-inicio .dropon').forEach(x => x !== c && x.classList.remove('dropon')); c.classList.add('dropon'); });
   el.addEventListener('drop', async e => {
-    const c = e.target.closest('[data-drop]'), id = e.dataTransfer.getData('text/plain');
+    const c = e.target.closest ? e.target.closest('[data-drop]') : null, id = e.dataTransfer.getData('text/plain');
     if (!c || !id) return;
     e.preventDefault();
     await Sess.update(id, { day: c.dataset.drop }); H.msg = ''; paint();
