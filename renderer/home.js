@@ -171,6 +171,7 @@ const Home = (() => {
     // Pendiente: lo que se quedó sin cerrar y las partidas por analizar.
     const pend = [
       past.length ? `<div class="hypend"><span><b>${past.length === 1 ? '1 sesión sin cerrar' : `${past.length} sesiones sin cerrar`}</b> <span class="note">de días que ya pasaron: ¿la hiciste o no?</span></span>${past.length > 1 ? '<button class="btn sm" data-hm="skippast" title="Las previstas de días que ya pasaron quedan como saltadas">⤼ <span>Todas saltadas</span></button>' : ''}</div><div class="hytasks">${past.slice(0, H.pastAll ? 60 : 3).map(s => pastRow(s)).join('')}</div>${past.length > 3 && !H.pastAll ? `<button class="btn sm hymore" data-hm="pastall">Ver todas (${past.length})</button>` : ''}` : '',
+      ...d.tours.filter(x => tState(x) === 'pending').map(x => `<div class="hypend hytpend"><span>🏆 <b class="nolang">${esc(x.name)}</b> <span class="note">${x.date === t ? 'Hoy' : esc(dShort(x.date))} · <span>¿Cómo fue?</span></span></span><button class="btn sm primary" data-hm="tedit" data-id="${esc(x.id)}">✎ <span>Rellenar</span></button></div>`),
       fo.toAn ? `<div class="hypend"><span><b>${fo.toAn === 1 ? '1 partida por analizar' : `${fo.toAn} partidas por analizar`}</b></span><button class="btn sm" data-hm="toan">🔍 <span>Analizar</span></button></div>` : ''
     ].filter(Boolean).join('');
     const gap = lp.days != null && lp.days > cfg.gap;
@@ -186,7 +187,8 @@ const Home = (() => {
         ${tasks ? `<div class="hytasks">${tasks}</div>` : ''}
         ${form}${more}
         ${!cur && !plan.length && nx ? `<p class="hynext"><small>Tu próxima sesión</small> <b>${typeN(nx.type)}</b> <span>${esc(dShort(nx.day))}${nx.planMin > 0 ? ` · ${Season.dur(nx.planMin)}` : ''}</span><button class="btn sm" data-hm="start" data-id="${esc(nx.id)}" title="Empezarla ahora">▶ <span>Empezarla ya</span></button></p>` : ''}
-        ${pend ? `<div class="hypends"><h3>Pendiente</h3>${pend}</div>` : ''}</div>
+        ${pend ? `<div class="hypends"><h3>Pendiente</h3>${pend}</div>` : ''}
+        ${(nt => (nt ? `<p class="hynext hytnext"><small>Tu próximo torneo</small> 🏆 <b class="nolang">${esc(nt.name)}</b> <span>${esc(dShort(nt.date))}${(n => (n === 1 ? ' · mañana' : ` · <span>dentro de ${n} días</span>`))(Season.diffDays(t, nt.date))}${nt.venue ? ` · <span class="nolang">${esc(nt.venue)}</span>` : ''}</span><button class="btn sm" data-hm="tedit" data-id="${esc(nt.id)}">✎</button></p>` : ''))(d.tours.filter(x => tState(x) === 'plan' && x.date > t).sort((a, b) => a.date.localeCompare(b.date))[0])}</div>
       <div class="card hmcard hyweek"><h2>Tu semana <span class="note">${esc(fd(wk.k, { day: 'numeric', month: 'short' }))} – ${esc(fd(wk.end, { day: 'numeric', month: 'short' }))}</span></h2>
         ${mini}
         ${progHTML(wk)}
@@ -250,6 +252,13 @@ const Home = (() => {
     [all[a], all[b]] = [all[b], all[a]];
     await Sess.save(all);
   }
+  /** Tus torneos: 'plan' (previsto, aún no ha llegado), 'pending' (ya ha pasado: falta cómo fue) o 'done' (jugado). Los de antes, jugados. */
+  const tState = t => (!t.planned ? 'done' : Season.isDay(t.date) && t.date <= Season.today() ? 'pending' : 'plan');
+  /** Los días de un torneo (de la fecha a «hasta», como mucho 7). */
+  const tDays = t => { if (!Season.isDay(t.date)) return []; const out = [t.date]; if (Season.isDay(t.end)) for (let x = Season.addDays(t.date, 1); x <= t.end && out.length < 7; x = Season.addDays(x, 1)) out.push(x); return out; };
+  const TST = { plan: 'Previsto', pending: 'Falta cómo fue', done: 'Jugado' };
+  /** Un torneo tuyo como etiqueta (Semana y Calendario): se pulsa para verlo o rellenarlo. */
+  const tChip = (t, cls) => `<button class="${cls} mine st-${tState(t)}" data-hm="tedit" data-id="${esc(t.id)}" title="${esc(`${t.name} · ${tt(TST[tState(t)])}`)}">🏆 <span class="nolang">${esc(t.name)}</span></button>`;
   /** Torneos oficiales: icono y nombre corto (EUIC, Worlds o la ciudad del Regional). */
   const OFF_ICO = { regional: '📍', special: '⭐', intl: '🌍', worlds: '👑' };
   const offShort = o => (o.tier === 'intl' ? (o.name.match(/\(([A-Z]+)\)/) || [, o.name])[1] : o.tier === 'worlds' ? 'Worlds' : o.place.split(',')[0]);
@@ -270,9 +279,9 @@ const Home = (() => {
       const ss = wk.sessions.filter(s => Season.dayCount(s, d.openId) === day || (Season.stateOf(s, d.openId) === 'plan' && s.day === day));
       const ms = mine().filter(m => Season.dayOf(m.endedAt) === day), w = ms.filter(m => m.result === 'win').length;
       // Torneos del día: solo los oficiales (tus torneos oficiales y los de la temporada, con el filtro del Calendario).
-      const myT = d.tours.filter(x => x.date === day && (Season.TIER[x.tier] || {}).off);
+      const myT = d.tours.filter(x => tDays(x).includes(day));
       const offT = Season.officialOn(day, H.off).filter(o => !myT.some(x => x.name === o.name));
-      const tours = [...myT.map(x => `<span class="hmbtour mine" title="${esc(x.name)}">🏆 <span class="nolang">${esc(x.name)}</span></span>`),
+      const tours = [...myT.map(x => tChip(x, 'hmbtour')),
         ...offT.map(o => `<span class="hmbtour t-${o.tier}" title="${esc(`${o.name} · ${o.place}`)}">${OFF_ICO[o.tier]} <span class="nolang">${esc(offShort(o))}</span></span>`)].join('');
       return `<div class="hmbday${day === t ? ' today' : ''}${day < t ? ' past' : ''}" data-drop="${day}"><div class="hmbdh"><b>${esc(fd(day, { weekday: 'short' }))}</b><span>${+day.slice(8)}</span><button class="btn sm ibtn" data-hm="addday" data-day="${day}" title="Planear una sesión este día">+</button></div>${tours ? `<div class="hmbtours">${tours}</div>` : ''}
         ${ss.map((s, i) => { const st = stateX(s, d), r = Season.realMin(s, M, d.openId), id = esc(s.id); return `<div class="hmbs st-${st} t-${esc(s.type || 'play')}"${st === 'plan' ? ` draggable="true" data-drag="${id}"` : ''}><button class="hmbsmain" data-hm="edit" data-id="${id}" title="${st === 'plan' ? 'Ver o cambiar la sesión (arrástrala para cambiarla de día)' : 'Ver o cambiar la sesión'}"><span class="hmbt">${typeN(s.type)}${s.ok === true ? ' <b class="hmok">✔</b>' : s.ok === false ? ' <b class="hmko">✘</b>' : ''}</span>${s.goal ? `<span class="hmbg nolang">${esc(s.goal)}</span>` : ''}<span class="hmbm">${s.planMin > 0 ? Season.dur(s.planMin) : ''}${(st === 'done' || st === 'open' || st === 'extra') && r.total ? `${s.planMin > 0 ? ' → ' : ''}<b>${Season.dur(r.total)}</b>` : ''} <i>${ST[st]}</i></span>${st === 'plan' ? splitHTML(s, true) : ''}${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</button>
@@ -311,7 +320,7 @@ const Home = (() => {
           <label class="field">Tipo<select id="hmAType">${typeOpts(H.add.type)}</select></label>
           <label class="field">Duración<select id="hmADur">${durOpts(H.add.dur, true)}</select></label>
           <label class="field hmgrow">Objetivo<input id="hmAGoal" type="text" maxlength="300" value="${esc(H.add.goal)}" placeholder="Tu error más repetido o lo que toque probar"></label>
-          <button class="btn primary" data-hm="add">+ <span>Añadir</span></button></div>
+          <button class="btn primary" data-hm="add">+ <span>Añadir</span></button><button class="btn" data-hm="tnewday" title="Un torneo ese día: lo básico ahora y, cuando pase, cómo fue">🏆 <span>+ Torneo</span></button></div>
         ${boardHTML(wk, d)}
         <div class="row-btns"><button class="btn sm" data-hm="copyweek" title="Las mismas sesiones previstas que la semana anterior (tipo, día y duración)">Copiar la semana anterior</button>${wk.sessions.some(s => Season.stateOf(s, d.openId) === 'plan') ? '<button class="btn sm danger" data-hm="clearweek" title="Borra las sesiones previstas de esta semana que aún no has hecho">Borrar las previstas</button>' : ''}<span class="note">Arrastra una sesión prevista a otro día para moverla.</span><span class="note">${esc(H.msg)}</span></div></div>
     </div>`;
@@ -328,7 +337,7 @@ const Home = (() => {
     const put = (day, kind, x) => { if (!day) return; if (!byDay.has(day)) byDay.set(day, { s: [], m: [], t: [] }); byDay.get(day)[kind].push(x); };
     for (const s of d.sess) put(Season.dayCount(s, d.openId), 's', s);
     for (const s of mine()) put(Season.dayOf(s.endedAt), 'm', s);
-    for (const t of d.tours) if (Season.isDay(t.date)) put(t.date, 't', t);
+    for (const t of d.tours) for (const day of tDays(t)) put(day, 't', t);
     const today = Season.today();
     // Torneos oficiales (Regionales, Specials, Internacionales y Mundial), los juegues o no. Filtro en H.off.
     const offT = { regional: 'Regional', special: 'Special Championship', intl: 'International', worlds: 'World Championships' };
@@ -338,7 +347,7 @@ const Home = (() => {
       return `<button class="hmday${day.slice(0, 7) !== H.month ? ' out' : ''}${day === today ? ' today' : ''}${day === H.day ? ' sel' : ''}" data-hmday="${day}">
         <span class="hmdn">${+day.slice(8)}</span>
         ${x.s.map(s => `<span class="hmchip st-${stateX(s, d)}" title="${esc(`${tt(typeN(s.type))}${s.goal ? ` · ${s.goal}` : ''}`)}">${typeN(s.type)}</span>`).join('')}
-        ${x.t.map(t => `<span class="hmchip tour" title="${esc(t.name)}">🏆 <span class="nolang">${esc(t.name)}</span></span>`).join('')}
+        ${x.t.map(t => `<span class="hmchip tour st-${tState(t)}" title="${esc(`${t.name} · ${tt(TST[tState(t)])}`)}">🏆 <span class="nolang">${esc(t.name)}</span></span>`).join('')}
         ${Season.officialOn(day, H.off).filter(o => !x.t.some(t => t.name === o.name)).map(o => `<span class="hmchip off t-${o.tier}" title="${esc(`${o.name} · ${o.place}`)}">${OFF_ICO[o.tier]} <span class="nolang">${esc(offShort(o))}</span></span>`).join('')}
         ${x.m.length ? `<span class="hmdm" title="Partidas de ese día">${x.m.length} · ${w}-${l}</span>` : ''}</button>`;
     };
@@ -368,7 +377,7 @@ const Home = (() => {
       ${sel.s.length ? `<div class="hmlist">${sel.s.map(s => sessRow(s, d)).join('')}</div>` : '<p class="note">Sin sesiones este día.</p>'}
       ${sel.s.filter(s => s.notes || s.lesson).map(s => `<div class="hmdnotes">${s.notes ? `<p><small>${typeN(s.type)} · Lo que hiciste</small> <span class="nolang">${esc(s.notes)}</span></p>` : ''}${s.lesson ? `<p><small>Lo que te llevas</small> <span class="nolang">${esc(s.lesson)}</span></p>` : ''}</div>`).join('')}
       ${Season.officialOn(H.day, 'all').map(o => { const mineT = d.tours.find(t => t.name === o.name); return `<p class="hmdoff t-${o.tier}">${OFF_ICO[o.tier]} <b class="nolang">${esc(o.name)}</b> <span class="note"><span>${offT[o.tier]}</span> · <span class="nolang">${esc(o.place)}</span> · ${esc(dShort(o.start))}${o.end !== o.start ? ` – ${esc(dShort(o.end))}` : ''}</span>${mineT ? '' : `<button class="btn sm" data-hm="offadd" data-off="${esc(o.name)}" title="Añadirlo a tus torneos (lo vas a jugar)">+ <span>Lo voy a jugar</span></button>`}</p>`; }).join('')}
-      ${sel.t.map(t => `<p class="hmdtour">🏆 <b class="nolang">${esc(t.name)}</b> <span class="note"><span>${esc((Season.TIER[t.tier] || {}).n || '')}</span>${t.place ? ` · <span>puesto ${esc(t.place)}</span>` : ''}</span></p>`).join('')}
+      ${sel.t.map(t => `<p class="hmdtour">🏆 <b class="nolang">${esc(t.name)}</b> <span class="note"><span>${esc((Season.TIER[t.tier] || {}).n || '')}</span>${t.venue ? ` · <span class="nolang">${esc(t.venue)}</span>` : ''}${t.format ? ` · <span class="nolang">${esc(t.format)}</span>` : ''}${t.place ? ` · <span>puesto ${esc(t.place)}</span>` : ''}</span><i class="hmstate st-${tState(t)}">${TST[tState(t)]}</i><button class="btn sm" data-hm="tedit" data-id="${esc(t.id)}">${tState(t) === 'pending' ? '✎ <span>¿Cómo fue?</span>' : '✎'}</button></p>`).join('')}
       ${sel.m.length ? `<div class="hmdmatches"><small>Partidas</small> <b>${sel.m.length}</b> <span class="note">· ${sw}-${sl}</span> <button class="btn sm" data-hm="dgames" data-day="${esc(H.day)}">Ver en el Dashboard</button><div class="hmdmlist">${sel.m.slice().sort((a, b) => a.endedAt - b.endedAt).slice(0, 30).map(s => `<button class="hmdmx ${s.result || ''}" data-view="${esc(s.id)}" title="Ver la replay">${spr((s[s.opp] || { leads: [] }).leads[0] || 'Pikachu', 'xs')}<span class="nolang">${esc((s[s.opp] || {}).name || '?')}</span></button>`).join('')}</div></div>` : ''}
     </div>`;
   }
@@ -475,9 +484,9 @@ const Home = (() => {
     return `<div class="hmweeknav"><label class="field hmregsel">Temporada<select id="hmSeason">${seasons.map(s => `<option value="${s}"${+H.season === s ? ' selected' : ''}>${s - 1}-${String(s).slice(2)}</option>`).join('')}<option value="all"${H.season === 'all' ? ' selected' : ''}>Todas</option></select></label><span class="note">De septiembre a agosto (Worlds).</span><span style="flex:1"></span><button class="btn sm primary" data-hm="tnew">+ <span>Añadir torneo</span></button></div>
     <div class="hmkpis">${kpi(S.cp, 'CP de la temporada', 'con el Best Finish Limit', S.cp ? 'good' : '')}${kpi(S.n, 'Torneos', `${S.off} oficiales`)}${kpi(eur(S.won), 'Premios')}${kpi(eur(S.cost), 'Gastos', 'entradas y viajes')}${kpi(eur(S.net), 'Beneficio', '', S.net > 0 ? 'good' : S.net < 0 ? 'bad' : '')}${kpi(S.invite ? 'Sí' : 'No', 'Invitación directa a Worlds', 'ganar un Regional o top 4 en un International', S.invite ? 'good' : '')}</div>
     <div class="card hmcard"><h2>Tus torneos</h2>${rows.length ? `<div class="hmtours"><div class="hmtour hmthead"><span>Fecha</span><span>Evento</span><span>Puesto</span><span>CP</span><span>Premio</span><span>Gastos</span><span>Neto</span><span></span></div>
-      ${rows.map(t => `<div class="hmtour${t.off ? ' off' : ''}"><span>${Season.isDay(t.date) ? esc(fd(t.date, { day: 'numeric', month: 'short', year: '2-digit' })) : '—'}</span><span class="hmtname"><b class="nolang">${esc(t.name)}</b><small><span>${esc((Season.TIER[t.tier] || {}).n || '')}</span> · <span>${t.mode === 'online' ? 'Online' : 'Presencial'}</span>${t.players ? ` · <span>${esc(t.players)} jugadores</span>` : ''}</small></span>
+      ${rows.map(t => `<div class="hmtour${t.off ? ' off' : ''}"><span>${Season.isDay(t.date) ? esc(fd(t.date, { day: 'numeric', month: 'short', year: '2-digit' })) : '—'}</span><span class="hmtname"><b class="nolang">${esc(t.name)}</b>${tState(t) !== 'done' ? ` <i class="hmstate st-${tState(t)}">${TST[tState(t)]}</i>` : ''}<small><span>${esc((Season.TIER[t.tier] || {}).n || '')}</span> · <span>${t.mode === 'online' ? 'Online' : 'Presencial'}</span>${t.venue ? ` · <span class="nolang">${esc(t.venue)}</span>` : ''}${t.players ? ` · <span>${esc(t.players)} jugadores</span>` : ''}</small></span>
         <span>${t.place ? `<b>${esc(t.place)}</b>` : '—'}</span><span title="${t.kick ? 'Menos jugadores que el cupo mínimo de ese puesto: sin CP' : counted.has(t.id) ? 'Cuenta para tu CP (Best Finish Limit)' : t.off ? 'No cuenta: tienes mejores resultados en su grupo' : 'No da CP'}">${t.cp ? `${counted.has(t.id) ? '★ ' : ''}${t.cp}` : t.kick ? '0 ⚠' : '—'}</span><span>${t.won ? eur(t.won) : '—'}</span><span>${t.cost ? eur(t.cost) : '—'}</span><span class="${t.net > 0 ? 'hmgood' : t.net < 0 ? 'hmbad' : ''}">${eur(t.net)}</span>
-        <span class="hmsact">${tGames(t)}<button class="btn sm ibtn" data-hm="tedit" data-id="${esc(t.id)}" title="Editar">✎</button><button class="btn sm ibtn danger" data-hm="tdel" data-id="${esc(t.id)}" title="Borrar">✕</button></span></div>`).join('')}</div>` : '<p class="note">Apunta cada torneo (oficial o Limitless, online o presencial): el CP y el premio oficial salen solos de la tabla de la temporada.</p>'}</div>
+        <span class="hmsact">${tGames(t)}${tState(t) === 'pending' ? `<button class="btn sm primary" data-hm="tedit" data-id="${esc(t.id)}">✎ <span>¿Cómo fue?</span></button>` : `<button class="btn sm ibtn" data-hm="tedit" data-id="${esc(t.id)}" title="Editar">✎</button>`}<button class="btn sm ibtn danger" data-hm="tdel" data-id="${esc(t.id)}" title="Borrar">✕</button></span></div>`).join('')}</div>` : '<p class="note">Apunta cada torneo (oficial o Limitless, online o presencial): el CP y el premio oficial salen solos de la tabla de la temporada.</p>'}</div>
     <div class="hmgrid hmtemp"><div class="card hmcard"><h2>CP por grupo</h2><table class="hmtypes"><thead><tr><th>Grupo</th><th>Cuentan</th><th>Jugados</th><th>CP</th></tr></thead><tbody>${S.groups.map(g => `<tr><td>${g.n}</td><td>${g.counted} / ${g.bfl}</td><td>${g.played}</td><td><b>${g.cp}</b></td></tr>`).join('')}</tbody></table>
       <p class="note">Solo cuentan tus mejores resultados de cada grupo (Best Finish Limit). Regional e International comparten los 5. Limitless no da CP.</p></div>
       <div class="card hmcard"><h2>Clasificación a Worlds</h2><dl class="kv hmkv"><dt>Europa</dt><dd>80 plazas</dd><dt>Norteamérica</dt><dd>80 plazas</dd><dt>Latinoamérica</dt><dd>60 plazas</dd><dt>Oceanía</dt><dd>20 plazas</dd><dt>Oriente Medio y Sudáfrica</dt><dd>5 plazas</dd></dl>
@@ -645,7 +654,8 @@ const Home = (() => {
     } else if (k === 'offadd') {
       const o = Season.OFFICIAL.find(x => x.name === b.dataset.off);
       if (o) tourDialog('', { name: o.name, date: o.start, tier: o.tier === 'special' ? 'regional' : o.tier, mode: 'inperson' });
-    } else if (k === 'tnew') tourDialog('');
+    } else if (k === 'tnewday') tourDialog('', { date: H.add.day });
+    else if (k === 'tnew') tourDialog('');
     else if (k === 'tedit') tourDialog(id);
     else if (k === 'tdel') {
       const all = (await DB.get('misTorneos')) || [], t = all.find(x => x.id === id);
@@ -818,36 +828,58 @@ const Home = (() => {
       H.reg = x.id; closeModal(); paint();
     };
   }
-  async function tourDialog(id, preset) {
+  /**
+   * Un torneo tuyo. Primero, los datos básicos (nombre, fechas, tier, modalidad, formato, lugar, equipo y entrada): queda «previsto».
+   * Cuando ya ha pasado, se rellena el resto (puesto, jugadores, CP, premios y gastos) y queda jugado.
+   */
+  async function tourDialog(id, preset, opts = {}) {
     const all = (await DB.get('misTorneos')) || [], d = await data();
-    const t = all.find(x => x.id === id) || { id: '', name: '', date: Season.today(), tier: 'limitless', mode: 'online', players: '', place: '', cp: null, entry: 0, extra: 0, costs: {}, notes: '', teamId: SET.teamId || '', ...(preset || {}) };
+    const t = all.find(x => x.id === id) || { id: '', name: '', date: Season.today(), end: '', tier: 'limitless', mode: 'online', format: '', venue: '', players: '', place: '', cp: null, entry: 0, extra: 0, costs: {}, notes: '', teamId: SET.teamId || '', planned: true, ...(preset || {}) };
     const c = t.costs || {};
     const nv = v => (v === '' || v == null ? '' : esc(v));
-    modal(`<div class="head"><div><h1 style="font-size:22px">${id ? 'Torneo' : 'Añadir torneo'}</h1><p class="note">Todo en euros. El CP y el premio oficial salen de la tabla de la temporada.</p></div><button class="btn" id="mClose">Cerrar</button></div>
+    // Lo completo si ya ha pasado (o si lo pides); si es futuro, solo lo básico.
+    const past = Season.isDay(t.date) && t.date <= Season.today();
+    let full = !!opts.full || (!!t.id && !t.planned) || past;
+    const regNames = [...new Set(((d.plan && d.plan.regs) || []).map(r => r.name).filter(Boolean))];
+    modal(`<div class="head"><div><h1 style="font-size:22px">${!id ? 'Añadir torneo' : t.planned && !past ? 'Torneo previsto' : t.planned ? '¿Cómo fue el torneo?' : 'Torneo'}</h1><p class="note" id="tfSub"></p></div><button class="btn" id="mClose">Cerrar</button></div>
       <div class="hmform">
-        <div class="hmline"><label class="field hmgrow">Evento<input type="text" id="tfName" maxlength="100" value="${esc(t.name)}" placeholder="Ej.: Regional de Sevilla"></label><label class="field">Fecha<input type="date" id="tfDate" value="${esc(t.date || '')}"></label></div>
-        <div class="hmline"><label class="field hmgrow">Tier<select id="tfTier">${Season.TIERS.map(x => `<option value="${x.k}"${t.tier === x.k ? ' selected' : ''}>${x.n}</option>`).join('')}</select></label><label class="field">Modalidad<select id="tfMode"><option value="online"${t.mode === 'online' ? ' selected' : ''}>Online</option><option value="inperson"${t.mode !== 'online' ? ' selected' : ''}>Presencial</option></select></label></div>
-        <div class="hmline"><label class="field">Jugadores<input type="number" id="tfPlayers" min="0" max="100000" value="${nv(t.players)}"></label><label class="field">Puesto<input type="number" id="tfPlace" min="1" max="100000" value="${nv(t.place)}"></label><label class="field">CP <span class="note" id="tfCpAuto"></span><input type="number" id="tfCp" min="0" max="2000" value="${t.cp != null && t.cp !== '' ? esc(t.cp) : ''}" placeholder="De la tabla"></label><label class="field hmgrow">Equipo<select id="tfTeam">${teamOpts(d, t.teamId)}</select></label></div>
-        <h3 class="hmfh">Dinero</h3>
-        <div class="hmline"><label class="field">Entrada<input type="number" id="tfEntry" min="0" step="0.01" value="${nv(t.entry)}"></label><label class="field">Premio extra <span class="note">(el del organizador)</span><input type="number" id="tfExtra" min="0" step="0.01" value="${nv(t.extra)}"></label><span class="note" id="tfPrize"></span></div>
-        <div class="hmline">${[['travel', 'Transporte'], ['lodging', 'Alojamiento'], ['food', 'Comida y gastos'], ['other', 'Otros gastos']].map(([k, n]) => `<label class="field">${n}<input type="number" min="0" step="0.01" data-tfc="${k}" value="${nv(c[k])}"></label>`).join('')}</div>
-        <label class="field">Notas<textarea id="tfNotes" rows="2" maxlength="2000">${esc(t.notes || '')}</textarea></label>
-        <div class="row-btns"><span class="note" id="tfMsg"></span><span style="flex:1"></span><button class="btn primary" data-tf="save">Guardar</button></div></div>`);
+        <div class="hmline"><label class="field hmgrow">Evento<input type="text" id="tfName" maxlength="100" value="${esc(t.name)}" placeholder="Ej.: Regional de Sevilla"></label><label class="field">Fecha<input type="date" id="tfDate" value="${esc(t.date || '')}"></label><label class="field" title="Si dura más de un día (opcional)">Hasta<input type="date" id="tfEnd" value="${esc(t.end || '')}"></label></div>
+        <div class="hmline"><label class="field hmgrow">Tier<select id="tfTier">${Season.TIERS.map(x => `<option value="${x.k}"${t.tier === x.k ? ' selected' : ''}>${x.n}</option>`).join('')}</select></label><label class="field">Modalidad<select id="tfMode"><option value="online"${t.mode === 'online' ? ' selected' : ''}>Online</option><option value="inperson"${t.mode !== 'online' ? ' selected' : ''}>Presencial</option></select></label>
+          <label class="field">Formato<input type="text" id="tfFormat" maxlength="80" list="tfFormats" value="${esc(t.format || '')}" placeholder="Ej.: Reg M-D · Bo3 · suizo + top cut"><datalist id="tfFormats">${regNames.map(r => `<option value="Reg ${esc(r)} · Bo3">`).join('')}<option value="Bo1"><option value="Bo3 · suizo + top cut"></datalist></label></div>
+        <div class="hmline"><label class="field hmgrow">Lugar<input type="text" id="tfVenue" maxlength="100" value="${esc(t.venue || '')}" placeholder="Ciudad, sede o «online»"></label><label class="field hmgrow">Equipo<select id="tfTeam">${teamOpts(d, t.teamId)}</select></label><label class="field">Entrada<input type="number" id="tfEntry" min="0" step="0.01" value="${nv(t.entry)}"></label></div>
+        <div class="tfres${full ? '' : ' hide'}">
+          <h3 class="hmfh">Cómo fue</h3>
+          <div class="hmline"><label class="field">Puesto<input type="number" id="tfPlace" min="1" max="100000" value="${nv(t.place)}"></label><label class="field">Jugadores<input type="number" id="tfPlayers" min="0" max="100000" value="${nv(t.players)}"></label><label class="field">CP <span class="note" id="tfCpAuto"></span><input type="number" id="tfCp" min="0" max="2000" value="${t.cp != null && t.cp !== '' ? esc(t.cp) : ''}" placeholder="De la tabla"></label></div>
+          <h3 class="hmfh">Dinero</h3>
+          <div class="hmline"><label class="field">Premio extra <span class="note">(el del organizador)</span><input type="number" id="tfExtra" min="0" step="0.01" value="${nv(t.extra)}"></label><span class="note" id="tfPrize"></span></div>
+          <div class="hmline">${[['travel', 'Transporte'], ['lodging', 'Alojamiento'], ['food', 'Comida y gastos'], ['other', 'Otros gastos']].map(([k, n]) => `<label class="field">${n}<input type="number" min="0" step="0.01" data-tfc="${k}" value="${nv(c[k])}"></label>`).join('')}</div></div>
+        <label class="field">Notas<textarea id="tfNotes" rows="2" maxlength="2000" placeholder="${full ? 'Qué funcionó, qué cambiarías, rivales…' : 'Viaje, alojamiento, qué quieres llevar…'}">${esc(t.notes || '')}</textarea></label>
+        <div class="row-btns"><span class="note" id="tfMsg"></span><span style="flex:1"></span>${full ? '' : '<button class="btn" data-tfmore="1" title="Puesto, jugadores, CP, premios y gastos">Rellenar todo ahora</button>'}<button class="btn primary" data-tf="save">${full ? 'Guardar' : 'Guardar como previsto'}</button></div></div>`);
     const box = $('#modalBox');
+    const sub = () => { $('#tfSub').textContent = full ? 'Todo en euros. El CP y el premio oficial salen de la tabla de la temporada.' : 'Lo básico ahora; cuando pase, rellenas el puesto, el CP y el dinero.'; };
     const auto = () => {
+      if (!full) return;
       const r = Season.cpFor($('#tfTier').value, $('#tfPlace').value, $('#tfPlayers').value), rate = Season.cfgOf(d.plan).rate || 1;
       $('#tfCpAuto').textContent = r.kick ? '(sin CP: pocos jugadores)' : Season.TIER[$('#tfTier').value].off ? `(tabla: ${r.cp})` : '(no da CP)';
       $('#tfPrize').textContent = r.usd ? `Premio oficial: ${eur(r.usd / rate)} (${r.usd} $)` : '';
     };
-    auto();
+    sub(); auto();
     box.oninput = box.onchange = auto;
     box.onclick = async e => {
+      if (e.target.closest('[data-tfmore]')) {
+        full = true; box.querySelector('.tfres').classList.remove('hide'); e.target.closest('[data-tfmore]').remove();
+        box.querySelector('[data-tf=save]').textContent = tt('Guardar'); sub(); auto(); return;
+      }
       if (!e.target.closest('[data-tf]')) return;
       const name = $('#tfName').value.trim();
-      if (!name) { $('#tfMsg').textContent = 'Ponle un nombre.'; $('#tfMsg').className = 'errmsg'; return; }
+      if (!name) { $('#tfMsg').textContent = tt('Ponle un nombre.'); $('#tfMsg').className = 'errmsg'; return; }
       const n = v => (v === '' ? '' : Math.max(0, +v || 0));
       const costs = {}; for (const i of box.querySelectorAll('[data-tfc]')) costs[i.dataset.tfc] = Math.max(0, +i.value || 0);
-      const x = { ...t, id: t.id || `t${Date.now().toString(36)}`, name: name.slice(0, 100), date: Season.isDay($('#tfDate').value) ? $('#tfDate').value : '', tier: $('#tfTier').value, mode: $('#tfMode').value, players: n($('#tfPlayers').value), place: n($('#tfPlace').value), cp: $('#tfCp').value === '' ? null : Math.max(0, +$('#tfCp').value || 0), entry: Math.max(0, +$('#tfEntry').value || 0), extra: Math.max(0, +$('#tfExtra').value || 0), costs, notes: $('#tfNotes').value.slice(0, 2000), teamId: $('#tfTeam').value };
+      const date = Season.isDay($('#tfDate').value) ? $('#tfDate').value : '';
+      const end = Season.isDay($('#tfEnd').value) && $('#tfEnd').value > date ? $('#tfEnd').value : '';
+      const x = { ...t, id: t.id || `t${Date.now().toString(36)}`, name: name.slice(0, 100), date, end, tier: $('#tfTier').value, mode: $('#tfMode').value, format: $('#tfFormat').value.trim().slice(0, 80), venue: $('#tfVenue').value.trim().slice(0, 100), players: n($('#tfPlayers').value), place: n($('#tfPlace').value), cp: $('#tfCp').value === '' ? null : Math.max(0, +$('#tfCp').value || 0), entry: Math.max(0, +$('#tfEntry').value || 0), extra: Math.max(0, +$('#tfExtra').value || 0), costs, notes: $('#tfNotes').value.slice(0, 2000), teamId: $('#tfTeam').value,
+        // Jugado cuando lo rellenas entero (o cuando pones el puesto); si no, sigue previsto.
+        planned: full ? !(n($('#tfPlace').value) || (date && date <= Season.today())) : true };
       const list = ((await DB.get('misTorneos')) || []).slice(), i = list.findIndex(y => y.id === x.id);
       if (i >= 0) list[i] = x; else list.push(x);
       await DB.set('misTorneos', list);

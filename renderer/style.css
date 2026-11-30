@@ -2916,3 +2916,18 @@ body.navmini .side .brand{flex-direction:column;align-items:center;gap:3px}
 .side .sbgoal small{color:#ffe9a6;opacity:.85}
 .side .sbgoal .nolang{color:var(--gold)}
 aside.side{cursor:default}
+
+/* 0.32: tus torneos (previsto → cómo fue) en Hoy, Semana, Calendario y Torneos */
+.hmstate.st-pending{background:rgba(255,226,122,.18);color:var(--gold)}
+.tfres{border-top:1px dashed var(--line);padding-top:6px}
+.hytpend{border-left:3px solid var(--gold);padding-left:8px}
+.hytnext{border:1px solid rgba(255,226,122,.35);background:rgba(255,226,122,.06)}
+button.hmbtour{cursor:pointer;text-align:left;font-family:inherit;width:100%}
+button.hmbtour:hover{filter:brightness(1.15)}
+.hmbtour.mine.st-plan{border-style:dashed}
+.hmbtour.mine.st-pending{box-shadow:0 0 0 1px var(--gold) inset}
+.hmchip.tour.st-plan{border:1px dashed rgba(255,226,122,.6);background:rgba(255,226,122,.08)}
+.hmchip.tour.st-pending{box-shadow:0 0 0 1px var(--gold) inset}
+.hmdtour{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.hmdtour .btn{margin-left:auto}
+.hmtname .hmstate{align-self:flex-start;width:auto}
