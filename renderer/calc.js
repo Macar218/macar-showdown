@@ -18,7 +18,7 @@ const CalcParts = (() => {
   function arenaHTML(opts) {
     const f = opts.field || {};
     const W = { Sun: '☀️', 'Harsh Sunshine': '☀️', Rain: '🌧️', 'Heavy Rain': '🌧️', Sand: '🌪️', Snow: '❄️' };
-    const tags = [f.weather && `${W[f.weather] || ''} <em>${esc((WEATHERS.find(w => w[0] === f.weather) || [])[1] || f.weather)}</em>`, f.terrain && esc(`Campo ${(TERRAINS.find(t => t[0] === f.terrain) || [])[1] || f.terrain}`), f.tr && 'Espacio Raro', f.me && f.me.tw && 'Viento Afín tuyo', f.foe && f.foe.tw && 'Viento Afín rival'].filter(Boolean);
+    const tags = [f.weather && `${W[f.weather] || ''} <em>${esc((WEATHERS.find(w => w[0] === f.weather) || [])[1] || f.weather)}</em>`, f.terrain && esc(`Campo ${(TERRAINS.find(t => t[0] === f.terrain) || [])[1] || f.terrain}`), f.tr && 'Trick Room', f.me && f.me.tw && 'Tailwind tuyo', f.foe && f.foe.tw && 'Tailwind rival'].filter(Boolean);
     const mon = (x, side) => {
       if (!x || !x.m) return '<div class="armon empty"><span class="arfig"></span></div>';
       const hp = Math.max(0, Math.min(100, x.hp != null ? x.hp : x.m.hp));
@@ -41,9 +41,10 @@ function makeCalc(cfg) {
   const { hpCls, arenaHTML } = CalcParts;
   /** Lo que hace un movimiento (al pasar el ratón): tipo, categoría, potencia, precisión, prioridad y su descripción de la Macar Dex. */
   function mvTip(mv) {
-    const d = P.moveOf(mv) || {}, x = P.moveInfo(mv), cat = { Physical: 'Físico', Special: 'Especial', Status: 'Estado' }[d.category] || '';
+    const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+    const d = P.moveOf(mv) || {}, x = P.moveInfo(mv), cat = en ? d.category || '' : { Physical: 'Físico', Special: 'Especial', Status: 'Estado' }[d.category] || '';
     const acc = d.accuracy === true || d.accuracy == null ? '' : `${d.accuracy}%`;
-    const head = [mv, d.type, cat, d.basePower ? `${d.basePower} BP` : '', acc, d.priority ? `prioridad ${d.priority > 0 ? '+' : ''}${d.priority}` : ''].filter(Boolean).join(' · ');
+    const head = [mv, d.type, cat, d.basePower ? `${d.basePower} BP` : '', acc, d.priority ? `${en ? 'priority' : 'prioridad'} ${d.priority > 0 ? '+' : ''}${d.priority}` : ''].filter(Boolean).join(' · ');
     return x && x.desc ? `${head}
 ${x.desc}` : head;
   }
@@ -301,19 +302,19 @@ ${x.desc}` : head;
       const meFirst = S.field.tr ? sa < sb : sa > sb;
       who = meFirst ? `<b class="ok">${esc(a.species)} se mueve antes</b>` : `<b class="bad">${esc(b.species)} se mueve antes</b>`;
     }
-    return `<div class="spd"><span>Velocidad: ${esc(a.species)} <b>${sa}</b> · ${esc(b.species)} <b>${sb}</b>${S.field.tr ? ' · Espacio Raro' : ''}</span>${who}</div>`;
+    return `<div class="spd"><span>Velocidad: ${esc(a.species)} <b>${sa}</b> · ${esc(b.species)} <b>${sb}</b>${S.field.tr ? ' · Trick Room' : ''}</span>${who}</div>`;
   }
   function fieldBox() {
     const f = S.field;
     const opt = (list, v) => list.map(([k, l]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${l}</option>`).join('');
     const tog = (key, label, on) => `<label class="tog${on ? ' on' : ''}"><input type="checkbox" data-cf="${key}"${on ? ' checked' : ''}>${label}</label>`;
     const sideRow = side => `<div class="frow"><span class="lbl">${side === 'me' ? 'Tu lado' : 'Su lado'}</span>${SIDE_FX.map(([k, l]) => tog(`${side}.${k}`, l, f[side][k])).join('')}</div>`;
-    const on = [f.weather && WEATHERS.find(w => w[0] === f.weather)[1], f.terrain && `Campo ${TERRAINS.find(t => t[0] === f.terrain)[1]}`, f.tr && 'Espacio Raro', f.grav && 'Gravedad', f.crit && 'Crítico',
+    const on = [f.weather && WEATHERS.find(w => w[0] === f.weather)[1], f.terrain && `Campo ${TERRAINS.find(t => t[0] === f.terrain)[1]}`, f.tr && 'Trick Room', f.grav && 'Gravity', f.crit && 'Crítico',
       ...['me', 'foe'].flatMap(s => SIDE_FX.filter(([k]) => f[s][k]).map(([, l]) => `${l} (${s === 'me' ? 'tú' : 'rival'})`))].filter(Boolean);
     return `<details class="fieldbox"${S.fieldOpen ? ' open' : ''}><summary>Campo y pantallas${on.length ? `<span>${esc(on.join(' · '))}</span>` : ''}</summary>
-      <div class="frow"><select data-cf="weather">${opt(WEATHERS, f.weather)}</select><select data-cf="terrain">${opt(TERRAINS, f.terrain)}</select>${tog('tr', 'Espacio Raro', f.tr)}${tog('grav', 'Gravedad', f.grav)}${tog('crit', 'Golpe crítico', f.crit)}</div>
+      <div class="frow"><select data-cf="weather">${opt(WEATHERS, f.weather)}</select><select data-cf="terrain">${opt(TERRAINS, f.terrain)}</select>${tog('tr', 'Trick Room', f.tr)}${tog('grav', 'Gravity', f.grav)}${tog('crit', 'Golpe crítico', f.crit)}</div>
       ${sideRow('me')}${sideRow('foe')}
-      ${S.battleId ? '<p class="note">Clima, campo, pantallas y Viento Afín se copian del combate en cada turno.</p>' : ''}</details>`;
+      ${S.battleId ? '<p class="note">Clima, campo, pantallas y Tailwind se copian del combate en cada turno.</p>' : ''}</details>`;
   }
 
   /* ---------- pestaña Daño, estilo calculadora de Showdown ---------- */
@@ -444,13 +445,13 @@ ${x.desc}` : head;
     const f = S.field;
     const b = (attr, val, label, on) => `<button class="${on ? 'on' : ''}" data-${attr}="${esc(val)}">${label}</button>`;
     // Ordenado: clima, campo y otros en rejilla; pantallas y apoyos en una tabla con tu lado y el suyo.
-    const sides = `<table class="c2fside"><thead><tr><th></th><th>Tu lado</th><th>Su lado</th></tr></thead><tbody>${SIDE_FX.map(([k, l]) => `<tr><th>${l}</th>${['me', 'foe'].map(s => `<td><button class="${f[s][k] ? 'on' : ''}" data-cfs="${s}.${k}" title="${l} · ${s === 'me' ? 'tu lado' : 'su lado'}">${f[s][k] ? '✓' : ''}</button></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const sides = `<table class="c2fside"><thead><tr><th></th><th>Tu lado</th><th>Su lado</th></tr></thead><tbody>${SIDE_FX.map(([k, l]) => `<tr><th>${l}</th>${['me', 'foe'].map(s => `<td><button class="${f[s][k] ? 'on' : ''}" data-cfs="${s}.${k}" title="${l} · ${typeof I18N !== 'undefined' && I18N.lang === 'en' ? (s === 'me' ? 'your side' : 'their side') : s === 'me' ? 'tu lado' : 'su lado'}">${f[s][k] ? '✓' : ''}</button></td>`).join('')}</tr>`).join('')}</tbody></table>`;
     return `<div class="sdfield c2fld"><h4>Campo</h4>
       <div class="sdfrow"><span class="lbl">Clima</span><div class="sdbtns g3">${WEATHERS.map(([k, l]) => b('cfw', k, l, f.weather === k)).join('')}</div></div>
       <div class="sdfrow"><span class="lbl">Campo</span><div class="sdbtns g3">${TERRAINS.map(([k, l]) => b('cft', k, l, f.terrain === k)).join('')}</div></div>
-      <div class="sdfrow"><span class="lbl">Otros</span><div class="sdbtns g3">${b('cfo', 'tr', 'Espacio Raro', f.tr)}${b('cfo', 'grav', 'Gravedad', f.grav)}${b('cfo', 'crit', 'Golpe crítico', f.crit)}</div></div>
+      <div class="sdfrow"><span class="lbl">Otros</span><div class="sdbtns g3">${b('cfo', 'tr', 'Trick Room', f.tr)}${b('cfo', 'grav', 'Gravity', f.grav)}${b('cfo', 'crit', 'Golpe crítico', f.crit)}</div></div>
       ${sides}
-      ${S.battleId ? '<p class="note">Clima, campo, pantallas y Viento Afín se copian del combate en cada turno.</p>' : ''}</div>`;
+      ${S.battleId ? '<p class="note">Clima, campo, pantallas y Tailwind se copian del combate en cada turno.</p>' : ''}</div>`;
   }
 
   function topHTML() {

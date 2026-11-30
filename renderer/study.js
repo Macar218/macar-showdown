@@ -32,7 +32,7 @@ const Study = (() => {
     return `<div class="card stcard"><h3>Control de velocidad</h3>
       <p class="stline">${ctl.length ? ctl.map(x => `${spr(x.m.species, 'xs')}${N(x.m.moves.length ? x.mv.join(', ') : '')}`).join(' · ') : '<span class="badc">Sin control de velocidad (Tailwind, Trick Room, Icy Wind…)</span>'}</p>
       <p class="stline"><span class="note">Prioridad:</span> ${prio.length ? prio.map(x => `${spr(x.m.species, 'xs')}${N(x.mv.join(', '))}`).join(' · ') : '<span class="note">sin movimientos con prioridad</span>'}</p>
-      <table class="sttab"><thead><tr><th></th><th>Velocidad</th><th>Con Viento Afín</th><th>En Trick Room</th></tr></thead><tbody>
+      <table class="sttab"><thead><tr><th></th><th>Velocidad</th><th>Con Tailwind</th><th>En Trick Room</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td>${spr(x.m.species, 'xs')} ${N(formOf(x.m).sp)}</td><td><b>${x.v}</b></td><td>${x.v * 2}</td><td>${tr.indexOf(x) + 1}º</td></tr>`).join('')}
       </tbody></table></div>`;
   }

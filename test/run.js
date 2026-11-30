@@ -346,6 +346,9 @@ t('tendencias: jugadas de los turnos 1 y 2, cambios, Protect seguido, mega e ín
   // «Por analizar» marcado en directo: la partida queda por analizar al guardarse.
   const st1 = new Store(dir); st1.setData('liveNotes', { 'gen9x-7': '[T1] Por analizar: ' });
   assert.strictEqual(st1.saveLog({ id: 'battle-gen9x-7', log }).summary.mark.a, true);
+  // La sala del marcador del Bo3 guardada antes de la 0.30 no sale en la lista.
+  fs.writeFileSync(path.join(dir, 'partidas', 'game-bestof3.json'), JSON.stringify({ log: '|j|x', summary: { id: 'game-bestof3', tv: require('../src/parser').TV, endedAt: 9, p1: {}, p2: {} } }));
+  assert.ok(!new Store(dir).list().some(s => s.id === 'game-bestof3'));
 });
 
 t('combate en directo: los que no han salido no cuentan como debilitados', () => {

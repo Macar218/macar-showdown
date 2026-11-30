@@ -69,7 +69,7 @@ Repositorio: `Macar218/macar-showdown` (público). Cada push a `main` compila el
 - Ninguna ventana (`#modal`, visor de replays) se cierra con un clic fuera ni con Esc: solo con sus botones (Cerrar, ← Atrás, Guardar, Quitar). Toda ventana nueva necesita su botón Cerrar (`#mClose`).
 - Arrastrar (0.32.1): solo lo que lleva `draggable=true` y el texto de los campos; el resto se bloquea en `dragstart` (app.js). Un arrastre suelto colgaba la ventana en Windows.
 - Nada de `prompt()` (Electron no lo tiene): formularios propios. `confirm()` sí funciona (y se traduce).
-- Idioma: cada texto nuevo de la interfaz necesita su traducción en `renderer/i18n.js`. No traducir trozos de una sola palabra corriente (cambiarían nombres puestos por el usuario).
+- Idioma: cada texto nuevo de la interfaz necesita su traducción en `renderer/i18n.js` (comprobar con `npm run test:ui -- _i18n --langs en`: lista lo que se ve en español; los títulos con datos se montan según `I18N.lang`). No traducir trozos de una sola palabra corriente (cambiarían nombres puestos por el usuario).
 
 ## Probar
 ```

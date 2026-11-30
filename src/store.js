@@ -131,7 +131,8 @@ class Store {
     return this.sortedList();
   }
   sortedList() {
-    if (!this.sorted) this.sorted = [...this.cache.values()].sort((a, b) => b.endedAt - a.endedAt);
+    // La sala del marcador de un Bo3 («game-bestof3») no es un combate: las guardadas antes de la 0.30 no salen.
+    if (!this.sorted) this.sorted = [...this.cache.values()].filter(s => !/^game-bestof/.test(s.id)).sort((a, b) => b.endedAt - a.endedAt);
     return this.sorted;
   }
 

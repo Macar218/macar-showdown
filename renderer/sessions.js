@@ -34,7 +34,10 @@ const Sess = (() => {
     $('#sessName').textContent = s ? s.name : 'Sin sesión';
     $('#sessTeam').textContent = t ? t.name : 'Sin equipo';
     $('#sessBtn').classList.toggle('none', !s);
-    $('#sessBtn').title = `${s ? `Tu sesión: ${s.name}${s.goal ? ` · ${s.goal}` : ''}.` : 'Sin sesión: las partidas cuentan en «Todas».'} Juegas con: ${t ? t.name : 'ningún equipo'}. Pulsa para ver tu plan y tus sesiones.`;
+    const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+    $('#sessBtn').title = en
+      ? `${s ? `Your session: ${s.name}${s.goal ? ` · ${s.goal}` : ''}.` : 'No session: matches count in «All».'} Playing with: ${t ? t.name : 'no team'}. Click to see your plan and your sessions.`
+      : `${s ? `Tu sesión: ${s.name}${s.goal ? ` · ${s.goal}` : ''}.` : 'Sin sesión: las partidas cuentan en «Todas».'} Juegas con: ${t ? t.name : 'ningún equipo'}. Pulsa para ver tu plan y tus sesiones.`;
   }
 
   /** Abrir (o seguir con) una sesión: se cuenta su tiempo, sigue con su equipo y el Dashboard enseña sus partidas. */

@@ -148,7 +148,7 @@ const Team = (() => {
             <div class="tbanagrid">
               <div><h4>Debilidades</h4><div class="tdef sm">${def.filter(d => d.weak).map(d => `<div class="tdrow${d.weak >= 3 && !d.res && !d.imm ? ' bad' : ''}" title="${esc(d.who.join(', '))}">${P.typeBadge(d.at)}<span class="w">${d.weak}</span><span class="r">${d.res ? `${d.res} res.` : ''}</span><span class="i">${d.imm ? `${d.imm} inm.` : ''}</span></div>`).join('')}</div></div>
               <div><h4>Sin supereficaz contra</h4><p class="note">${off.filter(o => !o.hit).length ? off.filter(o => !o.hit).map(o => P.typeBadge(o.def)).join(' ') : 'Cubres todos los tipos.'}</p>
-                <h4 style="margin-top:8px">Velocidades</h4><div class="tspd sm">${spd.map(x => `<div>${spr(x.m.species, 'xs')}<b>${x.v}</b><span class="note">${Math.floor(x.v * 1.5)} Pañuelo · ${x.v * 2} Viento Afín</span></div>`).join('')}</div></div>
+                <h4 style="margin-top:8px">Velocidades</h4><div class="tspd sm">${spd.map(x => `<div>${spr(x.m.species, 'xs')}<b>${x.v}</b><span class="note">${Math.floor(x.v * 1.5)} Pañuelo · ${x.v * 2} Tailwind</span></div>`).join('')}</div></div>
             </div></details>
           ` : ''}` : '<div class="card"><p class="note">Elige un equipo o crea uno nuevo.</p></div>'}
         </div></div>`;

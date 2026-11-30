@@ -2,7 +2,7 @@
 /*
  * Macar Showdown · Multicalc.
  * Los cuatro Pokémon del campo (dos tuyos, dos suyos) eligen su jugada y se juega el turno en orden:
- * prioridad, velocidad (Espacio Raro), Protección, Fake Out, ataques en área, KOs y lo que queda de PS.
+ * prioridad, velocidad (Trick Room), Protección, Fake Out, ataques en área, KOs y lo que queda de PS.
  * "Siguiente turno" sigue con esos PS. "Todas las opciones" cruza todas tus jugadas con todas las suyas.
  */
 /* global P, esc, spr */
@@ -113,7 +113,7 @@ const Multi = (() => {
       const spd = P.speed(m, fieldFor(st), sideOf(s));
       acts.push({ s, name, d, pri: d.priority || 0, spd, tgt: p.tgt });
     }
-    // Orden: prioridad; luego velocidad (al revés con Espacio Raro). Empates: en el peor caso, el rival primero.
+    // Orden: prioridad; luego velocidad (al revés con Trick Room). Empates: en el peor caso, el rival primero.
     acts.sort((x, y) => (y.pri - x.pri) || (fieldFor(st).tr ? x.spd - y.spd : y.spd - x.spd) ||
       ((mode === 'peor' ? 1 : -1) * ((sideOf(x.s) === 'me' ? 1 : 0) - (sideOf(y.s) === 'me' ? 1 : 0))));
     for (const a of acts) {
@@ -283,7 +283,7 @@ const Multi = (() => {
           const next = { hp: { ...rep.r.hp }, mods: nextMods(state.mods || {}, rep.r.fx, st), turn: state.turn + 1 };
           const alive = x => (next.hp[x] || 0) > 0;
           const canGo = ['a', 'b'].some(alive) && ['c', 'd'].some(alive) && depth < 3;
-          const fx = [rep.r.fx.tr && 'Espacio Raro', (rep.r.fx.twMe || rep.r.fx.twFoe) && 'Viento Afín'].filter(Boolean);
+          const fx = [rep.r.fx.tr && 'Trick Room', (rep.r.fx.twMe || rep.r.fx.twFoe) && 'Tailwind'].filter(Boolean);
           return `<li><div class="tcard rep${j === 0 ? ' worst' : ''}">
               <div class="trephead"><span class="note">${j === 0 ? 'Su respuesta más dura' : 'Si el rival hace'}</span><div class="tacts">${actHTML(st, 'c', rep.plays.c, hp0)}${actHTML(st, 'd', rep.plays.d, hp0)}</div>${badge(rep.sc)}</div>
               ${boardHTML(st, hp0, rep.r.hp)}
@@ -353,7 +353,7 @@ const Multi = (() => {
       <div class="mrow">${slotBox(st, 'a')}${slotBox(st, 'b')}</div>
       <div class="mvs">VS</div>
       <div class="mrow">${slotBox(st, 'c')}${slotBox(st, 'd')}</div>
-      <div class="mctl"><span class="note">Turno ${M.turn}${(() => { const f = fieldFor(st); const x = [f.weather && P.WEATHERS.find(w => w[0] === f.weather)[1], f.terrain && `Campo ${P.TERRAINS.find(w => w[0] === f.terrain)[1]}`, f.tr && 'Espacio Raro', f.me.tw && 'Viento Afín tuyo', f.foe.tw && 'Viento Afín rival'].filter(Boolean); return x.length ? ` · ${x.join(' · ')}` : ''; })()}</span><div class="seg">${ROLLS.map(([k, l]) => `<button data-mroll="${k}" aria-pressed="${M.roll === k}">${l}</button>`).join('')}</div>
+      <div class="mctl"><span class="note">Turno ${M.turn}${(() => { const f = fieldFor(st); const x = [f.weather && P.WEATHERS.find(w => w[0] === f.weather)[1], f.terrain && `Campo ${P.TERRAINS.find(w => w[0] === f.terrain)[1]}`, f.tr && 'Trick Room', f.me.tw && 'Tailwind tuyo', f.foe.tw && 'Tailwind rival'].filter(Boolean); return x.length ? ` · ${x.join(' · ')}` : ''; })()}</span><div class="seg">${ROLLS.map(([k, l]) => `<button data-mroll="${k}" aria-pressed="${M.roll === k}">${l}</button>`).join('')}</div>
         <span style="flex:1"></span><button class="btn sm" data-mnext="1">Siguiente turno</button><button class="btn sm" data-mreset="1" title="Vuelve al turno 1 con los PS de ahora">Reiniciar turnos</button></div>
       <div class="mlog"><h3>Qué pasa este turno</h3>${r.ev.length ? `<ol>${r.ev.map(e => `<li class="${sideOf(e.s)}${e.ko ? ' ko' : ''}">${esc(e.t)}</li>`).join('')}</ol>` : '<p class="note">Nadie ataca este turno.</p>'}</div>
       <div class="mresults">${res}</div>

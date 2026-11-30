@@ -159,7 +159,7 @@ const Dash = (() => {
     const list = (x.preview && x.preview.length ? x.preview : x.brought || []).slice(0, 6);
     const isLead = n => (x.leads || []).some(y => base(y) === base(n)), isIn = n => (x.brought || []).some(y => base(y) === base(n));
     const ord = [...list.filter(isLead), ...list.filter(n => !isLead(n) && isIn(n)), ...list.filter(n => !isLead(n) && !isIn(n))];
-    const cells = Array.from({ length: 6 }, (_, i) => { const n = ord[i]; if (!n) return '<i class="dts"></i>'; const k = isLead(n) ? 'ld' : isIn(n) ? 'in' : ''; const gap = i && (isLead(ord[i - 1]) !== isLead(n)) ? ' gap' : ''; return `<i class="dts ${k}${gap}" title="${esc(n)}${k === 'ld' ? ' · lead' : k === 'in' ? ' · salió' : ''}">${spr(n, 'sm')}</i>`; }).join('');
+    const cells = Array.from({ length: 6 }, (_, i) => { const n = ord[i]; if (!n) return '<i class="dts"></i>'; const k = isLead(n) ? 'ld' : isIn(n) ? 'in' : ''; const gap = i && (isLead(ord[i - 1]) !== isLead(n)) ? ' gap' : ''; return `<i class="dts ${k}${gap}" title="${esc(n)}${k === 'ld' ? ' · lead' : k === 'in' ? (EN() ? ' · came in' : ' · salió') : ''}">${spr(n, 'sm')}</i>`; }).join('');
     return `<span class="dtl"><small>${label}</small>${cells}</span>`;
   }
   /** Estado de las partidas (con los filtros, sin el de marcas): cuántas por analizar, analizadas, sin analizar y cómo fueron. Un clic filtra. */
