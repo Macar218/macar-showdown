@@ -320,11 +320,12 @@ function groupBo3(list) {
   return groups.reverse();
 }
 /* ---------- marcas de cada partida: cómo fue (buena, indiferente, mala) y si hay que analizarla ---------- */
-const MARKS = [['good', 'Buena'], ['meh', 'Indiferente'], ['bad', 'Mala']];
+const MARKS = [['good', '✓ Buena'], ['meh', '– Regular'], ['bad', '✗ Mala']];
 function markHTML(s) {
   const mk = s.mark || {};
-  return `<div class="mkrow" data-mkid="${esc(s.id)}"><span class="mklbl">Cómo fue</span><div class="seg mkseg">${MARKS.map(([k, l]) => `<button data-mk="${k}" class="mk-${k}" aria-pressed="${mk.r === k}">${l}</button>`).join('')}</div>
-    <button class="btn sm mka${mk.a === 'done' ? ' done' : mk.a ? ' on' : ''}" data-mka="1" aria-pressed="${!!mk.a}" title="Pulsa para pasar de «Por analizar» a «Analizada» (y otra vez para quitarlo)">${mk.a === 'done' ? '✓ Analizada' : mk.a ? '🔍 Por analizar' : '+ Para analizar'}</button></div>`;
+  // Dos bloques grandes: cómo fue (verde, gris, rojo) y el análisis (sin marcar → 🔍 por analizar → 🎯 analizada).
+  return `<div class="mkrow mkbig" data-mkid="${esc(s.id)}"><div class="mkblk"><span class="mklbl">Cómo fue</span><div class="mkseg2">${MARKS.map(([k, l]) => `<button data-mk="${k}" class="mk-${k}" aria-pressed="${mk.r === k}">${l}</button>`).join('')}</div></div>
+    <div class="mkblk"><span class="mklbl">Análisis</span><button class="mka2 ${mk.a === 'done' ? 'done' : mk.a ? 'pend' : 'none'}" data-mka="1" aria-pressed="${!!mk.a}" title="Pulsa para pasar de «Por analizar» a «Analizada» (y otra vez para quitarlo)">${mk.a === 'done' ? '🎯 Analizada' : mk.a ? '🔍 Por analizar' : '+ Para analizar'}</button></div></div>`;
 }
 /** «¿Qué ha decidido la partida?»: los mismos motivos que en el análisis del visor (rojo mal hecho, verde bien hecho). */
 const REVIEWS = new Map(); // lo último guardado de cada partida (para no pisar «Lo que te llevas»)

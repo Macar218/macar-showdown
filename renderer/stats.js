@@ -19,7 +19,7 @@
   /** Un filtro puede tener una opción o varias (lista). */
   const fList = v => (Array.isArray(v) ? v.filter(Boolean) : v ? [v] : []);
   const liveOk = (s, k) => tagsOf(s.notes).some(t => t.k === k && t.turn != null);
-  const markOk = (s, m) => { const mk = s.mark || {}; return m === 'ltolook' ? liveOk(s, 'tolook') : m === 'lbplay' ? liveOk(s, 'bplay') : m === 'lgplay' ? liveOk(s, 'gplay') : m === 'notes' ? !!String(s.notes || '').trim() : m === 'analyze' ? mk.a === true : m === 'analyzed' ? mk.a === 'done' : m === 'none' ? !(mk.r || mk.a) : mk.r === m; };
+  const markOk = (s, m) => { const mk = s.mark || {}; return m === 'ltolook' ? liveOk(s, 'tolook') : m === 'lbplay' ? liveOk(s, 'bplay') : m === 'lgplay' ? liveOk(s, 'gplay') : m === 'noan' ? !mk.a : m === 'notes' ? !!String(s.notes || '').trim() : m === 'analyze' ? mk.a === true : m === 'analyzed' ? mk.a === 'done' : m === 'none' ? !(mk.r || mk.a) : mk.r === m; };
   function filter(ms, f = {}) {
     const now = Date.now();
     const anyOf = (v, ok) => { const l = fList(v); return !l.length || l.some(ok); };

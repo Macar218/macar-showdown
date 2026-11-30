@@ -515,6 +515,7 @@ const I18N = (() => {
     'Marcar turno': 'Mark turn', 'Marcar turno #': 'Mark turn #', 'Buena jugada': 'Good play', 'Mala jugada': 'Bad play', '✓ T#': '✓ T#',
     'Para escribir algo de este turno. Las marcas de arriba lo apuntan solas.': 'To write something about this turn. The marks above note it for you.',
     'En directo: 🔍 por analizar': 'Live: 🔍 to analyse', 'En directo: ✗ mal hecho': 'Live: ✗ bad play', 'En directo: ✓ buena jugada': 'Live: ✓ good play',
+    '✓ Buena': '✓ Good', '– Regular': '– So so', '✗ Mala': '✗ Bad', '🎯 Analizada': '🎯 Analysed', 'Sin analizar': 'Not analysed', '🎯 Analizadas': '🎯 Analysed', '✓ Buenas': '✓ Good', '– Regulares': '– So so', '✗ Malas': '✗ Bad', 'Pulsa para ver solo esas': 'Click to see only those',
     'Torneo previsto': 'Planned tournament', '¿Cómo fue el torneo?': 'How did the tournament go?', 'Si dura más de un día (opcional)': 'If it lasts more than one day (optional)', 'Ej.: Reg M-D · Bo3 · suizo + top cut': 'E.g.: Reg M-D · Bo3 · swiss + top cut',
     'Lugar': 'Venue', 'Ciudad, sede o «online»': 'City, venue or «online»', 'Qué funcionó, qué cambiarías, rivales…': 'What worked, what you would change, rivals…', 'Viaje, alojamiento, qué quieres llevar…': 'Travel, lodging, what you want to bring…',
     'Rellenar todo ahora': 'Fill in everything now', 'Puesto, jugadores, CP, premios y gastos': 'Placing, players, CP, prizes and expenses', 'Guardar como previsto': 'Save as planned',

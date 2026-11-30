@@ -28,6 +28,17 @@ module.exports = {
     c.A(`(() => { const rows = [...document.querySelectorAll('.dmatch')].slice(0, 10).filter(r => r.querySelector('.mkcol').children.length); if (!rows.length) return 'OK (sin partidas)'; const xs = rows.map(r => Math.round(r.querySelector('.mkcol').getBoundingClientRect().left)); return new Set(xs).size === 1 ? 'OK marcas en la misma columna (' + rows.length + ' filas)' : 'FALLO columnas distintas: ' + xs.join(' '); })()`),
     c.A(`(() => { const g = [...document.querySelectorAll('.mkg2')]; if (!g.length) return 'OK (sin marcas)'; const first = g.map(x => (x.querySelector('.mki.an') ? 'an' : '?')); return first.every(x => x === 'an') ? 'OK el análisis va primero' : 'FALLO orden de las marcas'; })()`),
     c.J(`(() => { const d = document.querySelector('.dsec.dday'); if (d) d.scrollIntoView(); return 1; })()`, 500),
-    c.C('partidas')
+    c.C('partidas'),
+    // La barra de estado: «🔍 Por analizar» deja solo esas (filas en amarillo) y «Todas» lo quita.
+    c.J(`(() => { const b = document.querySelector('[data-dgst=analyze]'); window.__np = b ? +b.querySelector('b').textContent : -1; if (b) b.click(); return 1; })()`, 1200),
+    c.A(`(() => { const rows = [...document.querySelectorAll('.dmatch')]; if (!window.__np) return 'OK (ninguna por analizar)'; return rows.length && rows.every(r => r.classList.contains('mk-pend')) && document.querySelector('[data-dgst=analyze]').classList.contains('on') ? 'OK solo las por analizar (' + rows.length + ' filas, ' + window.__np + ' partidas)' : 'FALLO filtro por analizar: ' + rows.length + ' filas'; })()`),
+    c.C('partidas_por_analizar'),
+    c.J(`(() => { document.querySelector('[data-dgst=""]').click(); return 1; })()`, 1000),
+    c.A(`(() => !Stats.fList(F.mark).length ? 'OK «Todas» quita el filtro' : 'FALLO sigue el filtro')()`),
+    // Ventana del set: las marcas grandes.
+    c.J(`(async () => { const g = groupBo3(M.filter(x => x.me))[0]; if (g) await openSet(g.games.map(x => x.id)); return 1; })()`, 1500),
+    c.A(`(() => { const b = document.querySelector('#modalBox .mka2'); if (!b) return 'OK (sin partidas)'; return b.getBoundingClientRect().height >= 38 ? 'OK marcas grandes en la ventana' : 'FALLO marcas pequeñas'; })()`),
+    c.C('set_marcas'),
+    c.J('closeModal(); 1', 400)
   ]
 };

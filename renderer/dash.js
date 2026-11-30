@@ -48,7 +48,7 @@ const Dash = (() => {
     const dstr = t => (t ? new Date(t).toISOString().slice(0, 10) : '');
     const any = F.result !== 'all' || F.days || F.minElo || ['lead', 'back', 'rival', 'oppLead', 'mark', 'why'].some(k => fl(F[k]).length);
     const wName = k => { const w = Stats.ALL.find(x => x.k === k); return w ? (EN() ? w.en : w.es) : k; };
-    const MK = [['', 'Cualquiera'], ['notes', 'Con notas'], ['analyze', 'Por analizar'], ['analyzed', 'Ya analizadas'], ['good', 'Buenas'], ['meh', 'Indiferentes'], ['bad', 'Malas'], ['none', 'Sin marcar'], ['ltolook', 'En directo: 🔍 por analizar'], ['lbplay', 'En directo: ✗ mal hecho'], ['lgplay', 'En directo: ✓ buena jugada']];
+    const MK = [['', 'Cualquiera'], ['notes', 'Con notas'], ['analyze', 'Por analizar'], ['analyzed', 'Ya analizadas'], ['noan', 'Sin analizar'], ['good', 'Buenas'], ['meh', 'Indiferentes'], ['bad', 'Malas'], ['none', 'Sin marcar'], ['ltolook', 'En directo: 🔍 por analizar'], ['lbplay', 'En directo: ✗ mal hecho'], ['lgplay', 'En directo: ✓ buena jugada']];
     return `<div class="filters dfil">
       <div class="field">Resultado${seg('result', [['all', 'Todas'], ['win', 'Victorias'], ['loss', 'Derrotas']])}</div>
       <div class="field">Fechas<div class="dfdates">${seg('days', [[0, 'Todo'], [1, 'Hoy'], [7, '7 días'], [30, '30 días']])}<button class="btn ibtn${F.days === -1 ? ' on' : ''}" data-dcal="1" title="Elegir fechas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></button></div></div>
@@ -163,7 +163,15 @@ const Dash = (() => {
     const cells = Array.from({ length: 6 }, (_, i) => { const n = ord[i]; if (!n) return '<i class="dts"></i>'; const k = isLead(n) ? 'ld' : isIn(n) ? 'in' : ''; const gap = i && (isLead(ord[i - 1]) !== isLead(n)) ? ' gap' : ''; return `<i class="dts ${k}${gap}" title="${esc(n)}${k === 'ld' ? ' · lead' : k === 'in' ? ' · salió' : ''}">${spr(n, 'sm')}</i>`; }).join('');
     return `<span class="dtl"><small>${label}</small>${cells}</span>`;
   }
-  function partidas(ms) {
+  /** Estado de las partidas (con los filtros, sin el de marcas): cuántas por analizar, analizadas, sin analizar y cómo fueron. Un clic filtra. */
+  function stateBar(all) {
+    const n = f => all.filter(f).length, mk = s => s.mark || {};
+    const cur = Stats.fList(F.mark), on = v => (v ? cur.length === 1 && cur[0] === v : !cur.length);
+    const B = [['', 'Todas', all.length, ''], ['analyze', '🔍 Por analizar', n(s => mk(s).a === true), 'pend'], ['analyzed', '🎯 Analizadas', n(s => mk(s).a === 'done'), 'done'], ['noan', 'Sin analizar', n(s => !mk(s).a), 'noan'],
+      ['good', '✓ Buenas', n(s => mk(s).r === 'good'), 'good'], ['meh', '– Regulares', n(s => mk(s).r === 'meh'), 'meh'], ['bad', '✗ Malas', n(s => mk(s).r === 'bad'), 'bad']];
+    return `<div class="dgstate" role="group" title="Pulsa para ver solo esas">${B.map(([v, l, c, cls], i) => `${i === 4 ? '<span class="dgsep"></span>' : ''}<button class="dgst ${cls}${on(v) ? ' on' : ''}" data-dgst="${v}" aria-pressed="${on(v)}"><span>${l}</span><b>${c}</b></button>`).join('')}</div>`;
+  }
+  function partidas(ms, all) {
     const a = Stats.advanced(ms);
     const groups = groupBo3(ms);
     const days = [];
@@ -187,7 +195,7 @@ const Dash = (() => {
         <span class="bo3g">${g.games.map((y, i) => `<button class="gbtn ${y.result || ''}" data-view="${esc(y.id)}" title="Ver la replay de G${i + 1}">▶ G${i + 1}</button>`).join('')}</span>
       </div>`;
     };
-    return `<div class="kpis dk">${kp('Sets ganados (Bo3)', a.bo3)}${kp('Ganas el G1', a.bo3.g1)}${kp('Cierras tras ganar el G1', a.bo3.closeAfterG1)}${kp('Remontas tras perder el G1', a.bo3.comeback)}${kpi('Sets incompletos', a.bo3.incomplete || 0)}</div>
+    return `${stateBar(all || ms)}<div class="kpis dk">${kp('Sets ganados (Bo3)', a.bo3)}${kp('Ganas el G1', a.bo3.g1)}${kp('Cierras tras ganar el G1', a.bo3.closeAfterG1)}${kp('Remontas tras perder el G1', a.bo3.comeback)}${kpi('Sets incompletos', a.bo3.incomplete || 0)}</div>
       <div class="row-btns dgbtns"><span class="note">Pulsa una partida para ver sus notas y escribir las notas finales; ▶ abre la replay.</span><span class="dleg"><i class="dts ld"></i><span>Lead</span><i class="dts in"></i><span>Salió detrás</span></span><span style="flex:1"></span><button class="btn" id="dImport">Importar replays</button><button class="btn" id="dCsv">Exportar CSV</button></div>
       ${days.map(d => { const w = d.groups.filter(g => res(g).r === 'win').length, l = d.groups.filter(g => res(g).r === 'loss').length; return `<h3 class="dsec dday">${esc(dayLabel(d.t))} <span class="note">${w}–${l}</span></h3><div class="mlist">${d.groups.map(row).join('')}</div>`; }).join('') || '<div class="card"><p class="note">Aún no hay partidas con estos filtros.</p></div>'}
       ${groups.length > D.shown ? `<div class="dmore"><button class="btn" data-dmore="1">Mostrar más</button><span class="note">${D.shown} de ${groups.length}</span></div>` : ''}`;
@@ -435,7 +443,7 @@ const Dash = (() => {
       const all = Stats.filter(M, { ...F, ids, mark: '' }), hit = new Set(ms.map(s => s.id));
       games = groupBo3(all).filter(g => g.games.some(s => hit.has(s.id))).flatMap(g => g.games);
     }
-    const body = D.tab === 'games' ? partidas(games) : D.tab === 'riv' ? rivales(ms) : D.tab === 'team' ? equipo(ms) : D.tab === 'hab' ? habitos(ms) : resumen(ms);
+    const body = D.tab === 'games' ? partidas(games, Stats.filter(M, { ...F, ids, mark: '' })) : D.tab === 'riv' ? rivales(ms) : D.tab === 'team' ? equipo(ms) : D.tab === 'hab' ? habitos(ms) : resumen(ms);
     el.innerHTML = `<div class="head"><div><h1>Dash<span>board</span></h1><p class="note" style="margin-top:4px">${sub}</p></div><div class="row-btns" style="margin:0">${rsel}${seg}${tsel}<button class="btn sm" data-go="doc" title="Documento de preparación">PDF</button></div></div>
       <div class="seg dtabs">${TABS.map(([k, l]) => `<button data-dtab="${k}" aria-pressed="${D.tab === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>${l}</button>`).join('')}</div>
       ${unknown ? `<div class="warnbox"><span>${unknown} partida${unknown === 1 ? '' : 's'} sin identificar: no sé qué jugador eras. Pon tu usuario de Showdown en Tu equipo.</span><button class="btn" data-go="miequipo">Ir a Tu equipo</button></div>` : ''}
@@ -456,6 +464,7 @@ const Dash = (() => {
     if (d.view) { e.stopPropagation(); Viewer.open(d.view); return; }
     if (d.fwhy) { F.why = d.fwhy; F.result = 'loss'; D.tab = 'games'; D.shown = 150; paint(); return; }
     if (d.dmore) { D.shown += 300; paint(); return; }
+    if (d.dgst != null) { F.mark = d.dgst; D.shown = 150; paint(); return; }
     if (d.dtab) { D.shown = 150; D.tab = d.dtab; try { localStorage.setItem('msDashTab', D.tab); } catch (x) { /* nada */ } $('#v-dash').scrollTop = 0; paint(); return; }
     if (d.fx) { const l = Stats.fList(F[d.fx]).filter(v => v !== d.val); F[d.fx] = l.length ? l : ''; paint(); return; }
     if (d.dcal) { F.days = F.days === -1 ? 0 : -1; if (F.days !== -1) { F.from = 0; F.to = 0; } paint(); return; }
