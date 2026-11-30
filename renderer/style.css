@@ -2911,3 +2911,8 @@ body.navmini .side .brand{flex-direction:column;align-items:center;gap:3px}
 .hmbtour.t-intl{background:rgba(56,212,255,.14);color:#9fe6ff;border-color:rgba(56,212,255,.5)}
 .hmbtour.t-worlds,.hmbtour.mine{background:rgba(255,226,122,.18);color:var(--gold);border:1px solid rgba(255,226,122,.6)}
 .hmbtour.t-special{color:#e0c9ff;border-color:rgba(197,140,255,.4)}
+/* 0.31.4: el objetivo de la sesión, destacado en el menú lateral; el menú se pliega pulsando en un hueco */
+.side .sbgoal{color:var(--gold);font-weight:700;font-size:14px;line-height:1.3;padding:5px 8px;border-radius:8px;background:rgba(255,226,122,.1);border-left:3px solid var(--gold)}
+.side .sbgoal small{color:#ffe9a6;opacity:.85}
+.side .sbgoal .nolang{color:var(--gold)}
+aside.side{cursor:default}

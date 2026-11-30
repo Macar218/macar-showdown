@@ -759,7 +759,12 @@ pollStatus();
   const set = on => { document.body.classList.toggle('navmini', on); const b = $('#navMin'); if (b) { b.textContent = on ? '›' : '‹'; b.title = on ? 'Sacar el menú' : 'Esconder el menú: solo iconos y más sitio'; } try { localStorage.setItem('msNavMini', on ? '1' : '0'); } catch (e) { /* nada */ } };
   let on = false; try { on = localStorage.getItem('msNavMini') === '1'; } catch (e) { /* nada */ }
   set(on);
-  document.addEventListener('click', e => { if (e.target.closest('#navMin')) set(!document.body.classList.contains('navmini')); });
+  document.addEventListener('click', e => {
+    if (e.target.closest('#navMin')) { set(!document.body.classList.contains('navmini')); return; }
+    // También pulsando en un hueco vacío del menú (donde no hay botón, enlace ni campo).
+    const side = e.target.closest('aside.side');
+    if (side && !e.target.closest('button, a, input, select, textarea, label, [data-go], [data-sbact], [role=button], .sesstimer, .sessbtn, nav, .cap, .updbox')) set(!document.body.classList.contains('navmini'));
+  });
 })();
 /** Otra ventana: con dos monitores, en el otro; con uno, las dos una al lado de la otra. */
 document.addEventListener('click', e => { if (e.target.closest('#winNew')) api.newWindow(VIEW === 'jugar' ? 'calc' : VIEW); });

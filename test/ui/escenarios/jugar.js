@@ -15,6 +15,11 @@ module.exports = {
       A[me.id] = D; await DB.set('matchups', A);
       const L = M.filter(x => x.me && x.result === 'loss').slice(0, 3); for (const x of L) { x.review = { why: ['macro', 'predict'], lesson: '' }; await api.setReview(x.id, x.review); }
       show('jugar'); return me.name; })()`, 3000),
+    // El menú lateral se pliega y se despliega pulsando en un hueco vacío (aquí, el logo).
+    c.J(`(() => { window.__nm = document.body.classList.contains('navmini'); document.querySelector('aside.side .brand').click(); return 1; })()`, 400),
+    c.A(`(() => document.body.classList.contains('navmini') !== window.__nm ? 'OK el menú se pliega con un clic en un hueco' : 'FALLO el menú no se pliega')()`),
+    c.J(`(() => { document.querySelector('aside.side .brand').click(); return 1; })()`, 400),
+    c.A(`(() => document.body.classList.contains('navmini') === window.__nm ? 'OK y se vuelve a sacar' : 'FALLO no vuelve')()`),
     // Entre combates: la franja con tus errores.
     c.J(`Play.fake(null); 1`, 1500),
     c.A(`(() => { const b = document.querySelector('#preTips'); if (!M.some(x => x.me && x.result === 'loss')) return 'OK (sin derrotas)'; return b && !b.classList.contains('hide') && b.querySelectorAll('.ptw').length ? 'OK antes de jugar: ' + [...b.querySelectorAll('.ptw')].map(x => x.textContent.trim()).join(', ') : 'FALLO sin la franja antes de jugar'; })()`),
