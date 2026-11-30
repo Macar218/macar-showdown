@@ -55,7 +55,7 @@ const Sess = (() => {
     if (s && s.teamId && (await P.teamById(s.teamId))) patch.teamId = s.teamId;
     Object.assign(SET, await api.setSettings(patch));
     if (patch.teamId) Calc.setTeams(patch.teamId);
-    F.scope = s ? 'session' : 'all';
+    if (!s) F.scope = 'all'; // El Dashboard sale con todas tus partidas; «Esta sesión» la eliges tú arriba.
     F.team = ''; F.sid = '';
     await paintButton();
     load();

@@ -32,8 +32,11 @@ module.exports = {
     // Marcas en directo: en el turno 3, las tres marcas apuntan su línea en las notas sin abrirlas.
     c.J(`Play.fake({ player: true, opp: 'Rival de prueba', mid: 'fake-1', turn: 3, foeMons: window.__six }); document.querySelector('#nbText').value = ''; 1`, 800),
     c.J(`(() => { for (const k of ['Por analizar', 'Mal hecho', 'Buena jugada']) document.querySelector('#nbMarks [data-lm="' + k + '"]').click(); return 1; })()`, 600),
-    c.A(`(() => { const v = document.querySelector('#nbText').value, L = v.split('\\n'); const ok = L.length === 3 && L.every(l => /^\\[T3\\] /.test(l)) && L.map(l => Stats.tagOf(l) && Stats.tagOf(l).k).join() === 'tolook,bplay,gplay'; return ok ? 'OK marcas en directo: ' + L.join(' | ') : 'FALLO marcas: ' + JSON.stringify(v); })()`),
-    c.A(`(() => { const t = document.querySelector('#nbMarkT').textContent; return /3/.test(t) ? 'OK ' + t : 'FALLO sin el turno: ' + t; })()`),
+    c.A(`(() => { const v = document.querySelector('#nbText').value, L = v.split('\\n'); const ok = L.length >= 3 && L.slice(0, 3).every(l => /^\\[T3\\] /.test(l)) && L.slice(0, 3).map(l => Stats.tagOf(l) && Stats.tagOf(l).k).join() === 'tolook,bplay,gplay'; return ok ? 'OK marcas en directo: ' + L.join(' | ') : 'FALLO marcas: ' + JSON.stringify(v); })()`),
+    c.A(`(() => { const v = document.querySelector('#nbTurn').value; return v === '3' ? 'OK turno por defecto: 3' : 'FALLO turno: ' + v; })()`),
+    // Otro turno elegido a mano y la opción «Nota»: la línea con ese turno, lista para escribir; luego vuelve al de ahora.
+    c.J(`(() => { const t = document.querySelector('#nbTurn'); t.value = '2'; t.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#nbMark').click(); return 1; })()`, 600),
+    c.A(`(() => { const L = document.querySelector('#nbText').value.split('\\n'); return L[L.length - 1] === '[T2] ' && document.querySelector('#nbTurn').value === '3' ? 'OK nota en el turno 2 y vuelve al 3' : 'FALLO nota: ' + JSON.stringify(L.slice(-1)) + ' turno ' + document.querySelector('#nbTurn').value; })()`),
     c.C('marcas_directo'),
     c.J(`document.querySelector('#nbText').value = ''; 1`, 200),
     // Otros 6: sin matchup; guardarlo para prepararlo.

@@ -45,7 +45,7 @@ if (W2) {
  * equipo tuyo ('' = con cualquiera). Una sesión puede tener partidas con varios equipos.
  */
 // reg: la regulación del Dashboard (al abrir la app, la actual; 'all' = todas).
-const F = { result: 'all', days: 0, from: 0, to: 0, lead: '', back: '', rival: '', oppLead: '', minElo: 0, mark: '', why: '', scope: 'session', team: '', sid: '', reg: null };
+const F = { result: 'all', days: 0, from: 0, to: 0, lead: '', back: '', rival: '', oppLead: '', minElo: 0, mark: '', why: '', scope: 'all', team: '', sid: '', reg: null };
 const F_CLEAR = { result: 'all', days: 0, from: 0, to: 0, lead: '', back: '', rival: '', oppLead: '', minElo: 0, mark: '', why: '' };
 
 /* ---------- sprites ---------- */

@@ -51,18 +51,18 @@ const Play = (() => {
     txt.scrollTop = txt.scrollHeight;
     txt.dispatchEvent(new Event('input'));
   }
-  $('#nbMark').addEventListener('click', () => {
-    if (!st.cur || txt.disabled) return;
-    if (!st.open) setOpen(true);
-    addLine(`[T${st.cur.turn || 0}] `, true);
-  });
-  /* Marcas en directo (como un tracker de póker): el turno de ahora como «Por analizar», «Mal hecho» o «Buena jugada».
-     Se apunta en las notas sin quitarte el foco de Showdown; luego las filtras y las miras al analizar. */
+  /* Marcas (como un tracker de póker): «Por analizar», «Mala jugada», «Buena jugada» o una nota, en el turno de ahora
+     o en el que elijas. Las marcas se apuntan sin quitarte el foco de Showdown; luego las filtras y las miras al analizar. */
+  const turnIn = $('#nbTurn');
+  turnIn.addEventListener('input', () => { st.turnPin = turnIn.value !== ''; });
   $('#nbMarks').addEventListener('click', e => {
     const b = e.target.closest('[data-lm]');
     const cur = st.fake || st.cur;
-    if (!b || !cur || cur.ended || txt.disabled) return;
-    const t = cur.turn || 0;
+    if (!b || !cur || txt.disabled) return;
+    const t = st.turnPin && turnIn.value !== '' ? Math.max(0, Math.round(+turnIn.value) || 0) : cur.turn || 0;
+    // Después vuelve a seguir el turno de ahora.
+    st.turnPin = false; turnIn.value = cur.turn || 0;
+    if (!b.dataset.lm) { if (!st.open) setOpen(true); addLine(`[T${t}] `, true); return; }
     const EN_L = { 'Por analizar': 'To analyse', 'Mal hecho': 'Bad play', 'Buena jugada': 'Good play' };
     addLine(`[T${t}] ${typeof I18N !== 'undefined' && I18N.lang === 'en' ? EN_L[b.dataset.lm] : b.dataset.lm}: `, false);
     const ok = $('#nbMarkOk');
@@ -90,11 +90,11 @@ const Play = (() => {
 
   function showCur(c) {
     const who = $('#nbWho'), stat = $('#playStat');
-    const mk = $('#nbMark');
-    mk.disabled = !c || c.ended;
-    mk.textContent = c && !c.ended ? `+ Nota del turno ${c.turn || 0}` : '+ Nota del turno';
-    for (const b of document.querySelectorAll('#nbMarks [data-lm]')) b.disabled = !c || c.ended;
-    $('#nbMarkT').textContent = c && !c.ended ? `Marcar turno ${c.turn || 0}` : 'Marcar turno';
+    // Las marcas y la nota, con el turno de ahora (salvo que hayas elegido otro); también al acabar el combate.
+    for (const b of document.querySelectorAll('#nbMarks [data-lm]')) b.disabled = !c;
+    turnIn.disabled = !c;
+    if (!c) turnIn.value = '';
+    else if (!st.turnPin && document.activeElement !== turnIn) turnIn.value = c.turn || 0;
     if (!c) {
       who.textContent = st.mid ? 'Última partida' : 'Abre un combate para tomar notas';
       stat.textContent = 'Juega como siempre: al terminar cada combate, la partida se guarda sola.';
