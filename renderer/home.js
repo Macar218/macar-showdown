@@ -347,7 +347,7 @@ const Home = (() => {
       return `<button class="hmday${day.slice(0, 7) !== H.month ? ' out' : ''}${day === today ? ' today' : ''}${day === H.day ? ' sel' : ''}" data-hmday="${day}">
         <span class="hmdn">${+day.slice(8)}</span>
         ${x.s.map(s => `<span class="hmchip st-${stateX(s, d)}" title="${esc(`${tt(typeN(s.type))}${s.goal ? ` · ${s.goal}` : ''}`)}">${typeN(s.type)}</span>`).join('')}
-        ${x.t.map(t => `<span class="hmchip tour st-${tState(t)}" title="${esc(`${t.name} · ${tt(TST[tState(t)])}`)}">🏆 <span class="nolang">${esc(t.name)}</span></span>`).join('')}
+        ${x.t.map(t => `<span class="hmchip hmtourc st-${tState(t)}" title="${esc(`${t.name} · ${tt(TST[tState(t)])}`)}">🏆 <span class="nolang">${esc(t.name)}</span></span>`).join('')}
         ${Season.officialOn(day, H.off).filter(o => !x.t.some(t => t.name === o.name)).map(o => `<span class="hmchip off t-${o.tier}" title="${esc(`${o.name} · ${o.place}`)}">${OFF_ICO[o.tier]} <span class="nolang">${esc(offShort(o))}</span></span>`).join('')}
         ${x.m.length ? `<span class="hmdm" title="Partidas de ese día">${x.m.length} · ${w}-${l}</span>` : ''}</button>`;
     };

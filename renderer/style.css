@@ -2324,7 +2324,7 @@ body.navmini .sessbtn .sessteam{display:none}
 .hmdn{font-family:var(--mono);font-size:13px;font-weight:600}
 .hmchip{display:block;font-size:11px;font-weight:600;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(147,180,234,.14);color:var(--muted)}
 .hmchip.st-done{background:rgba(79,224,138,.18);color:var(--good)}.hmchip.st-extra{background:rgba(197,140,255,.18);color:#d3a8ff}.hmchip.st-plan{background:rgba(255,154,60,.18);color:#ffb26b}.hmchip.st-open{background:var(--accent-soft);color:var(--accent)}.hmchip.st-skip{text-decoration:line-through}
-.hmchip.tour{background:rgba(255,226,122,.16);color:var(--gold)}
+.hmchip.hmtourc{background:rgba(255,226,122,.16);color:var(--gold)}
 .hmcalleg .hmchip{display:inline-block}
 .hmdm{margin-top:auto;font-family:var(--mono);font-size:11px;color:var(--muted)}
 .hmwk{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:5px;padding:8px 9px;border-radius:12px;border:1px solid var(--line);border-left:4px solid var(--line);background:rgba(6,18,52,.6);font-family:var(--mono);min-width:0;color:var(--ink);text-align:left;font-size:inherit}
@@ -2926,8 +2926,8 @@ button.hmbtour{cursor:pointer;text-align:left;font-family:inherit;width:100%}
 button.hmbtour:hover{filter:brightness(1.15)}
 .hmbtour.mine.st-plan{border-style:dashed}
 .hmbtour.mine.st-pending{box-shadow:0 0 0 1px var(--gold) inset}
-.hmchip.tour.st-plan{border:1px dashed rgba(255,226,122,.6);background:rgba(255,226,122,.08)}
-.hmchip.tour.st-pending{box-shadow:0 0 0 1px var(--gold) inset}
+.hmchip.hmtourc.st-plan{border:1px dashed rgba(255,226,122,.6);background:rgba(255,226,122,.08)}
+.hmchip.hmtourc.st-pending{box-shadow:0 0 0 1px var(--gold) inset}
 .hmdtour{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .hmdtour .btn{margin-left:auto}
 .hmtname .hmstate{align-self:flex-start;width:auto}

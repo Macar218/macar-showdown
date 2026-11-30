@@ -17,6 +17,8 @@ module.exports = `(function(tag){
       else if (ox === 'visible' && (el.tagName === 'BUTTON' || el.tagName === 'LABEL' || el.tagName === 'TD' || el.tagName === 'TH')) add('DESBORDA ' + desc(el) + ' "' + el.innerText.slice(0, 25).replace(/\s+/g, ' ') + '" +' + extra);
     }
     if (r.right > W + 2 && r.left < W && cs.position === 'fixed') add('FUERA ' + desc(el));
+    // Algo que tapa toda la ventana sin ser una ventana de la app (en la 0.32 una etiqueta con la clase del tutorial lo tapaba todo).
+    if (cs.position === 'fixed' && r.width >= W - 4 && r.height >= H - 4 && !el.matches('#modal, #modal *, body > .tour, #rvWrap, #rvWrap *, .toast, .toast *')) add('TAPA ' + desc(el));
   }
   return tag + ' ' + W + 'x' + H + (out.length ? ' · ' + out.slice(0, 16).join(' | ') : ' · OK');
 })`;

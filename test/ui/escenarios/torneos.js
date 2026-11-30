@@ -17,7 +17,7 @@ module.exports = {
     // Arrastrar: una etiqueta suelta no se arrastra (colgaba la ventana); las sesiones previstas, sí.
     c.A(`(() => { const ev = () => new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }); const chip = document.querySelector('#v-inicio .hmbtour'), e1 = ev(); chip.dispatchEvent(e1); const card = document.querySelector('#v-inicio [draggable=true]'), e2 = ev(); if (card) card.dispatchEvent(e2); return e1.defaultPrevented && (!card || !e2.defaultPrevented) ? 'OK solo se arrastran las sesiones' : 'FALLO arrastre: etiqueta ' + e1.defaultPrevented + ', sesión ' + (card && e2.defaultPrevented); })()`),
     c.J(`Home.state.tab = 'cal'; Home.state.month = '2026-12'; Home.state.day = '2026-12-12'; Home.render(); 1`, 1200),
-    c.A(`(() => [...document.querySelectorAll('#v-inicio .hmchip.tour')].some(x => /Regional de prueba/.test(x.textContent)) && document.querySelector('#v-inicio .hmdtour [data-hm=tedit]') ? 'OK sale en el Calendario' : 'FALLO no sale en el Calendario')()`),
+    c.A(`(() => [...document.querySelectorAll('#v-inicio .hmchip.hmtourc')].some(x => /Regional de prueba/.test(x.textContent)) && document.querySelector('#v-inicio .hmdtour [data-hm=tedit]') ? 'OK sale en el Calendario' : 'FALLO no sale en el Calendario')()`),
     // 2) Ya ha pasado: en Hoy pide cómo fue y se rellena entero.
     c.J(`(async () => { const L = ((await DB.get('misTorneos')) || []).map(x => (x.id === window.__tid ? { ...x, date: Season.addDays(Season.today(), -1) } : x)); await DB.set('misTorneos', L); Home.state.tab = 'hoy'; Home.render(); return 1; })()`, 1500),
     c.A(`(() => document.querySelector('#v-inicio .hytpend [data-hm=tedit]') ? 'OK en Hoy pide cómo fue' : 'FALLO Hoy no lo pide')()`),
