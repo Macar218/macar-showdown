@@ -393,7 +393,7 @@ const Home = (() => {
     const R = regs.find(r => r.id === H.reg) || periodOf(H.reg, d0);
     const st = R && Season.reg(R, d.sess, d.plan, M, d.openId);
     const endDay = Season.isDay(R.end) ? R.end : Season.today();
-    const inR = x => { const day = Season.dayCount(x, d.openId) || x.day; return Season.isDay(day) && day >= Season.weekOf(R.start) && day <= endDay; };
+    const inR = x => { const day = Season.dayCount(x, d.openId) || x.day; return Season.isDay(day) && day >= R.start && day <= endDay; };
     const list = d.sess.filter(inR).sort((a, b) => String(Season.dayCount(b, d.openId) || b.day).localeCompare(String(Season.dayCount(a, d.openId) || a.day)));
     const gl = list.filter(x => Season.stateOf(x, d.openId) === 'done' && (x.ok === true || x.ok === false));
     const shown = list.filter(x => { const k = stateX(x, d); return f.state === 'all' || (f.state === 'done' ? k === 'done' || k === 'extra' : f.state === 'ko' ? x.ok === false : k === f.state); });
@@ -458,7 +458,7 @@ const Home = (() => {
     return `<div class="hmreg">
       <div class="hmreghead"><b class="nolang">${esc(r.name)}</b><span class="note">${esc(fd(r.start, { day: 'numeric', month: 'short', year: 'numeric' }))}${r.end ? ` – ${esc(fd(r.end, { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}</span>${r.ok === true ? '<span class="pill win">Objetivo cumplido</span>' : r.ok === false ? '<span class="pill loss">No cumplido</span>' : ''}<span style="flex:1"></span><button class="btn sm" data-hm="regedit" data-id="${esc(r.id)}">✎ <span>Editar</span></button><button class="btn sm ibtn danger" data-hm="regdel" data-id="${esc(r.id)}" title="Borrar la regulación">✕</button></div>
       ${r.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(r.goal)}</span></p>` : ''}
-      ${st ? `<p class="hmregnums"><span><b>${hrs(st.doneH)}</b> hechas</span><span><b>${st.avg == null ? '—' : hrs(st.avg)}</b> por semana</span><span><b>${pctS(st.study)}</b> estudio</span><span><b>${pctS(st.planOk)}</b> plan</span></p>${pillBar(st.split)}` : ''}
+      ${st && st.future ? `<p class="note hmregsoon">${(n => (n === 1 ? 'Empieza mañana' : `Empieza dentro de ${n} días`))(Season.diffDays(Season.today(), r.start))}</p>` : st ? `<p class="hmregnums"><span><b>${hrs(st.doneH)}</b> hechas</span><span><b>${st.avg == null ? '—' : hrs(st.avg)}</b> por semana</span><span><b>${pctS(st.study)}</b> estudio</span><span><b>${pctS(st.planOk)}</b> plan</span></p>${pillBar(st.split)}` : ''}
       ${r.result || r.impr || r.change || r.error || Object.values(ev).some(Boolean) ? `<dl class="kv hmkv">${r.result ? `<dt>Resultado</dt><dd class="nolang">${esc(r.result)}</dd>` : ''}${Object.values(ev).some(Boolean) ? `<dt>Cada pilar</dt><dd>${Season.PILLARS.filter(([p]) => ev[p]).map(([p, n]) => `<span>${n}</span> <b>${(EVAL.find(e => e[0] === ev[p]) || ['', ev[p]])[1]}</b>`).join(' · ')}</dd>` : ''}${r.error ? `<dt>Error más repetido</dt><dd class="nolang">${esc(r.error)}</dd>` : ''}${r.impr ? `<dt>Impresiones</dt><dd class="nolang">${esc(r.impr)}</dd>` : ''}${r.change ? `<dt>Qué cambiarías</dt><dd class="nolang">${esc(r.change)}</dd>` : ''}</dl>` : ''}
       ${!r.error && fo.err && r.id === (Season.regOf(d.plan, Season.today()) || {}).id ? `<p class="note">Error más repetido ahora: ${esc(fo.err.label)}.</p>` : ''}</div>`;
   }

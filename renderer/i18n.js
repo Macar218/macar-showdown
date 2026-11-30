@@ -515,7 +515,7 @@ const I18N = (() => {
     'Marcar turno': 'Mark turn', 'Marcar turno #': 'Mark turn #', 'Buena jugada': 'Good play', 'Mala jugada': 'Bad play', '✓ T#': '✓ T#',
     'Para escribir algo de este turno. Las marcas de arriba lo apuntan solas.': 'To write something about this turn. The marks above note it for you.',
     'En directo: 🔍 por analizar': 'Live: 🔍 to analyse', 'En directo: ✗ mal hecho': 'Live: ✗ bad play', 'En directo: ✓ buena jugada': 'Live: ✓ good play',
-    'Torneos oficiales': 'Official tournaments', 'Europa + Internacionales': 'Europe + Internationals', 'Internacionales y Mundial': 'Internationals and Worlds', 'No verlos': 'Hide them', 'Regionales, Specials, Internacionales y Mundial de la temporada (Victory Road · #-#-#)': 'Regionals, Specials, Internationals and Worlds of the season (Victory Road · #-#-#)',
+    'Empieza mañana': 'Starts tomorrow', 'Empieza dentro de # días': 'Starts in # days', 'Torneos oficiales': 'Official tournaments', 'Europa + Internacionales': 'Europe + Internationals', 'Internacionales y Mundial': 'Internationals and Worlds', 'No verlos': 'Hide them', 'Regionales, Specials, Internacionales y Mundial de la temporada (Victory Road · #-#-#)': 'Regionals, Specials, Internationals and Worlds of the season (Victory Road · #-#-#)',
     'Añadirlo a tus torneos (lo vas a jugar)': 'Add it to your tournaments (you will play it)', 'Lo voy a jugar': 'I will play it', 'Special Championship': 'Special Championship', 'International': 'International', 'World Championships': 'World Championships',
     'También lo que hiciste mal': 'Also what you did wrong', 'También lo que hiciste bien': 'Also what you did well', '+ Más motivos': '+ More reasons',
     // Tus tendencias (0.31)

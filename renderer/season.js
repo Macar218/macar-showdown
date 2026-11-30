@@ -183,20 +183,21 @@ const Season = (() => {
     const endDay = isDay(r.end) ? r.end : t;
     const ks = [];
     for (let k = weekOf(r.start); k <= endDay && ks.length < 120; k = addDays(k, 7)) ks.push(k);
-    const tot = zero(); let prevH = 0, closed = 0, met = 0, doneH = 0;
-    for (const k of ks) {
-      const w = week(k, sessions, plan, matches, openId);
-      for (const p of PK) tot[p] += w.done[p];
-      doneH += w.doneH; prevH += w.prevH;
-      if (w.end < t) { closed++; if (w.target && w.doneH >= w.target) met++; }
+    // Por días exactos (no por semanas enteras): si una regulación acaba un miércoles, lo del jueves es de la siguiente.
+    const inR = d => d && d >= r.start && d <= endDay;
+    const tot = zero(), prev = zero();
+    for (const s of sessions) {
+      const st = stateOf(s, openId);
+      if (s.planMin > 0 && inR(s.day) && st !== 'skip') { const p = planMin(s); for (const x of PK) prev[x] += p[x]; }
+      if ((st === 'done' || st === 'open') && inR(dayCount(s, openId))) { const m = realMin(s, matches, openId); for (const x of PK) tot[x] += m[x]; }
     }
-    const all = sum(tot);
-    return { weeks: ks, doneH, avg: closed ? weeksAvg(ks, sessions, plan, matches, openId, t) : null, closed, met, planOk: prevH ? doneH / prevH : null, study: all ? (tot.tb + tot.an) / all : null, split: tot };
-  }
-  function weeksAvg(ks, sessions, plan, matches, openId, t) {
-    const c = ks.filter(k => addDays(k, 6) < t);
-    if (!c.length) return null;
-    return c.reduce((a, k) => a + week(k, sessions, plan, matches, openId).doneH, 0) / c.length;
+    const all = sum(tot), doneH = all / 60, prevH = sum(prev) / 60;
+    // Semanas cerradas: las que acabaron antes de hoy, con su objetivo de horas si lo pusiste.
+    let closed = 0, met = 0;
+    for (const k of ks) { if (addDays(k, 6) >= t) continue; closed++; const w = week(k, sessions, plan, matches, openId); if (w.target && w.doneH >= w.target) met++; }
+    // Media por semana: lo hecho entre los días que ya han pasado (con al menos una semana).
+    const last = endDay < t ? endDay : t, days = r.start <= last ? diffDays(r.start, last) + 1 : 0;
+    return { weeks: ks, doneH, avg: days >= 7 ? doneH / (days / 7) : null, closed, met, planOk: prevH ? doneH / prevH : null, study: all ? (tot.tb + tot.an) / all : null, split: tot, future: r.start > t, days };
   }
   /** Regulación de un día (por fechas). */
   const regOf = (plan, d) => ((plan && plan.regs) || []).find(r => isDay(r.start) && d >= r.start && (!isDay(r.end) || d <= r.end)) || null;

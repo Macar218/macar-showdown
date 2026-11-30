@@ -551,6 +551,11 @@ t('plan de temporada: reparto, semanas, estudio, días sin jugar y regulación',
   const r = S.reg(plan.regs[0], sess, plan, [], '', '2026-11-29');
   assert.strictEqual(r.weeks.length, 4); assert.strictEqual(r.closed, 2); // la del 23 acaba el 29: aún no está cerrada
   assert.strictEqual(Math.round(r.doneH * 10), Math.round(((150 + 120 + 50 + 60) / 60) * 10));
+  // Dos regulaciones que comparten semana (una acaba el miércoles 2 y otra empieza ese día): cada una con sus días.
+  const ses2 = [{ id: 'x1', type: 'tb', state: 'done', realDay: '2026-11-30', realMin: 120 }, { id: 'x2', type: 'tb', state: 'done', realDay: '2026-12-04', realMin: 60 }];
+  const MC = S.reg({ start: '2026-11-23', end: '2026-12-01' }, ses2, plan, [], '', '2026-11-30'), MD = S.reg({ start: '2026-12-02', end: '2027-03-03' }, ses2.slice(0, 1), plan, [], '', '2026-11-30');
+  assert.deepStrictEqual([MC.doneH, MD.doneH, MD.future, MC.future], [2, 0, true, false]);
+  assert.strictEqual(S.reg({ start: '2026-12-02', end: '2027-03-03' }, ses2, plan, [], '', '2026-12-05').doneH, 1);
   // Sesión antigua (sin estado): hecha, con lo jugado estimado por sus partidas.
   const old = S.realMin({ id: 'o', created: Date.now() }, [{ session: 'o', me: 'p1', turns: 6 }], '');
   assert.ok(old.est && old.play === 7);

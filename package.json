@@ -1,7 +1,7 @@
 {
   "name": "macar-showdown",
   "productName": "Macar Showdown",
-  "version": "0.31.2",
+  "version": "0.31.3",
   "description": "Juega en Pokémon Showdown y guarda tus partidas de VGC con estadísticas.",
   "main": "main.js",
   "author": "Macar",
