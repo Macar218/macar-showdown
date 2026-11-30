@@ -320,12 +320,10 @@ function groupBo3(list) {
   return groups.reverse();
 }
 /* ---------- marcas de cada partida: cómo fue (buena, indiferente, mala) y si hay que analizarla ---------- */
-const MARKS = [['good', '✓ Buena'], ['meh', '– Regular'], ['bad', '✗ Mala']];
 function markHTML(s) {
   const mk = s.mark || {};
-  // Dos bloques grandes: cómo fue (verde, gris, rojo) y el análisis (sin marcar → 🔍 por analizar → 🎯 analizada).
-  return `<div class="mkrow mkbig" data-mkid="${esc(s.id)}"><div class="mkblk"><span class="mklbl">Cómo fue</span><div class="mkseg2">${MARKS.map(([k, l]) => `<button data-mk="${k}" class="mk-${k}" aria-pressed="${mk.r === k}">${l}</button>`).join('')}</div></div>
-    <div class="mkblk"><span class="mklbl">Análisis</span><button class="mka2 ${mk.a === 'done' ? 'done' : mk.a ? 'pend' : 'none'}" data-mka="1" aria-pressed="${!!mk.a}" title="Pulsa para pasar de «Por analizar» a «Analizada» (y otra vez para quitarlo)">${mk.a === 'done' ? '🎯 Analizada' : mk.a ? '🔍 Por analizar' : '+ Para analizar'}</button></div></div>`;
+  // Solo el análisis (sin marcar → 🔍 por analizar → 🎯 analizada); lo que decidió la partida va en sus motivos (0.32.5: sin «cómo fue»).
+  return `<div class="mkrow mkbig mkonly" data-mkid="${esc(s.id)}"><div class="mkblk"><span class="mklbl">Análisis</span><button class="mka2 ${mk.a === 'done' ? 'done' : mk.a ? 'pend' : 'none'}" data-mka="1" aria-pressed="${!!mk.a}" title="Pulsa para pasar de «Por analizar» a «Analizada» (y otra vez para quitarlo)">${mk.a === 'done' ? '🎯 Analizada' : mk.a ? '🔍 Por analizar' : '+ Para analizar'}</button></div></div>`;
 }
 /** «¿Qué ha decidido la partida?»: los mismos motivos que en el análisis del visor (rojo mal hecho, verde bien hecho). */
 const REVIEWS = new Map(); // lo último guardado de cada partida (para no pisar «Lo que te llevas»)
@@ -417,7 +415,7 @@ async function openSet(ids, opts) {
   const back = (sd, s) => s[sd].brought.filter(x => !s[sd].leads.includes(x));
   const sheet = games.map(g => g.summary[opSd].sheet).find(Boolean);
   const bo3 = games.length > 1 || /bo3/.test(s0.formatId || '');
-  $('#modalBox').innerHTML = `${opts && opts.ask ? `<div class="mkask"><b>${bo3 ? 'Bo3 terminado' : 'Partida terminada'}</b><span>Marca cómo fue cada partida y si quieres analizarla. Luego puedes filtrarlas en Dashboard → Partidas.</span></div>` : ''}<div class="head"><div><h1 style="font-size:22px">${bo3 ? 'Bo3 ' : ''}vs <span class="nolang">${esc(s0[opSd].name)}</span> ${bo3 ? `<span class="pill ${w > l ? 'win' : l > w ? 'loss' : 'tie'}">${w}–${l}</span>` : pill(s0.result)}</h1>
+  $('#modalBox').innerHTML = `${opts && opts.ask ? `<div class="mkask"><b>${bo3 ? 'Bo3 terminado' : 'Partida terminada'}</b><span>Marca qué decidió cada partida y si quieres analizarla. Luego puedes filtrarlas en Dashboard → Partidas.</span></div>` : ''}<div class="head"><div><h1 style="font-size:22px">${bo3 ? 'Bo3 ' : ''}vs <span class="nolang">${esc(s0[opSd].name)}</span> ${bo3 ? `<span class="pill ${w > l ? 'win' : l > w ? 'loss' : 'tie'}">${w}–${l}</span>` : pill(s0.result)}</h1>
       <p class="note">${fmtDate(s0.endedAt)} · ${esc(s0.format)}</p></div><button class="btn" id="mClose">Cerrar</button></div>
     <div class="rounds">${games.map((g, i) => { const s = g.summary; return `<div class="round">
       <div class="rhead"><b>G${i + 1}</b>${pill(s.result)}<span class="note">${s.turns} turnos</span><span style="flex:1"></span><button class="btn sm" data-open="${esc(s.id)}">Detalles</button></div>

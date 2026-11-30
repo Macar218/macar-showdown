@@ -39,6 +39,14 @@ const CalcParts = (() => {
 function makeCalc(cfg) {
   const { toID, STATS, SL, WEATHERS, TERRAINS, SIDE_FX } = P;
   const { hpCls, arenaHTML } = CalcParts;
+  /** Lo que hace un movimiento (al pasar el ratón): tipo, categoría, potencia, precisión, prioridad y su descripción de la Macar Dex. */
+  function mvTip(mv) {
+    const d = P.moveOf(mv) || {}, x = P.moveInfo(mv), cat = { Physical: 'Físico', Special: 'Especial', Status: 'Estado' }[d.category] || '';
+    const acc = d.accuracy === true || d.accuracy == null ? '' : `${d.accuracy}%`;
+    const head = [mv, d.type, cat, d.basePower ? `${d.basePower} BP` : '', acc, d.priority ? `prioridad ${d.priority > 0 ? '+' : ''}${d.priority}` : ''].filter(Boolean).join(' · ');
+    return x && x.desc ? `${head}
+${x.desc}` : head;
+  }
   const LIVE = !!cfg.live;
   const root = () => cfg.root;
   const q1 = sel => cfg.root.querySelector(sel);
@@ -321,7 +329,7 @@ function makeCalc(cfg) {
       const on = S.selMove && S.selMove[0] === attSide && S.selMove[1] === mv;
       const val = d && d.category === 'Status' ? '<small>estado</small>' : r && !r.err ? `${P.pct(r.pLo)} - ${P.pct(r.pHi)}%` : '';
       const tag = attSide === 'foe' && seen.length && !seen.includes(mv) ? '<em title="No lo ha usado todavía">?</em>' : '';
-      return `<button class="sdmv${on ? ' on' : ''} ${r && !r.err ? P.koClass(r.ko) : ''}" data-smv="${attSide}|${esc(mv)}">${P.typeDot(d ? d.type : '')}<span class="nolang">${esc(mv)}</span>${tag}<b>${val}</b></button>`;
+      return `<button class="sdmv${on ? ' on' : ''} ${r && !r.err ? P.koClass(r.ko) : ''}" data-smv="${attSide}|${esc(mv)}" title="${esc(mvTip(mv))}">${P.typeDot(d ? d.type : '')}<span class="nolang">${esc(mv)}</span>${tag}<b>${val}</b></button>`;
     }).join('')}</div>`;
   }
   /** El cálculo del movimiento elegido: el texto de Showdown, el KO y las tiradas. */
@@ -385,7 +393,7 @@ function makeCalc(cfg) {
           <td>${i ? `<div class="cstep cboost"><button data-cbo="${side}:${k}:-1" title="Bajar un nivel"${b <= -6 ? ' disabled' : ''}>▼</button><span class="${b > 0 ? 'up' : b < 0 ? 'dn' : ''}">${b > 0 ? `+${b}` : b}</span><button data-cbo="${side}:${k}:1" title="Subir un nivel"${b >= 6 ? ' disabled' : ''}>▲</button></div>` : ''}</td></tr>`; }).join('')}
       </tbody><tfoot><tr><td colspan="5"><div class="cspsum">Puntos: ${sum}<span class="note"> · máximo ${P.SP_MAX} por stat</span>${tot ? `<button class="btn sm" data-csp0="${side}" title="Todos los puntos a 0">A 0</button>` : ''}</div></td></tr></tfoot></table>
       <div class="sdhp"><span>PS</span><div class="hpline"><i style="width:${Math.max(0, Math.min(100, m.hp))}%" class="${hpCls(m.hp)}"></i></div><label><input type="number" min="0" max="100" step="1" value="${Math.round(m.hp)}" data-hp="${side}">%</label><span class="note">${st.hp ? `${Math.round((st.hp * m.hp) / 100)}/${st.hp}` : ''}</span></div>
-      <div class="c2moves">${[0, 1, 2, 3].map(i => { const x = m.moves[i] || '', d = x && P.moveOf(x), on = mvOpen && S.mvPick[1] === i; return `<button class="c2mv${d ? ` t-${esc(d.type)}` : ' empty'}${on ? ' on' : ''}" data-cmv="${side}:${i}" title="Cambiar el movimiento">${x ? `<b class="nolang">${esc(x)}</b>${d ? P.typeBadge(d.type) : ''}<span class="c2cat">${d ? (d.category === 'Status' ? 'Estado' : d.category === 'Physical' ? 'Físico' : 'Especial') : ''}</span><span class="c2bp">${d && d.basePower ? d.basePower : '—'}</span>` : `<span class="note">Movimiento ${i + 1}</span>`}</button>`; }).join('')}</div>
+      <div class="c2moves">${[0, 1, 2, 3].map(i => { const x = m.moves[i] || '', d = x && P.moveOf(x), on = mvOpen && S.mvPick[1] === i; return `<button class="c2mv${d ? ` t-${esc(d.type)}` : ' empty'}${on ? ' on' : ''}" data-cmv="${side}:${i}" title="${x ? esc(mvTip(x)) : 'Cambiar el movimiento'}">${x ? `<b class="nolang">${esc(x)}</b>${d ? P.typeBadge(d.type) : ''}<span class="c2cat">${d ? (d.category === 'Status' ? 'Estado' : d.category === 'Physical' ? 'Físico' : 'Especial') : ''}</span><span class="c2bp">${d && d.basePower ? d.basePower : '—'}</span>` : `<span class="note">Movimiento ${i + 1}</span>`}</button>`; }).join('')}</div>
       ${mvOpen ? P.movePanel(m.species, U, TT, S.mvQ || '', m.moves, m.moves[S.mvPick[1]] || '') : ''}
       ${changed ? `<div class="cresetrow"><span>Cambiado respecto a tu equipo</span><button class="clink" data-creset="${side}" title="Vuelve a dejarlo como está en tu equipo (${esc(orig.team)}): objeto, habilidad, naturaleza, puntos y ataques">↺ Como en tu equipo</button></div>` : ''}
     </div>`;

@@ -48,7 +48,7 @@ const Dash = (() => {
     const dstr = t => (t ? new Date(t).toISOString().slice(0, 10) : '');
     const any = F.result !== 'all' || F.days || F.minElo || ['lead', 'back', 'rival', 'oppLead', 'mark', 'why'].some(k => fl(F[k]).length);
     const wName = k => { const w = Stats.ALL.find(x => x.k === k); return w ? (EN() ? w.en : w.es) : k; };
-    const MK = [['', 'Cualquiera'], ['notes', 'Con notas'], ['analyze', 'Por analizar'], ['analyzed', 'Ya analizadas'], ['noan', 'Sin analizar'], ['good', 'Buenas'], ['meh', 'Indiferentes'], ['bad', 'Malas'], ['none', 'Sin marcar'], ['ltolook', 'En directo: 🔍 por analizar'], ['lbplay', 'En directo: ✗ mal hecho'], ['lgplay', 'En directo: ✓ buena jugada']];
+    const MK = [['', 'Cualquiera'], ['notes', 'Con notas'], ['analyze', 'Por analizar'], ['analyzed', 'Ya analizadas'], ['noan', 'Sin analizar'], ['none', 'Sin marcar'], ['ltolook', 'En directo: 🔍 por analizar'], ['lbplay', 'En directo: ✗ mal hecho'], ['lgplay', 'En directo: ✓ buena jugada']];
     return `<div class="filters dfil">
       <div class="field">Resultado${seg('result', [['all', 'Todas'], ['win', 'Victorias'], ['loss', 'Derrotas']])}</div>
       <div class="field">Fechas<div class="dfdates">${seg('days', [[0, 'Todo'], [1, 'Hoy'], [7, '7 días'], [30, '30 días']])}<button class="btn ibtn${F.days === -1 ? ' on' : ''}" data-dcal="1" title="Elegir fechas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></button></div></div>
@@ -146,12 +146,11 @@ const Dash = (() => {
    * cómo fue (✓ buena, – regular, ✗ mala), ✎ notas y los motivos (qué decidió la partida).
    */
   function markTags(games) {
-    const L = { good: ['✓', 'Buena'], meh: ['–', 'Indiferente'], bad: ['✗', 'Mala'] };
     const W = new Map(Stats.ALL.map(w => [w.k, w]));
     const rows = games.map((y, i) => { const mk = y.mark || {}; const note = String(y.notes || '').trim(); const why = [...Stats.whyOf(y)].filter(k => W.has(k));
-      if (!mk.r && !mk.a && !note && !why.length) return '';
-      const r = L[mk.r], ws = why.slice(0, 2).map(k => { const w = W.get(k); return `<i class="mkw${w.g === 3 ? ' good' : ''}"><span class="nolang">${esc(EN() ? w.en : w.es)}</span></i>`; }).join('') + (why.length > 2 ? `<i class="mkw more" title="${esc(why.slice(2).map(k => (EN() ? W.get(k).en : W.get(k).es)).join(', '))}">+${why.length - 2}</i>` : '');
-      return `<span class="mkg2"><b class="mkgn">G${i + 1}</b>${mk.a ? `<i class="mki an ${mk.a === 'done' ? 'a-done' : 'a-pend'}" title="${mk.a === 'done' ? 'Analizada' : 'Por analizar'}">${mk.a === 'done' ? '🎯' : '🔍'}</i>` : '<i class="mki an"></i>'}${r ? `<i class="mki r-${mk.r}" title="${r[1]}">${r[0]}</i>` : '<i class="mki"></i>'}${note ? `<i class="mki n" title="${esc(note.slice(0, 300))}">✎</i>` : '<i class="mki"></i>'}<span class="mkws">${ws}</span></span>`; }).join('');
+      if (!mk.a && !note && !why.length) return '';
+      const ws = why.slice(0, 2).map(k => { const w = W.get(k); return `<i class="mkw${w.g === 3 ? ' good' : ''}"><span class="nolang">${esc(EN() ? w.en : w.es)}</span></i>`; }).join('') + (why.length > 2 ? `<i class="mkw more" title="${esc(why.slice(2).map(k => (EN() ? W.get(k).en : W.get(k).es)).join(', '))}">+${why.length - 2}</i>` : '');
+      return `<span class="mkg2"><b class="mkgn">G${i + 1}</b>${mk.a ? `<i class="mki an ${mk.a === 'done' ? 'a-done' : 'a-pend'}" title="${mk.a === 'done' ? 'Analizada' : 'Por analizar'}">${mk.a === 'done' ? '🎯' : '🔍'}</i>` : '<i class="mki an"></i>'}${note ? `<i class="mki n" title="${esc(note.slice(0, 300))}">✎</i>` : '<i class="mki"></i>'}<span class="mkws">${ws}</span></span>`; }).join('');
     return `<span class="mkcol mkrows">${rows}</span>`;
   }
   /** Un equipo en su fila: siempre 6 huecos fijos; los leads con raya amarilla y los que salieron detrás, azul. */
@@ -167,9 +166,8 @@ const Dash = (() => {
   function stateBar(all) {
     const n = f => all.filter(f).length, mk = s => s.mark || {};
     const cur = Stats.fList(F.mark), on = v => (v ? cur.length === 1 && cur[0] === v : !cur.length);
-    const B = [['', 'Todas', all.length, ''], ['analyze', '🔍 Por analizar', n(s => mk(s).a === true), 'pend'], ['analyzed', '🎯 Analizadas', n(s => mk(s).a === 'done'), 'done'], ['noan', 'Sin analizar', n(s => !mk(s).a), 'noan'],
-      ['good', '✓ Buenas', n(s => mk(s).r === 'good'), 'good'], ['meh', '– Regulares', n(s => mk(s).r === 'meh'), 'meh'], ['bad', '✗ Malas', n(s => mk(s).r === 'bad'), 'bad']];
-    return `<div class="dgstate" role="group" title="Pulsa para ver solo esas">${B.map(([v, l, c, cls], i) => `${i === 4 ? '<span class="dgsep"></span>' : ''}<button class="dgst ${cls}${on(v) ? ' on' : ''}" data-dgst="${v}" aria-pressed="${on(v)}"><span>${l}</span><b>${c}</b></button>`).join('')}</div>`;
+    const B = [['', 'Todas', all.length, ''], ['analyze', '🔍 Por analizar', n(s => mk(s).a === true), 'pend'], ['analyzed', '🎯 Analizadas', n(s => mk(s).a === 'done'), 'done'], ['noan', 'Sin analizar', n(s => !mk(s).a), 'noan']];
+    return `<div class="dgstate" role="group" title="Pulsa para ver solo esas">${B.map(([v, l, c, cls]) => `<button class="dgst ${cls}${on(v) ? ' on' : ''}" data-dgst="${v}" aria-pressed="${on(v)}"><span>${l}</span><b>${c}</b></button>`).join('')}</div>`;
   }
   function partidas(ms, all) {
     const a = Stats.advanced(ms);

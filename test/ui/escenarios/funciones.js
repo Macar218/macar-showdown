@@ -29,6 +29,7 @@ module.exports = {
     // Calculadora: con tu equipo y un rival sale el daño.
     c.J(`(async () => { show('calc'); await new Promise(r => setTimeout(r, 2500)); Calc.showRivals([{ ...P.blankMon('Incineroar'), item: 'Sitrus Berry', moves: ['Fake Out', 'Flare Blitz', 'Parting Shot', 'Knock Off'] }]); return 1; })()`, 3000),
     c.A(`(() => { const t = (document.querySelector('#calcPage') || {}).innerText || ''; return /\\d+(,\\d)?\\s*-\\s*\\d+(,\\d)?%|\\d+(\\.\\d)? - \\d+(\\.\\d)?%/.test(t) ? 'OK la calculadora da daño' : 'FALLO sin daño en la calculadora'; })()`),
+    c.A(`(() => { const b = document.querySelector('#calcPage .sdmv[title]'); const t = b ? b.title : ''; return /·/.test(t) ? 'OK al pasar por un ataque: ' + t.split('\\n')[0] + (t.includes('\\n') ? ' + descripción' : '') : 'FALLO sin la ayuda del ataque: ' + t; })()`),
     c.C('calculadora')
   ]
 };

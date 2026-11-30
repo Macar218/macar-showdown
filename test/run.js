@@ -362,6 +362,21 @@ t('combate en directo: los que no han salido no cuentan como debilitados', () =>
   assert.strictEqual(run(3).foe.team[0].fainted, true);
 });
 
+t('estilos: las clases que tapan toda la ventana solo se usan en su sitio (en la 0.32 «tour» congeló el Calendario)', () => {
+  const dir = path.join(__dirname, '..', 'renderer');
+  const css = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  const re = /(^|\})\s*\.([a-z][\w-]*)\{([^}]*)\}/gm;
+  const cover = new Set();
+  for (let m; (m = re.exec(css));) if (/position:\s*fixed/.test(m[3]) && (/inset:\s*0/.test(m[3]) || /width:\s*100vw/.test(m[3]))) cover.add(m[2]);
+  assert.ok(cover.has('tour') && cover.has('modal'), 'se encuentran las capas');
+  const files = fs.readdirSync(dir).filter(f => /\.(js|html)$/.test(f) && f !== 'i18n.js');
+  for (const name of cover) {
+    const use = new RegExp(`(class="[^"]*\\b${name}\\b[^"]*"|className\\s*=\\s*['"\`][^'"\`]*\\b${name}\\b|classList\\.(add|toggle)\\(['"]${name}['"])`);
+    const where = files.filter(f => use.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+    assert.ok(where.length <= 1, `la clase «${name}» (tapa la ventana) se usa en ${where.join(', ')}`);
+  }
+});
+
 t('la interfaz no tiene errores de sintaxis', () => {
   const dir = path.join(__dirname, '..', 'renderer');
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.js'))) {
