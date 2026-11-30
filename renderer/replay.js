@@ -175,7 +175,7 @@ const Viewer = (() => {
       ${chips}
       <p class="note">${tt('Si no es ninguno de estos, suele ser el equipo. Con borde discontinuo: ya está en tus notas.', 'If it is none of these, it is usually the team. Dashed border: already in your notes.')}</p>
       <label class="field">${tt('Lo que te llevas', 'What you take away')}<textarea id="rvLesson" rows="2" placeholder="${tt('Una frase para recordar la próxima vez…', 'One sentence to remember next time…')}">${esc(r.lesson || '')}</textarea></label>
-      <div class="row-btns"><button class="btn sm${done ? ' on' : ''}" data-rvdone="1">${done ? tt('✓ Analizada', '✓ Analysed') : tt('Marcar como analizada', 'Mark as analysed')}</button><span class="note" id="rvRevSaved"></span></div>
+      <div class="row-btns"><button class="btn rvdone${done ? ' on' : ''}" data-rvdone="1">${done ? tt('🎯 Analizada', '🎯 Analysed') : tt('🔍 Marcar como analizada', '🔍 Mark as analysed')}</button><span class="note" id="rvRevSaved"></span></div>
       <h4>${tt('Momentos clave', 'Key moments')} <span class="note">${tt('del registro · pulsa para ir al turno', 'from the log · click to go to the turn')}</span></h4>
       ${km.length ? `<div class="rvkm">${km.map(k => `<button class="rvk ${KCLS[k.t] || ''}" data-rvturn="${k.turn}"><b>T${k.turn}</b><span>${kmText(k)}</span></button>`).join('')}</div>` : `<p class="note">${tt('Nada destacado en el registro.', 'Nothing notable in the log.')}</p>`}
     </div>`;

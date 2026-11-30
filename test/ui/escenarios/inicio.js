@@ -52,6 +52,15 @@ module.exports = {
     c.J(`Home.state.tab = 'semana'; Home.state.week = Season.weekOf(Season.today()); Home.render(); 1`, 1500),
     c.A(`(() => { const n = document.querySelectorAll('#v-inicio .hmbs .hmsplit').length, up = document.querySelectorAll('#v-inicio .hmbs [data-hm=up]').length; return n && up ? 'OK Semana con reparto (' + n + ') y ↑ (' + up + ')' : 'FALLO Semana: reparto ' + n + ', ↑ ' + up; })()`),
     c.C('semana_dos'),
+    // Semana con torneos oficiales (la del Regional de Stuttgart).
+    c.J(`Home.state.off = 'all'; Home.state.week = '2026-11-23'; Home.render(); 1`, 1200),
+    c.A(`(() => { const t = [...document.querySelectorAll('#v-inicio .hmbtour')].map(x => x.textContent.trim()); return t.some(x => /Stuttgart/.test(x)) ? 'OK torneos en la Semana: ' + t.join(', ') : 'FALLO sin torneos en la Semana'; })()`),
+    c.C('semana_torneos'),
+    // Cronómetro con lo previsto de cada actividad (sesión de TB + Jugar + Análisis de 1 h).
+    c.J(`(async () => { const s = await Sess.create({ type: 'tbplay', goal: 'Cronómetro', day: Season.today(), planMin: 60 }, true); window.__ts = s.id; show('inicio'); Home.state.tab = 'hoy'; Home.render(); await Home.bar(); return 1; })()`, 2000),
+    c.A(`(() => { const side = document.querySelectorAll('#sessTimer .sbbar').length, hoy = document.querySelectorAll('#v-inicio .sbacts.big .sbbar').length, tx = (document.querySelector('#sessTimer .sbacts') || {}).innerText || ''; return side === 3 && hoy === 3 ? 'OK previsto en el cronómetro y en Hoy: ' + tx.replace(/\\s+/g, ' ') : 'FALLO barras: menú ' + side + ', Hoy ' + hoy; })()`),
+    c.C('cronometro_previsto'),
+    c.J(`(async () => { await Sess.finish(window.__ts, {}); await Home.bar(); return 1; })()`, 1000),
     // Calendario: los oficiales de noviembre de 2026 (LAIC y Stuttgart), su filtro y «Lo voy a jugar».
     c.J(`Home.state.tab = 'cal'; Home.state.month = '2026-11'; Home.state.day = '2026-11-28'; Home.state.off = 'all'; Home.render(); 1`, 1500),
     c.A(`(() => { const t = [...document.querySelectorAll('#v-inicio .hmchip.off')].map(x => x.textContent.trim()); return t.some(x => /LAIC/.test(x)) && t.some(x => /Stuttgart/.test(x)) ? 'OK oficiales: ' + [...new Set(t)].join(', ') : 'FALLO oficiales: ' + t.join(', '); })()`),

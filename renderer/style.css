@@ -2883,3 +2883,31 @@ body.navmini .side .brand{flex-direction:column;align-items:center;gap:3px}
 .hmdoff .btn{margin-left:auto}
 .hmbs .hmsplit i{white-space:normal}
 .hmbsmain{min-width:0;max-width:100%}
+
+/* 0.31.2: cronómetro con lo previsto de cada actividad (menú lateral y Hoy) */
+.sbact .sbv{display:inline-flex;align-items:baseline;gap:3px}
+.sbact .sbv small{font-family:var(--mono);font-size:.85em;opacity:.75}
+.sbbar{display:block;height:5px;border-radius:4px;background:rgba(6,18,52,.8);overflow:hidden;width:100%}
+.sbbar i{display:block;height:100%;border-radius:4px;transition:width .4s}
+.sbact.p-tb .sbbar i{background:#a77bff}.sbact.p-play .sbbar i{background:#38d4ff}.sbact.p-serious .sbbar i{background:#ffb03a}.sbact.p-an .sbbar i{background:#4fe08a}
+.sbact.on .sbbar{background:rgba(0,0,0,.3)}.sbact.on .sbbar i{background:#fff}
+.sbact.noplan{opacity:.55}
+.sbacts.big .sbact .sbbar{height:7px;margin-top:4px}
+/* Menú lateral: una fila larga por actividad (nombre, hecho / previsto y su barra). */
+.sesstimer .sbacts.wplan{grid-template-columns:1fr;gap:5px}
+.sesstimer .sbacts.wplan .sbact{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;padding:5px 8px;font-size:11.5px}
+.sesstimer .sbacts.wplan .sbact .sbv b{font-size:13px}
+.sesstimer .sbacts.wplan .sbbar{grid-column:1/-1;height:6px}
+.sesstimer .sbacts.wplan .sbact.pause{grid-column:auto;display:flex}
+.sesstimer .sbacts.wplan .sbact.noplan{padding:3px 8px}
+@media (max-height:960px){.sesstimer .sbacts.wplan{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.sesstimer .sbacts.wplan .sbact{display:flex;flex-direction:column;align-items:center;gap:0;padding:3px 4px 5px;position:relative;overflow:hidden}.sesstimer .sbacts.wplan .sbact .sbv small{display:none}.sesstimer .sbacts.wplan .sbact .sbv b{font-size:11px}.sesstimer .sbacts.wplan .sbbar{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}.sesstimer .sbacts.wplan .sbact.pause{grid-column:1/-1;flex-direction:row;justify-content:center;padding:2px 6px}.sesstimer .sbacts.wplan .sbact.noplan{padding:3px 4px 5px}}
+/* Visor: «Marcar como analizada» bien grande. */
+.rvrev .rvdone{font-size:15px;font-weight:700;padding:11px 20px;border-radius:12px;border:2px solid var(--good);background:rgba(79,224,138,.12);color:#c9ffdd;flex:1 1 auto}
+.rvrev .rvdone:hover{background:rgba(79,224,138,.22)}
+.rvrev .rvdone.on{background:var(--good);color:#06240f;border-color:var(--good)}
+/* Semana: torneos oficiales del día */
+.hmbtours{display:flex;flex-direction:column;gap:3px}
+.hmbtour{display:block;font-size:11px;font-weight:700;padding:3px 6px;border-radius:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(147,180,234,.1);color:#c9d6f5;border:1px dashed rgba(147,180,234,.35)}
+.hmbtour.t-intl{background:rgba(56,212,255,.14);color:#9fe6ff;border-color:rgba(56,212,255,.5)}
+.hmbtour.t-worlds,.hmbtour.mine{background:rgba(255,226,122,.18);color:var(--gold);border:1px solid rgba(255,226,122,.6)}
+.hmbtour.t-special{color:#e0c9ff;border-color:rgba(197,140,255,.4)}
