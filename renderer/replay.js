@@ -134,19 +134,22 @@ const Viewer = (() => {
   function tagsHTML() {
     const L = String(V.notes || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
       const a = Stats.tagOf(l);
-      if (a) return { ...a, cls: a.good ? 'good' : 'bad' };
+      if (a) return { ...a, cls: a.good ? 'good' : a.look ? 'look' : 'bad' };
       const m = l.match(/^\[T(\d+)\]\s*(.*)$/i);
       return { turn: m ? +m[1] : null, label: '', text: m ? m[2] : l, cls: 'plain' };
     });
     if (!L.length) return `<p class="note">${tt('Aún no hay notas en esta partida. Apunta arriba o escribe en «Notas» (debajo del combate): todas salen aquí, en rojo lo mal hecho, en verde lo bien hecho y el resto en blanco.', 'No notes in this game yet. Add one above or write in «Notes» (under the battle): they all show here, red for done badly, green for done well and the rest in white.')}</p>`;
     const n = c => L.filter(t => t.cls === c).length;
-    return `<p class="rvtagsum"><span class="bad">✗ ${n('bad')}</span><span class="good">✓ ${n('good')}</span><span class="plain">💬 ${n('plain')}</span></p><div class="rvtags">${L.map(t => `<button class="rvtag ${t.cls}"${t.turn != null ? ` data-rvturn="${t.turn}"` : ' data-rvnoop="1"'} title="${t.turn != null ? tt('Ir a ese turno', 'Go to that turn') : tt('Nota general', 'General note')}"><b>${t.turn != null ? `T${t.turn}` : tt('Gen.', 'Gen.')}</b>${t.label ? `<i>${esc(t.label)}</i>` : ''}<span class="nolang">${esc(t.text)}</span></button>`).join('')}</div>`;
+    return `<p class="rvtagsum">${n('look') ? `<span class="look">🔍 ${n('look')}</span>` : ''}<span class="bad">✗ ${n('bad')}</span><span class="good">✓ ${n('good')}</span><span class="plain">💬 ${n('plain')}</span></p><div class="rvtags">${L.map(t => `<button class="rvtag ${t.cls}"${t.turn != null ? ` data-rvturn="${t.turn}"` : ' data-rvnoop="1"'} title="${t.turn != null ? tt('Ir a ese turno', 'Go to that turn') : tt('Nota general', 'General note')}"><b>${t.turn != null ? `T${t.turn}` : tt('Gen.', 'Gen.')}</b>${t.label ? `<i>${esc(t.label)}</i>` : ''}<span class="nolang">${esc(t.text)}</span></button>`).join('')}</div>`;
   }
   function reviewHTML() {
     const r = V.review || { why: [], lesson: '' }, on = new Set(r.why || []);
     const notesWhy = Stats.whyOf({ notes: V.notes }), lost = V.s.result === 'loss';
     const W = Stats.ALL;
-    const chips = [0, 1, 2, 3].map(g => `<div class="rvwg${g === 3 ? ' good' : ''}"><small>${tt(...GROUPS[g])}</small><div class="rvwchips">${W.filter(w => w.g === g).map(w => `<button class="rvw${g === 3 ? ' good' : ''}${on.has(w.k) ? ' on' : ''}${!on.has(w.k) && notesWhy.has(w.k) ? ' innotes' : ''}" data-rvwhy="${w.k}" aria-pressed="${on.has(w.k)}" title="${esc(tt(...GUIDE[w.k]))}">${wLabel(w)}</button>`).join('')}</div></div>`).join('');
+    // Dos filas (mal hecho, con el error de juego primero; bien hecho); en una victoria, primero lo bien hecho.
+    const rows = [[W.filter(w => w.g !== 3), false], [W.filter(w => w.g === 3), true]];
+    if (V.s.result === 'win') rows.reverse();
+    const chips = rows.map(([L, good]) => `<div class="rvwg${good ? ' good' : ''}"><small>${good ? tt('Bien hecho', 'Done well') : tt('Mal hecho', 'Done badly')}</small><div class="rvwchips">${L.map(w => `<button class="rvw${good ? ' good' : ''}${on.has(w.k) ? ' on' : ''}${!on.has(w.k) && notesWhy.has(w.k) ? ' innotes' : ''}" data-rvwhy="${w.k}" aria-pressed="${on.has(w.k)}" title="${esc(tt(...GUIDE[w.k]))}">${wLabel(w)}</button>`).join('')}</div></div>`).join('');
     const km = V.km || [];
     const mine = side => side && side === (V.s.me || 'p1');
     const nm = n => `<span class="nolang">${esc(n || '')}</span>`;
@@ -209,6 +212,7 @@ const Viewer = (() => {
       await api.setReview(id, r);
       const x = typeof M !== 'undefined' && Array.isArray(M) ? M.find(y => y.id === id) : null;
       if (x) x.review = r.why.length || r.lesson.trim() ? r : null;
+      document.dispatchEvent(new CustomEvent('ms:match', { detail: { id } }));
       const el = document.querySelector('#rvRevSaved'); if (el) el.textContent = tt('Guardado', 'Saved');
     }, 500);
   }
@@ -450,6 +454,7 @@ const Viewer = (() => {
       await api.setNotes(id, text);
       const x = typeof M !== 'undefined' && Array.isArray(M) ? M.find(y => y.id === id) : null;
       if (x) x.notes = text;
+      document.dispatchEvent(new CustomEvent('ms:match', { detail: { id } }));
       const el = document.querySelector('#rvSaved');
       if (el) el.textContent = 'Guardado';
     }, 500);
@@ -495,6 +500,8 @@ const Viewer = (() => {
     clearTimeout(saveTimer);
     const notes = V.notes, id = V.id;
     api.setNotes(id, notes);
+    { const x = typeof M !== 'undefined' && Array.isArray(M) ? M.find(y => y.id === id) : null; if (x) x.notes = notes; }
+    setTimeout(() => document.dispatchEvent(new CustomEvent('ms:match', { detail: { id } })), 0);
     V = null;
     const el = document.querySelector('#rvWrap');
     if (el) { el.innerHTML = ''; el.classList.add('hide'); }
@@ -527,7 +534,7 @@ const Viewer = (() => {
     else if (d.rvwhere) { V.add.where = d.rvwhere; V.add.msg = ''; if (d.rvwhere === 'gen') { V.add.pin = null; V.add.act = ''; } redrawOts(); }
     else if (d.rvadd) addTag();
     else if (d.rvkind) { V.add.kind = d.rvkind; const w = Stats.ALL.find(x => x.k === V.add.k); if (d.rvkind === 'none' || (w && (w.g === 3) !== (d.rvkind === 'good'))) V.add.k = ''; V.add.msg = ''; redrawOts(); const t = document.querySelector(d.rvkind === 'none' ? '#rvAddTxt' : '#rvAddK'); if (t) t.focus(); }
-    else if (d.rvdone) { const mk = { ...(V.s.mark || {}) }; mk.a = mk.a === 'done' ? false : 'done'; V.s.mark = mk.r || mk.a ? mk : null; api.setMark(V.id, V.s.mark || {}); const x = typeof M !== 'undefined' ? M.find(y => y.id === V.id) : null; if (x) x.mark = V.s.mark; redrawOts(); }
+    else if (d.rvdone) { const mk = { ...(V.s.mark || {}) }; mk.a = mk.a === 'done' ? false : 'done'; V.s.mark = mk.r || mk.a ? mk : null; api.setMark(V.id, V.s.mark || {}); const x = typeof M !== 'undefined' ? M.find(y => y.id === V.id) : null; if (x) x.mark = V.s.mark; document.dispatchEvent(new CustomEvent('ms:match', { detail: { id: V.id } })); redrawOts(); }
     else if (d.txnote != null) { const n = +d.txnote; run(`Replays.battle.seekTurn(${n})`); mark('', n); }
     else if (b.id === 'rvMark') mark();
   });

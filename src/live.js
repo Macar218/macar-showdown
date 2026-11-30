@@ -10,14 +10,21 @@ const { SDAPP } = require('./sdapp');
 
 /** Lee un combate del cliente de Showdown (room puede no tener petición: replays). mineId = 'p1'/'p2' para fijar tu lado. */
 const READ = `(room, b, mineId) => {
+    // Debilitados: los que tienen «|faint|» en el registro hasta el paso que se ve (en una replay, no los de turnos futuros).
+    // Ojo: Showdown pone 0 PS a los que aún no han salido al campo, así que 0 PS no basta para darlo por debilitado.
+    const idOf = x => String(x || '').replace(/^(p\\d)[a-z]?: */, '$1: ');
+    const steps = b.stepQueue || [], upto = typeof b.currentStep === 'number' && b.currentStep >= 0 && b.currentStep < steps.length ? b.currentStep + 1 : steps.length;
+    const fnt = new Set();
+    for (let i = 0; i < upto; i++) { const l = steps[i]; if (typeof l === 'string' && l.startsWith('|faint|')) fnt.add(idOf(l.split('|')[2])); }
     const mon = (p, req) => {
       if (!p) return null;
+      const dead = fnt.has(idOf(p.ident)) || (!!p.fainted && p.hp === 0);
       const o = {
         species: p.speciesForme || p.species || '',
         name: p.name || '',
         level: p.level || 50,
-        hp: p.maxhp ? Math.round((p.hp / p.maxhp) * 1000) / 10 : 100,
-        fainted: !!p.fainted || p.hp === 0,
+        hp: dead ? 0 : p.maxhp && (p.hp > 0 || p.hpcolor) ? Math.round((p.hp / p.maxhp) * 1000) / 10 : 100,
+        fainted: dead,
         status: p.status || '',
         boosts: Object.assign({}, p.boosts || {}),
         item: p.item || '',
@@ -35,7 +42,8 @@ const READ = `(room, b, mineId) => {
         const c = String(req.condition || '');
         const m = c.match(/^(\\d+)\\/(\\d+)/);
         if (m) { o.hp = Math.round((+m[1] / +m[2]) * 1000) / 10; o.hpAbs = [+m[1], +m[2]]; }
-        if (/ fnt$/.test(c) || c === '0 fnt') o.fainted = true;
+        // Lo que dice el servidor de tus Pokémon manda (también si sigue vivo aunque el cliente diga 0 PS).
+        if (c) o.fainted = / fnt$/.test(c) || c === '0 fnt';
         const st = c.split(' ')[1];
         if (st && st !== 'fnt') o.status = st;
       }

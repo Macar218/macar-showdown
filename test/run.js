@@ -343,6 +343,23 @@ t('tendencias: jugadas de los turnos 1 y 2, cambios, Protect seguido, mega e ín
   const got = new Store(dir).list()[0];
   assert.deepStrictEqual([got.tv, got.p1.act.length, got.notes, got.result], [require('../src/parser').TV, 4, 'nota', 'win']);
   assert.strictEqual(fs.readFileSync(path.join(dir, 'partidas', 'x-1.json'), 'utf8'), before);
+  // «Por analizar» marcado en directo: la partida queda por analizar al guardarse.
+  const st1 = new Store(dir); st1.setData('liveNotes', { 'gen9x-7': '[T1] Por analizar: ' });
+  assert.strictEqual(st1.saveLog({ id: 'battle-gen9x-7', log }).summary.mark.a, true);
+});
+
+t('combate en directo: los que no han salido no cuentan como debilitados', () => {
+  const { REPLAY } = require('../src/live');
+  const pk = (ident, sp, hp, maxhp, extra) => ({ ident, speciesForme: sp, name: sp, hp, maxhp, boosts: {}, moveTrack: [], ...extra });
+  const me = { name: 'Yo', sideid: 'p1', pokemon: [pk('p1: Aerodactyl', 'Aerodactyl', 0, 100, { hpcolor: 'r' }), pk('p1: Kingambit', 'Kingambit', 0, 1000)], active: [], sideConditions: {} };
+  const foe = { name: 'Rival', sideid: 'p2', pokemon: [pk('p2: Incineroar', 'Incineroar', 50, 100, { hpcolor: 'y' }), pk('p2: Sneasler', 'Sneasler', 0, 1000)], active: [], sideConditions: {} };
+  me.foe = foe;
+  const steps = ['|turn|1', '|faint|p1a: Aerodactyl', '|turn|2', '|faint|p2a: Incineroar'];
+  const run = cur => new Function('Replays', `return ${REPLAY('p1')}`)({ battle: { p1: me, p2: foe, stepQueue: steps, currentStep: cur, turn: 1 } }).battle;
+  const b = run(2);
+  assert.deepStrictEqual(b.me.team.map(m => [m.species, m.fainted, m.hp]), [['Aerodactyl', true, 0], ['Kingambit', false, 100]]);
+  assert.deepStrictEqual(b.foe.team.map(m => [m.species, m.fainted, m.hp]), [['Incineroar', false, 50], ['Sneasler', false, 100]], 'el debilitado de un turno futuro no cuenta');
+  assert.strictEqual(run(3).foe.team[0].fainted, true);
 });
 
 t('la interfaz no tiene errores de sintaxis', () => {
@@ -454,7 +471,12 @@ t('análisis: momentos clave del registro, motivos (análisis y notas) y filtro'
   const w = Stats.whyCount([{ ...s2, result: 'loss' }]);
   assert.strictEqual(w.n.macro, 1); assert.strictEqual(w.lessons[0].text, 'Guardar a Garchomp para Charizard');
   // Notas generales (sin turno) y lo bien hecho (verde): cuentan para el filtro, no para «Por qué pierdes».
-  assert.deepStrictEqual(Stats.tagOf('Buena jugada: Protect en el T3'), { k: 'gplay', good: true, turn: null, label: 'Buena jugada', text: 'Protect en el T3' });
+  assert.deepStrictEqual(Stats.tagOf('Buena jugada: Protect en el T3'), { k: 'gplay', good: true, look: false, turn: null, label: 'Buena jugada', text: 'Protect en el T3' });
+  assert.deepStrictEqual(['[T3] Por analizar: ', '[T4] To analyse: x', '[T5] Mal hecho: ', '[T6] Bad play:'].map(l => [Stats.tagOf(l).k, Stats.tagOf(l).look, Stats.tagOf(l).turn]), [['tolook', true, 3], ['tolook', true, 4], ['bplay', false, 5], ['bplay', false, 6]]);
+  assert.ok(!Stats.ALL.some(w => w.k === 'tolook' || w.k === 'bplay'), 'las marcas en directo no son motivos');
+  assert.deepStrictEqual(Stats.WHY.slice(0, 3).map(w => w.k), ['play', 'team', 'preview']);
+  const lm = [{ me: 'p1', result: 'loss', notes: '[T2] Por analizar: ', p1: {}, p2: {} }, { me: 'p1', result: 'loss', notes: '[T2] Mal hecho: x', p1: {}, p2: {} }];
+  assert.deepStrictEqual([Stats.filter(lm, { mark: 'ltolook' }).length, Stats.filter(lm, { mark: 'lbplay' }).length, Stats.whyCount(lm).done], [1, 1, 0]);
   assert.strictEqual(Stats.tagOf('[T4] Macro: cambio malo').turn, 4);
   assert.strictEqual(Stats.tagOf('[T1] Garchomp entra:'), null);
   st.setNotes(s.id, 'Macro: sin plan para Charizard\n[T5] Good read: Protect');
@@ -479,6 +501,13 @@ t('análisis: momentos clave del registro, motivos (análisis y notas) y filtro'
 // El índice local de partidas: arranca sin abrir los archivos, ve los cambios de fuera y no pierde lo guardado mientras lee.
 t('plan de temporada: reparto, semanas, estudio, días sin jugar y regulación', () => {
   const S = require('../renderer/season');
+  // Torneos oficiales en el Calendario, con su filtro.
+  assert.deepStrictEqual(S.officialOn('2026-11-28').map(o => o.name), ['Stuttgart Regional']);
+  assert.deepStrictEqual(S.officialOn('2026-11-28', 'big'), []);
+  assert.deepStrictEqual(S.officialOn('2026-11-21', 'big').map(o => o.tier), ['intl']);
+  assert.deepStrictEqual(S.officialOn('2026-12-05', 'eu'), [], 'Las Vegas no es de Europa');
+  assert.deepStrictEqual(S.officialOn('2027-08-14', 'none'), []);
+  assert.ok(S.OFFICIAL.every(o => S.isDay(o.start) && S.isDay(o.end) && o.end >= o.start));
   // Reparto de 5 en 5 que suma el total.
   assert.deepStrictEqual(S.split(90, 'play'), { tb: 0, play: 45, serious: 0, an: 45 });
   assert.deepStrictEqual(S.split(90, 'serious'), { tb: 0, play: 0, serious: 60, an: 30 });

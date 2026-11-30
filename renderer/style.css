@@ -2825,3 +2825,61 @@ body.navmini .side .brand{flex-direction:column;align-items:center;gap:3px}
 @media (max-width:900px){.tndtop{grid-template-columns:1fr}}
 .ptd{padding:2px 9px;border-radius:999px;background:rgba(255,196,77,.16);color:#ffe3a3;font-size:12.5px}
 .ptd b{color:#fff}
+
+/* 0.31.1: reparto de cada sesión, «Qué toca hoy» y «Lo que quieres hacer» más grandes, objetivo del cronómetro */
+.hmsplit{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.hmsplit i{font-style:normal;font-size:11.5px;padding:1px 7px;border-radius:999px;white-space:nowrap;color:#e8eeff}
+.hmsplit i b{font-family:var(--mono)}
+.hmsplit i.p-tb{background:rgba(167,123,255,.22);color:#dccdff}.hmsplit i.p-play{background:rgba(56,212,255,.18);color:#bfefff}
+.hmsplit i.p-serious{background:rgba(255,176,58,.2);color:#ffd9a0}.hmsplit i.p-an{background:rgba(79,224,138,.18);color:#bff5d3}
+.hytask .hmsplit i{font-size:12.5px;padding:2px 9px}
+.hmbs .hmsplit{gap:3px}.hmbs .hmsplit i{font-size:10.5px;padding:1px 5px}
+.hyday{border:1px solid rgba(56,212,255,.45);box-shadow:0 0 0 1px rgba(56,212,255,.12),0 10px 30px rgba(0,0,0,.25)}
+.hyday>h2{font-size:22px}
+.hytask{padding:14px 16px;gap:14px}
+.hytt>b{font-size:19px}
+.hytg{font-size:15px}
+.hytask .hyta .btn.sm{font-size:13px;padding:7px 12px}
+.hytask .hyta .btn.sm.ibtn{padding:7px 10px}
+.hyformh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hmwantc{border:1px solid rgba(56,212,255,.45);box-shadow:0 0 0 1px rgba(56,212,255,.12),0 10px 30px rgba(0,0,0,.25)}
+.hmwantc>h2{font-size:24px}
+.hmwantc .field{font-size:15px}
+.hmwantc textarea[data-hmw=want]{font-size:17px;min-height:120px}
+.hmwantc input,.hmwantc select{font-size:16px}
+.side .sbgoal{font-size:13.5px;-webkit-line-clamp:4}
+.side .sbgoal small{font-size:10.5px}
+
+/* 0.31.1: marcas en directo (Jugar) */
+.nhlk.look{color:#ffd166}.nhltx.look{color:#ffe7a6;text-decoration-color:rgba(255,209,102,.75)}
+.nbmarks{display:flex;align-items:center;gap:5px;flex:0 0 auto;padding:3px 0}
+.nbmarks small{color:var(--muted);font-size:11px;white-space:nowrap;margin-right:2px}
+.nbm{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.nbm:disabled{opacity:.4;cursor:default}
+.nbm.look:not(:disabled){border-color:rgba(255,209,102,.6);color:#ffe7a6}.nbm.look:not(:disabled):hover{background:rgba(255,209,102,.18)}
+.nbm.bad:not(:disabled){border-color:rgba(255,107,107,.6);color:#ffc4c4}.nbm.bad:not(:disabled):hover{background:rgba(255,107,107,.18)}
+.nbm.good:not(:disabled){border-color:rgba(79,224,138,.6);color:#b9f5d0}.nbm.good:not(:disabled):hover{background:rgba(79,224,138,.18)}
+.nbmok{font-style:normal;font-weight:700;font-size:12px;min-width:36px}
+.nbmok.look{color:#ffd166}.nbmok.bad{color:var(--bad)}.nbmok.good{color:var(--good)}
+@media (max-width:1100px){.nbm span{display:none}.nbm{padding:4px 9px}}
+.rvtag.look{border-left-color:#ffd166;background:rgba(255,209,102,.1)}.rvtag.look i{color:#ffe7a6}
+.rvtagsum .look{color:#ffd166}
+.rwc.rwmore{border-style:dashed;color:var(--muted)}
+.rwc.rwmore:hover{color:var(--ink)}
+.nbtop .nbhead{overflow:hidden;text-overflow:ellipsis}
+#nbWho{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nbhead b{flex:0 0 auto}
+@media (max-width:760px){.nbmarks small{display:none}}
+
+/* 0.31.1: torneos oficiales en el Calendario */
+.hmchip.off{background:rgba(147,180,234,.1);color:#c9d6f5;border:1px dashed rgba(147,180,234,.35)}
+.hmchip.off.t-intl{background:rgba(56,212,255,.14);color:#9fe6ff;border-color:rgba(56,212,255,.5)}
+.hmchip.off.t-worlds{background:rgba(255,226,122,.18);color:var(--gold);border:1px solid rgba(255,226,122,.6)}
+.hmchip.off.t-special{color:#e0c9ff;border-color:rgba(197,140,255,.4)}
+.hmoffsel{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-left:auto}
+.hmoffsel select{font-size:12px;padding:3px 6px}
+.hmdoff{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0;padding:8px 10px;border-radius:9px;background:rgba(147,180,234,.08);border:1px dashed rgba(147,180,234,.3)}
+.hmdoff.t-intl{border-color:rgba(56,212,255,.5)}.hmdoff.t-worlds{border-color:rgba(255,226,122,.6)}
+.hmdoff .btn{margin-left:auto}
+.hmbs .hmsplit i{white-space:normal}
+.hmbsmain{min-width:0;max-width:100%}

@@ -222,6 +222,8 @@ class Store {
       session: prev ? prev.session || null : (this.settings().sessionId || null),
       // Y con el equipo que tenías puesto (así en una sesión puedes cambiar de equipo y cada partida sabe el suyo).
       team: prev ? prev.team || null : (this.settings().teamId || null), review: (prev && prev.review) || null };
+    // Marcaste algo «Por analizar» en directo: la partida queda por analizar.
+    if (!(m.mark && m.mark.a) && /\[T\d+\]\s*(por analizar|to analyse)\s*:/i.test(m.notes || '')) m.mark = { r: (m.mark && m.mark.r) || '', a: true };
     m.summary = this.summarize(mid, m, endedAt || (prev && prev.summary.endedAt) || Date.now());
     // Las salas que no son un combate (el marcador de un Bo3, «game-bestof3-…») no se guardan.
     const named = p => !!(p && p.name);

@@ -7,8 +7,15 @@ module.exports = {
     // Un Bo3 tuyo (si no hay, una partida suelta) con sus motivos.
     c.J(`(async () => { const g = groupBo3(M.filter(x => x.me)).find(g => g.games.length >= 2) || groupBo3(M.filter(x => x.me))[0]; window.__ids = g ? g.games.map(x => x.id) : []; if (g) await openSet(window.__ids); return window.__ids.length; })()`, 2000),
     c.A(`(() => { if (!window.__ids.length) return 'OK (sin partidas)'; const n = document.querySelectorAll('#modalBox .rwhy').length; return n === window.__ids.length ? 'OK motivos en cada partida (' + n + ')' : 'FALLO bloques de motivos: ' + n; })()`),
+    // Motivos más sencillos: en una derrota lo mal hecho, en una victoria lo bien hecho; el resto con «+ Más».
+    c.A(`(() => { const r = document.querySelector('#modalBox .rwhy'); if (!r) return 'OK (sin partidas)'; const first = r.querySelector('[data-rwk]').dataset.rwk, res = r.dataset.rwres; return (res === 'win' ? first === 'gplay' : first === 'play') ? 'OK primero ' + first + ' (' + res + ')' : 'FALLO el primero es ' + first + ' (' + res + ')'; })()`),
+    c.J(`(() => { const m = document.querySelector('#modalBox .rwhy [data-rwmore]'); if (m) m.click(); return !!m; })()`, 500),
+    c.A(`(() => { const r = document.querySelector('#modalBox .rwhy'); if (!r) return 'OK (sin partidas)'; return r.querySelector('[data-rwk=macro]') && r.querySelector('[data-rwk=gteam]') && !r.querySelector('[data-rwmore]') ? 'OK con «+ Más» salen todos' : 'FALLO «+ Más» no abre el resto'; })()`),
     c.J(`(() => { const r = document.querySelector('#modalBox .rwhy'); if (!r) return 0; window.__rid = r.dataset.rwid; window.__had = (r.querySelector('[data-rwk=macro]').classList.contains('on')); r.querySelector('[data-rwk=macro]').click(); return 1; })()`, 1500),
     c.A(`(async () => { if (!window.__rid) return 'OK (sin partidas)'; const g = await api.get(window.__rid); const has = !!(g.review && (g.review.why || []).includes('macro')); return has !== window.__had ? 'OK motivo guardado' : 'FALLO el motivo no se ha guardado'; })()`),
+    // Lo que marques en el visor sale en la ventana sin cerrarla.
+    c.J(`(async () => { if (!window.__rid) return 0; const x = M.find(y => y.id === window.__rid); const r = { why: [...new Set([...((x.review || {}).why || []), 'luck'])], lesson: (x.review || {}).lesson || '' }; await api.setReview(x.id, r); x.review = r; document.dispatchEvent(new CustomEvent('ms:match', { detail: { id: x.id } })); return 1; })()`, 600),
+    c.A(`(() => { if (!window.__rid) return 'OK (sin partidas)'; const b = document.querySelector('#modalBox .rwhy[data-rwid="' + window.__rid + '"] [data-rwk=luck]'); return b && b.classList.contains('on') ? 'OK la ventana se actualiza sola' : 'FALLO la ventana no se actualiza'; })()`),
     c.J(`(() => { const r = document.querySelector('#modalBox .rwhy'); if (r) r.scrollIntoView(); return 1; })()`, 400),
     c.C('bo3'),
     // Marcas variadas en las últimas partidas y la lista de Partidas.

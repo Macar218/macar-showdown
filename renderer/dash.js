@@ -48,7 +48,7 @@ const Dash = (() => {
     const dstr = t => (t ? new Date(t).toISOString().slice(0, 10) : '');
     const any = F.result !== 'all' || F.days || F.minElo || ['lead', 'back', 'rival', 'oppLead', 'mark', 'why'].some(k => fl(F[k]).length);
     const wName = k => { const w = Stats.ALL.find(x => x.k === k); return w ? (EN() ? w.en : w.es) : k; };
-    const MK = [['', 'Cualquiera'], ['notes', 'Con notas'], ['analyze', 'Por analizar'], ['analyzed', 'Ya analizadas'], ['good', 'Buenas'], ['meh', 'Indiferentes'], ['bad', 'Malas'], ['none', 'Sin marcar']];
+    const MK = [['', 'Cualquiera'], ['notes', 'Con notas'], ['analyze', 'Por analizar'], ['analyzed', 'Ya analizadas'], ['good', 'Buenas'], ['meh', 'Indiferentes'], ['bad', 'Malas'], ['none', 'Sin marcar'], ['ltolook', 'En directo: 🔍 por analizar'], ['lbplay', 'En directo: ✗ mal hecho'], ['lgplay', 'En directo: ✓ buena jugada']];
     return `<div class="filters dfil">
       <div class="field">Resultado${seg('result', [['all', 'Todas'], ['win', 'Victorias'], ['loss', 'Derrotas']])}</div>
       <div class="field">Fechas<div class="dfdates">${seg('days', [[0, 'Todo'], [1, 'Hoy'], [7, '7 días'], [30, '30 días']])}<button class="btn ibtn${F.days === -1 ? ' on' : ''}" data-dcal="1" title="Elegir fechas"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></button></div></div>

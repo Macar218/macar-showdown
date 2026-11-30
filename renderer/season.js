@@ -223,6 +223,55 @@ const Season = (() => {
     { k: 'other', n: 'Otro (sin CP)', g: 'none', off: false }
   ];
   const TIER = Object.fromEntries(TIERS.map(t => [t.k, t]));
+  /*
+   * Torneos oficiales de VGC de la temporada 2027 (para verlos en el Calendario aunque no los juegues).
+   * Fuente: victoryroad.pro/2027-season-calendar (actualizado el 25-11-2026); la web oficial no publica la lista.
+   * [inicio, fin, tier (regional | special | intl | worlds), nombre, ciudad, zona (eu | na | latam | oce | mesa)]
+   */
+  const OFFICIAL_SRC = 'Victory Road · 25-11-2026';
+  const OFFICIAL = [
+    ['2026-09-19', '2026-09-20', 'regional', 'Baltimore Regional', 'Baltimore, USA', 'na'],
+    ['2026-09-26', '2026-09-27', 'regional', 'Frankfurt Regional', 'Frankfurt, Germany', 'eu'],
+    ['2026-09-26', '2026-09-27', 'regional', 'Brisbane Regional', 'Brisbane, Australia', 'oce'],
+    ['2026-10-03', '2026-10-04', 'regional', 'Recife Regional', 'Recife, Brazil', 'latam'],
+    ['2026-10-10', '2026-10-11', 'regional', 'Louisville Regional', 'Louisville, USA', 'na'],
+    ['2026-10-17', '2026-10-18', 'regional', 'Nice Regional', 'Nice, France', 'eu'],
+    ['2026-10-24', '2026-10-25', 'regional', 'Puebla Regional', 'Puebla, Mexico', 'latam'],
+    ['2026-10-31', '2026-11-01', 'regional', 'Gdańsk Regional', 'Gdańsk, Poland', 'eu'],
+    ['2026-11-14', '2026-11-15', 'special', 'Buenos Aires Special', 'Buenos Aires, Argentina', 'latam'],
+    ['2026-11-20', '2026-11-22', 'intl', 'Latin America International (LAIC)', 'São Paulo, Brazil', 'latam'],
+    ['2026-11-28', '2026-11-29', 'regional', 'Stuttgart Regional', 'Stuttgart, Germany', 'eu'],
+    ['2026-12-05', '2026-12-06', 'regional', 'Las Vegas Regional', 'Las Vegas, USA', 'na'],
+    ['2027-01-16', '2027-01-17', 'regional', 'Atlanta Regional', 'Atlanta, USA', 'na'],
+    ['2027-01-16', '2027-01-17', 'regional', 'Sydney Regional', 'Sydney, Australia', 'oce'],
+    ['2027-01-23', '2027-01-24', 'regional', 'Mérida Regional', 'Mérida, Mexico', 'latam'],
+    ['2027-01-30', '2027-01-31', 'regional', 'Birmingham Regional', 'Birmingham, UK', 'eu'],
+    ['2027-01-31', '2027-01-31', 'special', 'Auckland Special', 'Auckland, New Zealand', 'oce'],
+    ['2027-02-06', '2027-02-07', 'regional', 'Seattle Regional', 'Seattle, USA', 'na'],
+    ['2027-02-19', '2027-02-21', 'intl', 'Europe International (EUIC)', 'London, UK', 'eu'],
+    ['2027-02-27', '2027-02-28', 'regional', 'San Antonio Regional', 'San Antonio, USA', 'na'],
+    ['2027-02-27', '2027-02-28', 'regional', 'Santiago Regional', 'Santiago, Chile', 'latam'],
+    ['2027-02-28', '2027-02-28', 'special', 'Johannesburg Special', 'Johannesburg, South Africa', 'mesa'],
+    ['2027-03-06', '2027-03-07', 'regional', 'Rio de Janeiro Regional', 'Rio de Janeiro, Brazil', 'latam'],
+    ['2027-04-03', '2027-04-04', 'regional', 'Toronto Regional', 'Toronto, Canada', 'na'],
+    ['2027-04-10', '2027-04-11', 'special', 'Lisbon Special', 'Lisbon, Portugal', 'eu'],
+    ['2027-04-10', '2027-04-11', 'regional', 'Monterrey Regional', 'Monterrey, Mexico', 'latam'],
+    ['2027-04-17', '2027-04-18', 'regional', 'Milwaukee Regional', 'Milwaukee, USA', 'na'],
+    ['2027-04-24', '2027-04-25', 'special', 'Lima Special', 'Lima, Peru', 'latam'],
+    ['2027-05-08', '2027-05-09', 'regional', 'Prague Regional', 'Prague, Czechia', 'eu'],
+    ['2027-05-08', '2027-05-09', 'regional', 'Porto Alegre Regional', 'Porto Alegre, Brazil', 'latam'],
+    ['2027-05-22', '2027-05-23', 'regional', 'Utrecht Regional', 'Utrecht, Netherlands', 'eu'],
+    ['2027-05-29', '2027-05-30', 'regional', 'San Diego Regional', 'San Diego, USA', 'na'],
+    ['2027-05-29', '2027-05-30', 'regional', 'Melbourne Regional', 'Melbourne, Australia', 'oce'],
+    ['2027-06-05', '2027-06-06', 'special', 'Bologna Special', 'Bologna, Italy', 'eu'],
+    ['2027-06-18', '2027-06-20', 'intl', 'North America International (NAIC)', 'Chicago, USA', 'na'],
+    ['2027-08-13', '2027-08-15', 'worlds', 'World Championships', 'Singapore', 'int']
+  ].map(([start, end, tier, name, place, zone]) => ({ start, end, tier, name, place, zone }));
+  /** Los oficiales que tocan un día (f = 'all' | 'eu' = Europa + Internacionales + Mundial | 'big' = solo Internacionales y Mundial | 'none'). */
+  function officialOn(day, f = 'all') {
+    if (f === 'none') return [];
+    return OFFICIAL.filter(o => day >= o.start && day <= o.end && (f === 'all' || o.tier === 'intl' || o.tier === 'worlds' || (f === 'eu' && o.zone === 'eu')));
+  }
   const GROUPS = [['lc', 'League Challenge', 4], ['cup', 'League Cup', 4], ['online', 'Online', 4], ['ri', 'Regional + International', 5], ['worlds', 'World Championship', 1]];
   /** CP y premio oficial ($) de la tabla por tier y puesto, con el cupo mínimo de jugadores (sin asistentes, no se comprueba). */
   function cpFor(tier, place, players) {
@@ -272,6 +321,6 @@ const Season = (() => {
     return 0;
   }
 
-  return { ratio, ratioLight, ratioAdvice, ratioTxt, PILLARS, PK, TYPES, TYPE, FOCUS, DURS, CFG, CP_TABLE, TIERS, TIER, GROUPS, dayOf, isDay, parseDay, addDays, weekOf, diffDays, today, cfgOf, zero, sum, split, round5, stateOf, dayCount, tracked, realMin, planMin, estimate, week, light, lastPlay, next, pendingPast, reg, regOf, cpFor, seasonOf, tour, seasonSum, dur, parseDur };
+  return { OFFICIAL, OFFICIAL_SRC, officialOn, ratio, ratioLight, ratioAdvice, ratioTxt, PILLARS, PK, TYPES, TYPE, FOCUS, DURS, CFG, CP_TABLE, TIERS, TIER, GROUPS, dayOf, isDay, parseDay, addDays, weekOf, diffDays, today, cfgOf, zero, sum, split, round5, stateOf, dayCount, tracked, realMin, planMin, estimate, week, light, lastPlay, next, pendingPast, reg, regOf, cpFor, seasonOf, tour, seasonSum, dur, parseDur };
 })();
 if (typeof module !== 'undefined') module.exports = Season;

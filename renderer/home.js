@@ -27,7 +27,7 @@ const Home = (() => {
   const t0 = Season.today();
   const H = {
     tab: TABS.some(([k]) => k === ls('msHomeTab')) ? ls('msHomeTab') : 'hoy',
-    week: Season.weekOf(t0), month: t0.slice(0, 7), day: t0,
+    week: Season.weekOf(t0), month: t0.slice(0, 7), day: t0, off: ['all', 'eu', 'big', 'none'].includes(ls('msCalOff')) ? ls('msCalOff') : 'all',
     quick: { type: 'play', goal: '', dur: 120 }, more: false, add: { day: t0, type: 'play', dur: 120, goal: '' },
     reg: '', season: Season.seasonOf(t0), msg: '', imp: [],
     tf: { type: '', team: '', state: 'all', more: false } // filtros de Temporada
@@ -115,24 +115,25 @@ const Home = (() => {
   /** Las sesiones de un día: las que cuentan ese día y las previstas para ese día. */
   const sessOfDay = (d, day) => d.sess.filter(s => Season.dayCount(s, d.openId) === day || (Season.stateOf(s, d.openId) === 'plan' && s.day === day));
   /** Formulario de Hoy: tipo, duración y objetivo, con «Empezar ahora» y «Planear para hoy». */
-  function todayForm(fo, title) {
-    return `<div class="hyform"><b class="hyformt">${title}</b>
+  function todayForm(fo, title, closable) {
+    return `<div class="hyform"><span class="hyformh"><b class="hyformt">${title}</b>${closable ? '<button class="btn sm ibtn" data-hm="lesstoday" title="Cerrar: no quiero otra sesión">✕</button>' : ''}</span>
       <div class="hmline"><label class="field">Tipo<select id="hmQType">${typeOpts(H.quick.type)}</select></label>
         <label class="field">Duración<select id="hmQDur">${durOpts(H.quick.dur, true)}</select></label>
         <label class="field hmgrow">Objetivo<input id="hmQGoal" type="text" maxlength="300" value="${esc(H.quick.goal)}" placeholder="${fo.err ? esc(`Ej.: menos errores de ${fo.err.label}`) : 'Ej.: jugar 10 partidas con Trick Room y revisar las derrotas'}"></label></div>
       <div class="row-btns"><button class="btn primary" data-hm="quick">▶ <span>Empezar ahora</span></button><button class="btn" data-hm="plantoday" title="Queda prevista para hoy: la empiezas cuando quieras">+ <span>Planear para hoy</span></button></div></div>`;
   }
   /** Una tarea de «Qué toca hoy»: una sesión prevista, hecha o saltada. */
-  function taskHTML(s, d, first) {
+  function taskHTML(s, d, first, up) {
     const st = stateX(s, d), r = Season.realMin(s, M, d.openId), id = esc(s.id);
     const ck = st === 'plan' ? '<i class="hyck"></i>' : st === 'skip' ? '<i class="hyck skip">–</i>' : '<i class="hyck ok">✔</i>';
     const goal = s.goal ? `<span class="hytg nolang">${esc(s.goal)}</span>` : st === 'plan' ? '<button class="clink" data-hm="edit" data-id="' + id + '">Sin objetivo: ponle uno</button>' : '';
     const time = st === 'plan' ? (s.planMin > 0 ? `<span class="hytm">${Season.dur(s.planMin)}</span>` : '') : r.total ? `<span class="hytm"><b>${Season.dur(r.total)}</b>${s.planMin > 0 ? ` <small>/ ${Season.dur(s.planMin)}</small>` : ''}</span>` : '';
     const delB = `<button class="btn sm ibtn danger" data-hm="del" data-id="${id}" title="Borrar la sesión (sus partidas se quedan)">✕</button>`;
     const res = s.ok === true ? '<b class="hmok" title="Objetivo cumplido">✔ objetivo</b>' : s.ok === false ? '<b class="hmko" title="Objetivo sin cumplir">✘ objetivo</b>' : '';
-    const btns = st === 'plan' ? `<button class="btn sm${first ? ' primary' : ''}" data-hm="start" data-id="${id}">▶ <span>Empezar</span></button><button class="btn sm ibtn" data-hm="edit" data-id="${id}" title="Cambiar la sesión">✎</button><button class="btn sm ibtn" data-hm="skip" data-id="${id}" title="Hoy no la haces: queda como saltada">⤼</button>${delB}`
+    const upB = up ? `<button class="btn sm ibtn" data-hm="up" data-id="${id}" title="Hacerla antes (cambiar el orden del día)">↑</button>` : '';
+    const btns = st === 'plan' ? `${upB}<button class="btn sm${first ? ' primary' : ''}" data-hm="start" data-id="${id}">▶ <span>Empezar</span></button><button class="btn sm ibtn" data-hm="edit" data-id="${id}" title="Cambiar la sesión">✎</button><button class="btn sm ibtn" data-hm="skip" data-id="${id}" title="Hoy no la haces: queda como saltada">⤼</button>${delB}`
       : `<button class="btn sm ibtn" data-hm="edit" data-id="${id}" title="Ver o cambiar la sesión">✎</button>${delB}`;
-    return `<div class="hytask st-${st} t-${esc(s.type || 'play')}">${ck}<div class="hytb"><span class="hytt"><b>${typeN(s.type)}</b>${time}<i class="hmstate st-${st}">${ST[st]}</i>${res}</span>${goal}${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</div><span class="hyta">${btns}</span></div>`;
+    return `<div class="hytask st-${st} t-${esc(s.type || 'play')}">${ck}<div class="hytb"><span class="hytt"><b>${typeN(s.type)}</b>${time}<i class="hmstate st-${st}">${ST[st]}</i>${res}</span>${goal}${st === 'plan' ? splitHTML(s) : ''}${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</div><span class="hyta">${btns}</span></div>`;
   }
   /** Una sesión prevista de un día que ya pasó: «La hice» (cerrarla), saltada o borrarla. */
   function pastRow(s) {
@@ -164,8 +165,8 @@ const Home = (() => {
         <div class="row-btns"><button class="btn primary" data-go="jugar">▶ <span>Ir a Jugar</span></button><button class="btn" data-hm="close" data-id="${esc(cur.id)}">Cerrar sesión</button><button class="btn sm" data-hm="edit" data-id="${esc(cur.id)}">✎ <span>Cambiar</span></button></div></div>`;
     }
     const firstPlan = !cur && plan[0] ? plan[0].id : '';
-    const tasks = [...plan, ...done].map(s => taskHTML(s, d, s.id === firstPlan)).join('');
-    const form = !cur && !plan.length ? todayForm(fo, done.length ? '¿Otra sesión hoy?' : 'Empieza o planea una sesión para hoy') : H.more ? todayForm(fo, 'Otra sesión hoy') : '';
+    const tasks = [...plan, ...done].map(s => taskHTML(s, d, s.id === firstPlan, plan.indexOf(s) > 0)).join('');
+    const form = !cur && !plan.length ? todayForm(fo, done.length ? '¿Otra sesión hoy?' : 'Empieza o planea una sesión para hoy') : H.more ? todayForm(fo, 'Otra sesión hoy', true) : '';
     const more = (cur || plan.length) && !H.more ? '<button class="btn sm hymore" data-hm="moretoday">+ <span>Otra sesión hoy</span></button>' : '';
     // Pendiente: lo que se quedó sin cerrar y las partidas por analizar.
     const pend = [
@@ -230,6 +231,25 @@ const Home = (() => {
     return `<div class="hmprog"><div class="hmprogbar"><i class="${wk.doneH >= wk.target ? 'ok' : ''}" style="width:${Math.round(wk.progress * 100)}%"></i></div><span><b>${hrs(wk.doneH)}</b> / ${hrs(wk.target)}</span></div>`;
   }
   const SHORT = { tb: 'TB', play: 'Vol.', serious: 'Serio', an: 'Anál.' };
+  /** El reparto aproximado de una sesión según su tipo (TB 25' · Jugar 20' · Análisis 15'): la teoría; luego, lo que se dé. */
+  function splitHTML(s, short) {
+    if (!(s.planMin > 0)) return '';
+    const m = Season.split(s.planMin, s.type);
+    const ks = Season.PK.filter(k => m[k] > 0);
+    return ks.length ? `<span class="hmsplit" title="Reparto aproximado según el tipo de sesión">${ks.map(k => `<i class="p-${k}" title="${PIL[k]}"><span>${short ? SHORT[k] : PIL[k]}</span> <b>${Season.dur(m[k])}</b></i>`).join('')}</span>` : '';
+  }
+  /** Subir una sesión en su día (cuando hay varias el mismo día): cambia el orden de la lista. */
+  async function moveUp(id, d) {
+    const all = await Sess.list(), s = all.find(x => x.id === id);
+    if (!s) return;
+    const day = Season.dayCount(s, d.openId) || s.day;
+    const same = all.filter(x => (Season.dayCount(x, d.openId) || x.day) === day);
+    const i = same.findIndex(x => x.id === id);
+    if (i <= 0) return;
+    const a = all.indexOf(same[i - 1]), b = all.indexOf(s);
+    [all[a], all[b]] = [all[b], all[a]];
+    await Sess.save(all);
+  }
   /** Los botones del cronómetro (Hoy y el menú lateral). */
   function actBtns(s, big) {
     const t = Sess.trackOf(s), a = Sess.act();
@@ -242,8 +262,8 @@ const Home = (() => {
       const ss = wk.sessions.filter(s => Season.dayCount(s, d.openId) === day || (Season.stateOf(s, d.openId) === 'plan' && s.day === day));
       const ms = mine().filter(m => Season.dayOf(m.endedAt) === day), w = ms.filter(m => m.result === 'win').length;
       return `<div class="hmbday${day === t ? ' today' : ''}${day < t ? ' past' : ''}" data-drop="${day}"><div class="hmbdh"><b>${esc(fd(day, { weekday: 'short' }))}</b><span>${+day.slice(8)}</span><button class="btn sm ibtn" data-hm="addday" data-day="${day}" title="Planear una sesión este día">+</button></div>
-        ${ss.map(s => { const st = stateX(s, d), r = Season.realMin(s, M, d.openId), id = esc(s.id); return `<div class="hmbs st-${st} t-${esc(s.type || 'play')}"${st === 'plan' ? ` draggable="true" data-drag="${id}"` : ''}><button class="hmbsmain" data-hm="edit" data-id="${id}" title="${st === 'plan' ? 'Ver o cambiar la sesión (arrástrala para cambiarla de día)' : 'Ver o cambiar la sesión'}"><span class="hmbt">${typeN(s.type)}${s.ok === true ? ' <b class="hmok">✔</b>' : s.ok === false ? ' <b class="hmko">✘</b>' : ''}</span>${s.goal ? `<span class="hmbg nolang">${esc(s.goal)}</span>` : ''}<span class="hmbm">${s.planMin > 0 ? Season.dur(s.planMin) : ''}${(st === 'done' || st === 'open' || st === 'extra') && r.total ? `${s.planMin > 0 ? ' → ' : ''}<b>${Season.dur(r.total)}</b>` : ''} <i>${ST[st]}</i></span>${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</button>
-          <span class="hmbsact">${st === 'plan' ? `<button class="hmbsb go" data-hm="start" data-id="${id}" title="Empezar">▶</button>${s.day && s.day <= t ? `<button class="hmbsb" data-hm="skip" data-id="${id}" title="No la hiciste: queda como saltada">⤼</button>` : ''}` : st === 'open' ? `<button class="hmbsb go" data-hm="close" data-id="${id}" title="Cerrar sesión">■</button>` : ''}<button class="hmbsb" data-hm="dup" data-id="${id}" title="Duplicar: otra igual al día siguiente">⧉</button><button class="hmbsb danger" data-hm="del" data-id="${id}" title="Borrar la sesión (sus partidas se quedan)">✕</button></span></div>`; }).join('')}
+        ${ss.map((s, i) => { const st = stateX(s, d), r = Season.realMin(s, M, d.openId), id = esc(s.id); return `<div class="hmbs st-${st} t-${esc(s.type || 'play')}"${st === 'plan' ? ` draggable="true" data-drag="${id}"` : ''}><button class="hmbsmain" data-hm="edit" data-id="${id}" title="${st === 'plan' ? 'Ver o cambiar la sesión (arrástrala para cambiarla de día)' : 'Ver o cambiar la sesión'}"><span class="hmbt">${typeN(s.type)}${s.ok === true ? ' <b class="hmok">✔</b>' : s.ok === false ? ' <b class="hmko">✘</b>' : ''}</span>${s.goal ? `<span class="hmbg nolang">${esc(s.goal)}</span>` : ''}<span class="hmbm">${s.planMin > 0 ? Season.dur(s.planMin) : ''}${(st === 'done' || st === 'open' || st === 'extra') && r.total ? `${s.planMin > 0 ? ' → ' : ''}<b>${Season.dur(r.total)}</b>` : ''} <i>${ST[st]}</i></span>${st === 'plan' ? splitHTML(s, true) : ''}${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</button>
+          <span class="hmbsact">${i > 0 ? `<button class="hmbsb" data-hm="up" data-id="${id}" title="Hacerla antes (cambiar el orden del día)">↑</button>` : ''}${st === 'plan' ? `<button class="hmbsb go" data-hm="start" data-id="${id}" title="Empezar">▶</button>${s.day && s.day <= t ? `<button class="hmbsb" data-hm="skip" data-id="${id}" title="No la hiciste: queda como saltada">⤼</button>` : ''}` : st === 'open' ? `<button class="hmbsb go" data-hm="close" data-id="${id}" title="Cerrar sesión">■</button>` : ''}<button class="hmbsb" data-hm="dup" data-id="${id}" title="Duplicar: otra igual al día siguiente">⧉</button><button class="hmbsb danger" data-hm="del" data-id="${id}" title="Borrar la sesión (sus partidas se quedan)">✕</button></span></div>`; }).join('')}
         ${ms.length ? `<button class="hmbmx" data-hm="dgames" data-day="${day}" title="Tus partidas de ese día en el Dashboard">${ms.length} · ${w}-${ms.length - w}</button>` : ''}</div>`;
     }).join('')}</div>`;
   }
@@ -297,6 +317,10 @@ const Home = (() => {
     for (const s of mine()) put(Season.dayOf(s.endedAt), 'm', s);
     for (const t of d.tours) if (Season.isDay(t.date)) put(t.date, 't', t);
     const today = Season.today();
+    // Torneos oficiales (Regionales, Specials, Internacionales y Mundial), los juegues o no. Filtro en H.off.
+    const offShort = o => (o.tier === 'intl' ? (o.name.match(/\(([A-Z]+)\)/) || [, o.name])[1] : o.tier === 'worlds' ? 'Worlds' : o.place.split(',')[0]);
+    const offIco = { regional: '📍', special: '⭐', intl: '🌍', worlds: '👑' };
+    const offT = { regional: 'Regional', special: 'Special Championship', intl: 'International', worlds: 'World Championships' };
     const wd = Array.from({ length: 7 }, (_, i) => fd(Season.addDays('2024-01-01', i), { weekday: 'short' })); // 2024-01-01 fue lunes
     const cell = day => {
       const x = byDay.get(day) || { s: [], m: [], t: [] }, w = x.m.filter(s => s.result === 'win').length, l = x.m.filter(s => s.result === 'loss').length;
@@ -304,6 +328,7 @@ const Home = (() => {
         <span class="hmdn">${+day.slice(8)}</span>
         ${x.s.map(s => `<span class="hmchip st-${stateX(s, d)}" title="${esc(`${tt(typeN(s.type))}${s.goal ? ` · ${s.goal}` : ''}`)}">${typeN(s.type)}</span>`).join('')}
         ${x.t.map(t => `<span class="hmchip tour" title="${esc(t.name)}">🏆 <span class="nolang">${esc(t.name)}</span></span>`).join('')}
+        ${Season.officialOn(day, H.off).filter(o => !x.t.some(t => t.name === o.name)).map(o => `<span class="hmchip off t-${o.tier}" title="${esc(`${o.name} · ${o.place}`)}">${offIco[o.tier]} <span class="nolang">${esc(offShort(o))}</span></span>`).join('')}
         ${x.m.length ? `<span class="hmdm" title="Partidas de ese día">${x.m.length} · ${w}-${l}</span>` : ''}</button>`;
     };
     // Semanas sin nada (ni sesiones ni objetivo puesto): sin números.
@@ -324,12 +349,14 @@ const Home = (() => {
     const sw = sel.m.filter(s => s.result === 'win').length, sl = sel.m.filter(s => s.result === 'loss').length;
     const title = fd(first, { month: 'long', year: 'numeric' });
     return `<div class="hmweeknav"><button class="btn sm ibtn" data-hmmonth="-1" title="Mes anterior">◀</button><b class="hmmonth">${esc(title.charAt(0).toUpperCase() + title.slice(1))}</b><button class="btn sm ibtn" data-hmmonth="1" title="Mes siguiente">▶</button>${H.month !== today.slice(0, 7) ? '<button class="btn sm" data-hmmonth="0">Hoy</button>' : ''}
-      <span class="hmcalleg"><span class="hmchip st-done">Hecha</span><span class="hmchip st-extra">No prevista</span><span class="hmchip st-plan">Prevista</span><span class="hmchip st-skip">Saltada</span><span class="hmchip st-open">En curso</span></span></div>
+      <span class="hmcalleg"><span class="hmchip st-done">Hecha</span><span class="hmchip st-extra">No prevista</span><span class="hmchip st-plan">Prevista</span><span class="hmchip st-skip">Saltada</span><span class="hmchip st-open">En curso</span></span>
+      <label class="hmoffsel" title="Regionales, Specials, Internacionales y Mundial de la temporada (${esc(Season.OFFICIAL_SRC)})">🏆 <span>Torneos oficiales</span><select data-hmoff="1">${[['all', 'Todos'], ['eu', 'Europa + Internacionales'], ['big', 'Internacionales y Mundial'], ['none', 'No verlos']].map(([v, l]) => `<option value="${v}"${H.off === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
     <div class="hmcal"><div class="hmcalh">${wd.map(x => `<span>${esc(x)}</span>`).join('')}<span>Horas</span></div>
       ${weeks.map(k => `<div class="hmcalw">${Array.from({ length: 7 }, (_, i) => cell(Season.addDays(k, i))).join('')}${wkCol(k)}</div>`).join('')}</div>
     <div class="card hmcard hmdaycard"><div class="hmdayhead"><h2>${esc(fd(H.day, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2><button class="btn sm" data-hm="planday">+ <span>Planear una sesión este día</span></button></div>
       ${sel.s.length ? `<div class="hmlist">${sel.s.map(s => sessRow(s, d)).join('')}</div>` : '<p class="note">Sin sesiones este día.</p>'}
       ${sel.s.filter(s => s.notes || s.lesson).map(s => `<div class="hmdnotes">${s.notes ? `<p><small>${typeN(s.type)} · Lo que hiciste</small> <span class="nolang">${esc(s.notes)}</span></p>` : ''}${s.lesson ? `<p><small>Lo que te llevas</small> <span class="nolang">${esc(s.lesson)}</span></p>` : ''}</div>`).join('')}
+      ${Season.officialOn(H.day, 'all').map(o => { const mineT = d.tours.find(t => t.name === o.name); return `<p class="hmdoff t-${o.tier}">${offIco[o.tier]} <b class="nolang">${esc(o.name)}</b> <span class="note"><span>${offT[o.tier]}</span> · <span class="nolang">${esc(o.place)}</span> · ${esc(dShort(o.start))}${o.end !== o.start ? ` – ${esc(dShort(o.end))}` : ''}</span>${mineT ? '' : `<button class="btn sm" data-hm="offadd" data-off="${esc(o.name)}" title="Añadirlo a tus torneos (lo vas a jugar)">+ <span>Lo voy a jugar</span></button>`}</p>`; }).join('')}
       ${sel.t.map(t => `<p class="hmdtour">🏆 <b class="nolang">${esc(t.name)}</b> <span class="note"><span>${esc((Season.TIER[t.tier] || {}).n || '')}</span>${t.place ? ` · <span>puesto ${esc(t.place)}</span>` : ''}</span></p>`).join('')}
       ${sel.m.length ? `<div class="hmdmatches"><small>Partidas</small> <b>${sel.m.length}</b> <span class="note">· ${sw}-${sl}</span> <button class="btn sm" data-hm="dgames" data-day="${esc(H.day)}">Ver en el Dashboard</button><div class="hmdmlist">${sel.m.slice().sort((a, b) => a.endedAt - b.endedAt).slice(0, 30).map(s => `<button class="hmdmx ${s.result || ''}" data-view="${esc(s.id)}" title="Ver la replay">${spr((s[s.opp] || { leads: [] }).leads[0] || 'Pikachu', 'xs')}<span class="nolang">${esc((s[s.opp] || {}).name || '?')}</span></button>`).join('')}</div></div>` : ''}
     </div>`;
@@ -557,7 +584,9 @@ const Home = (() => {
       if (!pl.length || !confirm(pl.length === 1 ? '¿Marcar como saltada la sesión sin cerrar?' : `¿Marcar como saltadas las ${pl.length} sesiones sin cerrar?`)) return;
       for (const s of pl) await Sess.update(s.id, { state: 'skip' });
       paint();
-    } else if (k === 'moretoday') { H.more = true; paint(); setTimeout(() => { const g = $('#hmQGoal'); if (g) g.focus(); }, 0); }
+    } else if (k === 'lesstoday') { H.more = false; paint(); }
+    else if (k === 'up') { await moveUp(id, await data()); paint(); }
+    else if (k === 'moretoday') { H.more = true; paint(); setTimeout(() => { const g = $('#hmQGoal'); if (g) g.focus(); }, 0); }
     else if (k === 'weekday') {
       H.week = Season.weekOf(b.dataset.day); H.add.day = b.dataset.day; H.tab = 'semana'; ls('msHomeTab', H.tab); H.msg = ''; paint();
     } else if (k === 'add') {
@@ -602,6 +631,9 @@ const Home = (() => {
       const p = normPlan(await DB.get('plan')), r = p.regs.find(x => x.id === id);
       if (!r || !confirm(`¿Borrar la regulación «${r.name}»? Tus sesiones no se borran.`)) return;
       await savePlan(x => { x.regs = x.regs.filter(y => y.id !== id); }); paint();
+    } else if (k === 'offadd') {
+      const o = Season.OFFICIAL.find(x => x.name === b.dataset.off);
+      if (o) tourDialog('', { name: o.name, date: o.start, tier: o.tier === 'special' ? 'regional' : o.tier, mode: 'inperson' });
     } else if (k === 'tnew') tourDialog('');
     else if (k === 'tedit') tourDialog(id);
     else if (k === 'tdel') {
@@ -636,6 +668,7 @@ const Home = (() => {
   }
   function onChange(e) {
     const t = e.target;
+    if (t.dataset.hmoff) { H.off = t.value; ls('msCalOff', H.off); paint(); return; }
     if (t.id === 'hmQType') H.quick.type = t.value;
     else if (t.id === 'hmQDur') H.quick.dur = +t.value;
     else if (t.id === 'hmADay') H.add.day = t.value;
@@ -774,9 +807,9 @@ const Home = (() => {
       H.reg = x.id; closeModal(); paint();
     };
   }
-  async function tourDialog(id) {
+  async function tourDialog(id, preset) {
     const all = (await DB.get('misTorneos')) || [], d = await data();
-    const t = all.find(x => x.id === id) || { id: '', name: '', date: Season.today(), tier: 'limitless', mode: 'online', players: '', place: '', cp: null, entry: 0, extra: 0, costs: {}, notes: '', teamId: SET.teamId || '' };
+    const t = all.find(x => x.id === id) || { id: '', name: '', date: Season.today(), tier: 'limitless', mode: 'online', players: '', place: '', cp: null, entry: 0, extra: 0, costs: {}, notes: '', teamId: SET.teamId || '', ...(preset || {}) };
     const c = t.costs || {};
     const nv = v => (v === '' || v == null ? '' : esc(v));
     modal(`<div class="head"><div><h1 style="font-size:22px">${id ? 'Torneo' : 'Añadir torneo'}</h1><p class="note">Todo en euros. El CP y el premio oficial salen de la tabla de la temporada.</p></div><button class="btn" id="mClose">Cerrar</button></div>

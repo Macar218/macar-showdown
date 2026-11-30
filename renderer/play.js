@@ -43,15 +43,31 @@ const Play = (() => {
   }
   txt.addEventListener('input', () => { $('#nbSaved').textContent = ''; clearTimeout(st.saveT); st.saveT = setTimeout(saveNotes, 600); });
   /** Nota del turno de ahora: una línea nueva que empieza por [T5], lista para escribir. */
+  function addLine(line, focus) {
+    const v = txt.value.replace(/\s+$/, '');
+    txt.value = (v ? `${v}\n` : '') + line;
+    NoteHL.sync(txt);
+    if (focus) { txt.focus(); txt.setSelectionRange(txt.value.length, txt.value.length); }
+    txt.scrollTop = txt.scrollHeight;
+    txt.dispatchEvent(new Event('input'));
+  }
   $('#nbMark').addEventListener('click', () => {
     if (!st.cur || txt.disabled) return;
     if (!st.open) setOpen(true);
-    const tag = `[T${st.cur.turn || 0}] `;
-    const v = txt.value.replace(/\s+$/, '');
-    txt.value = (v ? `${v}\n` : '') + tag;
-    NoteHL.sync(txt);
-    txt.focus(); txt.setSelectionRange(txt.value.length, txt.value.length); txt.scrollTop = txt.scrollHeight;
-    txt.dispatchEvent(new Event('input'));
+    addLine(`[T${st.cur.turn || 0}] `, true);
+  });
+  /* Marcas en directo (como un tracker de póker): el turno de ahora como «Por analizar», «Mal hecho» o «Buena jugada».
+     Se apunta en las notas sin quitarte el foco de Showdown; luego las filtras y las miras al analizar. */
+  $('#nbMarks').addEventListener('click', e => {
+    const b = e.target.closest('[data-lm]');
+    const cur = st.fake || st.cur;
+    if (!b || !cur || cur.ended || txt.disabled) return;
+    const t = cur.turn || 0;
+    const EN_L = { 'Por analizar': 'To analyse', 'Mal hecho': 'Bad play', 'Buena jugada': 'Good play' };
+    addLine(`[T${t}] ${typeof I18N !== 'undefined' && I18N.lang === 'en' ? EN_L[b.dataset.lm] : b.dataset.lm}: `, false);
+    const ok = $('#nbMarkOk');
+    ok.textContent = `✓ T${t}`; ok.className = `nbmok ${b.classList.contains('look') ? 'look' : b.classList.contains('bad') ? 'bad' : 'good'}`;
+    clearTimeout(st.markT); st.markT = setTimeout(() => { ok.textContent = ''; }, 2500);
   });
 
   /* ---------- tamaño de Showdown a mano, como en el navegador (− / + y Ctrl + / Ctrl − / Ctrl 0) ---------- */
@@ -77,6 +93,8 @@ const Play = (() => {
     const mk = $('#nbMark');
     mk.disabled = !c || c.ended;
     mk.textContent = c && !c.ended ? `+ Nota del turno ${c.turn || 0}` : '+ Nota del turno';
+    for (const b of document.querySelectorAll('#nbMarks [data-lm]')) b.disabled = !c || c.ended;
+    $('#nbMarkT').textContent = c && !c.ended ? `Marcar turno ${c.turn || 0}` : 'Marcar turno';
     if (!c) {
       who.textContent = st.mid ? 'Última partida' : 'Abre un combate para tomar notas';
       stat.textContent = 'Juega como siempre: al terminar cada combate, la partida se guarda sola.';
@@ -108,7 +126,7 @@ const Play = (() => {
     try { c = await api.current(); } catch (e) { c = null; }
     if (c && c.mid !== st.mid) { st.mid = c.mid; txt.value = ''; $('#nbSaved').textContent = ''; loadNotes(c.mid); }
     st.cur = c;
-    showCur(c);
+    showCur(st.fake || c);
     knownRival(st.fake || c);
     preTips(st.fake || c);
     muPrep(st.fake || c);
@@ -229,7 +247,7 @@ const Play = (() => {
   });
 
   // Solo para las pruebas de interfaz: simular el combate abierto (Play.fake({ player: true, opp: 'nombre', mid: 'x', foeMons: [...] })).
-  const fake = c => { st.fake = c || null; st.knownKey = null; st.tipsKey = null; st.muKey = null; knownRival(st.fake); preTips(st.fake); muPrep(st.fake); };
+  const fake = c => { st.fake = c || null; showCur(st.fake || st.cur); st.knownKey = null; st.tipsKey = null; st.muKey = null; knownRival(st.fake); preTips(st.fake); muPrep(st.fake); };
   $('#rivKnown').addEventListener('click', e => {
     const t = e.target.closest('button');
     if (!t) return;

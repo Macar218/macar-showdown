@@ -328,15 +328,40 @@ function markHTML(s) {
 }
 /** «¿Qué ha decidido la partida?»: los mismos motivos que en el análisis del visor (rojo mal hecho, verde bien hecho). */
 const REVIEWS = new Map(); // lo último guardado de cada partida (para no pisar «Lo que te llevas»)
+const WHYMORE = new Set(); // partidas en las que has abierto «+ Más motivos»
 function whyHTML(s, review) {
   if (review !== undefined) REVIEWS.set(s.id, review || null);
   const on = new Set((review && review.why) || []), inN = Stats.whyOf({ notes: s.notes || '' });
   const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
-  return `<div class="rwhy" data-rwid="${esc(s.id)}"><span class="mklbl">${s.result === 'loss' ? '¿Por qué has perdido?' : '¿Qué ha decidido la partida?'}</span>
-    <div class="rwchips">${Stats.ALL.map(w => `<button class="rwc${w.g === 3 ? ' good' : ''}${on.has(w.k) ? ' on' : ''}${!on.has(w.k) && inN.has(w.k) ? ' innotes' : ''}" data-rwk="${w.k}" aria-pressed="${on.has(w.k)}"${!on.has(w.k) && inN.has(w.k) ? ' title="Ya está en tus notas"' : ''}><span class="nolang">${esc(en ? w.en : w.es)}</span></button>`).join('')}</div></div>`;
+  // Más sencillo: en una derrota, lo mal hecho; en una victoria, lo bien hecho. El resto, con «+ Más» (o si ya lo marcaste).
+  const first = s.result === 'win' ? Stats.GOOD : Stats.WHY, rest = s.result === 'win' ? Stats.WHY : Stats.GOOD;
+  const more = WHYMORE.has(s.id), shown = more ? first.concat(rest) : first.concat(rest.filter(w => on.has(w.k) || inN.has(w.k)));
+  const chip = w => `<button class="rwc${w.g === 3 ? ' good' : ''}${on.has(w.k) ? ' on' : ''}${!on.has(w.k) && inN.has(w.k) ? ' innotes' : ''}" data-rwk="${w.k}" aria-pressed="${on.has(w.k)}"${!on.has(w.k) && inN.has(w.k) ? ' title="Ya está en tus notas"' : ''}><span class="nolang">${esc(en ? w.en : w.es)}</span></button>`;
+  return `<div class="rwhy" data-rwid="${esc(s.id)}" data-rwres="${esc(s.result || '')}"><span class="mklbl">${s.result === 'loss' ? '¿Por qué has perdido?' : '¿Qué ha decidido la partida?'}</span>
+    <div class="rwchips">${shown.map(chip).join('')}${more ? '' : `<button class="rwc rwmore" data-rwmore="1" title="${s.result === 'win' ? 'También lo que hiciste mal' : 'También lo que hiciste bien'}"><span>+ Más motivos</span></button>`}</div></div>`;
 }
+/** La ventana de una partida al día: lo que cambies en el visor (motivos, notas, analizada) sale sin cerrarla. */
+function refreshMatchBox(id) {
+  const x = M.find(y => y.id === id);
+  if (!x) return;
+  const sel = v => `[${v}="${CSS.escape(id)}"]`;
+  const w = document.querySelector(`.rwhy${sel('data-rwid')}`);
+  if (w) w.outerHTML = whyHTML({ ...x, notes: x.notes || '' }, x.review || null);
+  const t = document.querySelector(`#modalBox ${sel('data-rnote')}`);
+  if (t && document.activeElement !== t && t.value !== (x.notes || '')) { t.value = x.notes || ''; if (typeof NoteHL !== 'undefined') NoteHL.sync(t); }
+  const mr = document.querySelector(`.mkrow${sel('data-mkid')}`);
+  if (mr) mr.outerHTML = markHTML({ id, mark: x.mark });
+}
+document.addEventListener('ms:match', e => { if (e.detail && e.detail.id) refreshMatchBox(e.detail.id); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('.rwhy [data-rwmore]');
+  if (!b) return;
+  const id = b.closest('.rwhy').dataset.rwid;
+  WHYMORE.add(id);
+  refreshMatchBox(id);
+});
 document.addEventListener('click', async e => {
-  const b = e.target.closest('.rwhy [data-rwk]');
+  const b = e.target.closest('.rwhy [data-rwk]:not([data-rwmore])');
   if (!b) return;
   const id = b.closest('.rwhy').dataset.rwid, x = M.find(y => y.id === id) || {};
   const cur = REVIEWS.has(id) ? REVIEWS.get(id) : x.review;

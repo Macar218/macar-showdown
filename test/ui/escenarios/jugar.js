@@ -24,6 +24,13 @@ module.exports = {
     c.A(`(() => { if (!SET.teamId) return 'OK (sin equipo)'; const b = document.querySelector('#muPrep'); const t = b ? b.innerText : ''; return !b.classList.contains('hide') && /Prueba TR/.test(t) && b.querySelectorAll('.mpplan').length === 2 ? 'OK matchup preparado con Plan A y B' : 'FALLO matchup: ' + t.slice(0, 120); })()`),
     c.A(`(() => document.querySelector('#preTips').classList.contains('hide') ? 'OK la franja se esconde en el combate' : 'FALLO la franja sigue en el combate')()`),
     c.C('team_preview'),
+    // Marcas en directo: en el turno 3, las tres marcas apuntan su línea en las notas sin abrirlas.
+    c.J(`Play.fake({ player: true, opp: 'Rival de prueba', mid: 'fake-1', turn: 3, foeMons: window.__six }); document.querySelector('#nbText').value = ''; 1`, 800),
+    c.J(`(() => { for (const k of ['Por analizar', 'Mal hecho', 'Buena jugada']) document.querySelector('#nbMarks [data-lm="' + k + '"]').click(); return 1; })()`, 600),
+    c.A(`(() => { const v = document.querySelector('#nbText').value, L = v.split('\\n'); const ok = L.length === 3 && L.every(l => /^\\[T3\\] /.test(l)) && L.map(l => Stats.tagOf(l) && Stats.tagOf(l).k).join() === 'tolook,bplay,gplay'; return ok ? 'OK marcas en directo: ' + L.join(' | ') : 'FALLO marcas: ' + JSON.stringify(v); })()`),
+    c.A(`(() => { const t = document.querySelector('#nbMarkT').textContent; return /3/.test(t) ? 'OK ' + t : 'FALLO sin el turno: ' + t; })()`),
+    c.C('marcas_directo'),
+    c.J(`document.querySelector('#nbText').value = ''; 1`, 200),
     // Otros 6: sin matchup; guardarlo para prepararlo.
     c.J(`Play.fake({ player: true, opp: 'Otro rival', mid: 'fake-2', turn: 0, foeMons: ['Pikachu', 'Dragonite', 'Gengar', 'Tyranitar', 'Excadrill', 'Amoonguss'] }); 1`, 1500),
     c.A(`(() => { if (!SET.teamId) return 'OK (sin equipo)'; const b = document.querySelector('#muPrep [data-mp=save]'); return b ? 'OK sin matchup, con botón para guardarlo' : 'FALLO sin botón de guardar'; })()`),

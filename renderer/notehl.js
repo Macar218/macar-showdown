@@ -25,7 +25,7 @@ const NoteHL = (() => {
     return String(text || '').split('\n').map(l => {
       const a = tag(l);
       if (a) {
-        const i = l.indexOf(':') + 1, head = l.slice(0, i), tm = head.match(TURN), cls = a.good ? 'good' : 'bad';
+        const i = l.indexOf(':') + 1, head = l.slice(0, i), tm = head.match(TURN), cls = a.good ? 'good' : a.look ? 'look' : 'bad';
         return `${tm ? `<span class="nhltag">${esc(tm[1])}</span>` : ''}<span class="nhlk ${cls}">${esc(tm ? tm[2] : head)}</span>${body(l.slice(i), cls)}`;
       }
       // Un comentario sobre una acción, sin mal ni bien hecho: «[T4] Garchomp · Dragon Claw → Rillaboom — texto».

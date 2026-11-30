@@ -18,7 +18,8 @@
 
   /** Un filtro puede tener una opción o varias (lista). */
   const fList = v => (Array.isArray(v) ? v.filter(Boolean) : v ? [v] : []);
-  const markOk = (s, m) => { const mk = s.mark || {}; return m === 'notes' ? !!String(s.notes || '').trim() : m === 'analyze' ? mk.a === true : m === 'analyzed' ? mk.a === 'done' : m === 'none' ? !(mk.r || mk.a) : mk.r === m; };
+  const liveOk = (s, k) => tagsOf(s.notes).some(t => t.k === k && t.turn != null);
+  const markOk = (s, m) => { const mk = s.mark || {}; return m === 'ltolook' ? liveOk(s, 'tolook') : m === 'lbplay' ? liveOk(s, 'bplay') : m === 'lgplay' ? liveOk(s, 'gplay') : m === 'notes' ? !!String(s.notes || '').trim() : m === 'analyze' ? mk.a === true : m === 'analyzed' ? mk.a === 'done' : m === 'none' ? !(mk.r || mk.a) : mk.r === m; };
   function filter(ms, f = {}) {
     const now = Date.now();
     const anyOf = (v, ok) => { const l = fList(v); return !l.length || l.some(ok); };
@@ -312,7 +313,9 @@
    * Por qué ha ido así una partida (tu método de análisis). En el análisis del visor se marcan para la partida
    * y en las notas se apuntan por turno con «[T5] Macro: …» (en español o en inglés): las dos cosas cuentan.
    */
+  // El error de juego primero (el más común), luego equipo y team preview (0.31.1).
   const WHY = [
+    { k: 'play', g: 1, es: 'Error de juego', en: 'Playing mistake' },
     { k: 'team', g: 0, es: 'Equipo', en: 'Team' },
     { k: 'preview', g: 0, es: 'Team Preview', en: 'Team Preview' },
     { k: 'mechanic', g: 1, es: 'Mecánica', en: 'Mechanic' },
@@ -320,7 +323,6 @@
     { k: 'predict', g: 1, es: 'Predicción', en: 'Prediction' },
     { k: 'macro', g: 1, es: 'Macro', en: 'Macro' },
     { k: 'detail', g: 1, es: 'Detalle', en: 'Detail' },
-    { k: 'play', g: 1, es: 'Error de juego', en: 'Playing mistake' },
     { k: 'luck', g: 2, es: 'Mala suerte', en: 'Bad luck' },
     { k: 'other', g: 2, es: 'Otra cosa', en: 'Something else' }
   ];
@@ -332,14 +334,22 @@
     { k: 'gteam', g: 3, es: 'Buen equipo', en: 'Good team' }
   ];
   const ALL = WHY.concat(GOOD);
-  const WHY_TAG = new Map(ALL.flatMap(w => [[w.es.toLowerCase(), w.k], [w.en.toLowerCase(), w.k]]));
+  // Marcas en directo (Jugar): «[T5] Por analizar:», «[T5] Mal hecho:» y «[T5] Buena jugada:» (esta es la de GOOD).
+  // No son motivos: sirven para filtrar y para saber qué mirar al analizar.
+  const LIVE = [
+    { k: 'tolook', es: 'Por analizar', en: 'To analyse' },
+    { k: 'bplay', es: 'Mal hecho', en: 'Bad play' },
+    { k: 'gplay', es: 'Buena jugada', en: 'Good play' }
+  ];
+  const WHY_TAG = new Map(ALL.concat(LIVE).flatMap(w => [[w.es.toLowerCase(), w.k], [w.en.toLowerCase(), w.k]]));
+  const LIVE_ONLY = new Set(['tolook', 'bplay']);
   const GOOD_K = new Set(GOOD.map(w => w.k));
   /** Una línea de notas de análisis: «[T5] Macro: …» (en un turno) o «Macro: …» (general). Devuelve su motivo o null. */
   const TAG_RX = /^\s*(?:\[T(\d+)\]\s*)?([^:\n[\]]{2,30}):(.*)$/;
   function tagOf(line) {
     const m = String(line || '').match(TAG_RX);
     const k = m && WHY_TAG.get(m[2].trim().toLowerCase());
-    return k ? { k, good: GOOD_K.has(k), turn: m[1] != null ? +m[1] : null, label: m[2].trim(), text: m[3].trim() } : null;
+    return k ? { k, good: GOOD_K.has(k), look: k === 'tolook', turn: m[1] != null ? +m[1] : null, label: m[2].trim(), text: m[3].trim() } : null;
   }
   /** Predicciones del modo predicción del visor: «[T5] 🎯 ✔ texto» (✔ acerté, ≈ a medias, ✘ fallé). */
   const PRED_RX = /^\s*\[T(\d+)\]\s*🎯\s*([✔≈✘])\s*(.*)$/u;
@@ -370,7 +380,7 @@
     const tot = {};
     for (const s of ms) {
       const why = [...whyOf(s)].filter(k => WHY.some(w => w.k === k));
-      const any = whyOf(s).size;
+      const any = [...whyOf(s)].filter(k => !LIVE_ONLY.has(k)).length;
       if (!any) continue;
       const wk = W.find(x => x.k === mondayOf(s.endedAt));
       if (!wk) continue;
@@ -394,7 +404,7 @@
     const L = ms.filter(s => !onlyLosses || s.result === 'loss');
     const n = Object.fromEntries(WHY.map(w => [w.k, 0]));
     let done = 0;
-    for (const s of L) { const w = whyOf(s); if (w.size) done++; for (const k of w) if (k in n) n[k]++; }
+    for (const s of L) { const w = whyOf(s); if ([...w].some(k => !LIVE_ONLY.has(k))) done++; for (const k of w) if (k in n) n[k]++; }
     const lessons = ms.filter(s => s.review && String(s.review.lesson || '').trim()).sort((a, b) => b.endedAt - a.endedAt).slice(0, 8).map(s => ({ id: s.id, t: s.endedAt, result: s.result, text: s.review.lesson.trim() }));
     return { total: L.length, done, n, lessons };
   }
@@ -470,5 +480,5 @@
     return { n: G.length, leads: L, bring: B, t1: T, hab, idx, parts, top: top.slice(0, 4), arch, same };
   }
 
-  return { tendencies, predictability, PROT, errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
+  return { LIVE, tendencies, predictability, PROT, errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
 });
