@@ -1865,7 +1865,7 @@ input[type=date]{font:inherit;color:var(--ink);background:#081639;border:1px sol
 body.w2 .nav [data-v=jugar],body.w2 #winNew,body.w2 #capState,body.w2 #updBox{display:none}
 /* Ventana estrecha (pantalla dividida): menú solo con iconos */
 @media (max-width:1100px){
-  .side{width:64px;padding:10px 6px;gap:8px}
+  .side{width:84px;padding:10px 8px;gap:8px}
   .side .brand b,.side .navsep,.sessbtn small,.winbtn span{display:none}
   .side .brand{align-items:center;padding:2px 0 8px}
   .side .lens{width:34px;height:34px;border-width:3px}
@@ -1937,7 +1937,7 @@ body.w2 .nav [data-v=jugar],body.w2 #winNew,body.w2 #capState,body.w2 #updBox{di
 .rvsidetab{writing-mode:vertical-rl;transform:rotate(180deg);width:34px;height:100%;min-height:200px;border:0;background:var(--surface);color:var(--gold);font-family:var(--display);font-size:12px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .rvsidetab:hover{background:var(--accent-soft)}
 /* 0.18 Menú de la izquierda escondido (solo iconos), con su botón */
-body.navmini .side{width:64px;padding:10px 6px;gap:8px}
+body.navmini .side{width:84px;padding:10px 8px;gap:8px}
 body.navmini .side .brand b,body.navmini .side .navsep,body.navmini .sessbtn small,body.navmini .winbtn span{display:none}
 body.navmini .side .brand{align-items:center;padding:2px 0 8px}
 body.navmini .side .lens{width:34px;height:34px;border-width:3px}
