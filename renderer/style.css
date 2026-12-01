@@ -3026,7 +3026,7 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .cbpaste{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
 .cbpaste textarea{width:100%;font-family:var(--mono);font-size:12px;resize:vertical}
 .mtcbmsg{margin:0}.mtcbmsg b{color:var(--ink)}
-.mtcsecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;align-items:start}
+.mtcsecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:14px;align-items:start}
 .mtcsec{min-width:0}
 .cbtip{margin:4px 0 0;font-size:12px}
 /* Texto de los cálculos con colores (0.34.7): tu Pokémon, el ataque, el rival y el resultado */
@@ -3071,3 +3071,30 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .munotes textarea::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 50%,transparent);border-radius:8px}
 .munotes textarea::-webkit-scrollbar-thumb:hover{background:var(--accent)}
 .munotes textarea:focus{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+/* Documento: la stat que sube la naturaleza en verde y la que baja en rojo (0.34.11) */
+.dsheet .dmstats .nup,.dsheet .dmstats .nup b{color:#2fd17a}
+.dsheet .dmstats .ndown,.dsheet .dmstats .ndown b{color:#ff6b5e}
+.dsheet.light .dmstats .nup,.dsheet.light .dmstats .nup b{color:#138a45}
+.dsheet.light .dmstats .ndown,.dsheet.light .dmstats .ndown b{color:#c62f24}
+/* Velocidades: los que superas y los que no (0.34.11) */
+.spdedit{margin-top:12px}
+.spdedit h2{margin:0 0 8px}
+.spdcalc{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.spdcalc #spdFoe{width:190px}
+.spdprev{font-size:12.5px;padding:3px 8px;border-radius:6px;min-height:22px}
+.spdprev.out{background:color-mix(in srgb,var(--good) 22%,transparent)}.spdprev.under{background:color-mix(in srgb,var(--bad) 22%,transparent)}.spdprev.tie{background:color-mix(in srgb,var(--gold) 22%,transparent)}
+.spdgrp{margin:6px 0}
+.spdgrp h4{margin:4px 0;font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+.spdgrp.out h4{color:var(--good)}.spdgrp.under h4{color:var(--bad)}.spdgrp.tie h4{color:var(--gold)}
+.spdrow{display:flex;align-items:center;gap:8px;padding:3px 8px;margin:3px 0;border:1px solid var(--line);border-left-width:3px;border-radius:8px;background:var(--shell)}
+.spdrow.out{border-left-color:var(--good)}.spdrow.under{border-left-color:var(--bad)}.spdrow.tie{border-left-color:var(--gold)}
+.spdrow .spr.sm{width:34px;height:34px}
+.spdtx{flex:1;min-width:0;font-size:13px}
+.spdtx small{color:var(--muted)}
+.spdcond{font-style:normal;font-size:11px;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--accent);white-space:nowrap}
+.spdnum{font-family:var(--mono);font-size:12.5px;white-space:nowrap}.spdnum span{color:var(--muted)}
+.spdres{font-size:12px;white-space:nowrap}.spdres.out{color:var(--good)}.spdres.under{color:var(--bad)}.spdres.tie{color:var(--gold)}
+.spdnotes{margin-top:8px}.spdnotes textarea{width:100%;resize:vertical}
+.spdview{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--shell) 60%,transparent)}
+.spdview h3{margin:0 0 6px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--gold)}
+.spdnote{margin:6px 0 0;font-size:13.5px;overflow-wrap:anywhere}

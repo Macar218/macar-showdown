@@ -127,10 +127,12 @@ const Doc = (() => {
     const st = P.stats(m) || {}, mega = P.megaOf(m), spe = P.speed(m, P.blankField(), 'me');
     const faster = auto ? foes.filter(f => P.speed(f, P.blankField(), 'foe') < spe).map(f => P.baseSpecies(f.species)) : [], slower = auto ? foes.filter(f => P.speed(f, P.blankField(), 'foe') > spe).map(f => P.baseSpecies(f.species)) : [];
     const it = m.item && P.itemInfo(m.item);
+    // La stat que sube la naturaleza, en verde; la que baja, en rojo.
+    const nat = P.NAT[m.nature] || {}, nc = k => (nat.plus && nat.plus !== nat.minus ? (k === nat.plus ? 'nup' : k === nat.minus ? 'ndown' : '') : '');
     return `<div class="dmonbig">${spr(mega, 'huge')}<div class="dmonbi"><h3>${esc(m.species)} @ ${esc(m.item || 'Sin objeto')}${mega !== m.species ? ` <span class="darch">${esc(mega)}</span>` : ''}</h3>
         <div class="dtypes">${P.typesOf(mega).map(P.typeBadge).join('')}</div>
         <p><b>Objeto:</b> ${it && it.img ? `<img class="ditem" src="${it.img}" alt="">` : ''}${esc(m.item || 'Sin objeto')} · <b>Habilidad:</b> ${esc(mega !== m.species ? P.abilitiesOf(mega)[0] || m.ability : m.ability)} · <b>Naturaleza:</b> ${esc(P.natLabel(m.nature))}</p>
-        <table class="dmstats"><tr>${P.STATS.map(k => `<th>${P.SL[k]}</th>`).join('')}</tr><tr>${P.STATS.map(k => `<td><b>${st[k] ?? ''}</b></td>`).join('')}</tr><tr>${P.STATS.map((k, i) => `<td class="dsp">${m.sp[i] ? `${m.sp[i]} SP` : '—'}</td>`).join('')}</tr></table>
+        <table class="dmstats"><tr>${P.STATS.map(k => `<th class="${nc(k)}">${P.SL[k]}${nc(k) === 'nup' ? ' ▲' : nc(k) === 'ndown' ? ' ▼' : ''}</th>`).join('')}</tr><tr>${P.STATS.map(k => `<td class="${nc(k)}"><b>${st[k] ?? ''}</b></td>`).join('')}</tr><tr>${P.STATS.map((k, i) => `<td class="dsp">${m.sp[i] ? `${m.sp[i]} SP` : '—'}</td>`).join('')}</tr></table>
         <p class="dmoves">${m.moves.filter(Boolean).map(x => { const d = P.moveOf(x); return `<span class="dmv${d ? ` t-${esc(d.type)}` : ''}">${esc(x)}</span>`; }).join('')}</p></div></div>
       <p><b>Para qué está pensado este reparto.</b> ${fill('Qué aguanta, a quién supera en velocidad y qué KOs busca.')}</p>
       ${faster.length || slower.length ? `<p><b>Velocidad ${spe}.</b> ${faster.length ? `Más rápido que ${faster.slice(0, 6).map(esc).join(', ')}.` : ''} ${slower.length ? `Más lento que ${slower.slice(0, 6).map(esc).join(', ')}.` : ''}</p>` : ''}`;

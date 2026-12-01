@@ -142,8 +142,9 @@ const Team = (() => {
           <p class="note" id="tbMsg">${esc(T.msg)}</p>
           ${tabs(S)}
           ${editor(S)}
+          ${S.length ? `<div class="card tbnotes"><h2>Notas del equipo</h2><textarea id="tbNotes" rows="3" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea></div>` : ''}
           <div id="tbCalcs"></div>
-          ${S.length ? `<div class="card tbnotes"><h2>Notas del equipo</h2><textarea id="tbNotes" rows="3" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea></div>
+          ${S.length ? `
           <details class="tbanal"${T.anOpen ? ' open' : ''}><summary>Análisis del equipo <span class="note">· revisión, debilidades, cobertura y velocidades</span></summary>
             <ul class="tchk sm">${checks(S).map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('')}</ul>
             <div class="tbanagrid">
@@ -337,7 +338,7 @@ const Team = (() => {
   view.addEventListener('change', async e => {
     const x = e.target;
     // La caja de cálculos va aparte: si no, al salir de su cuadro se repintaba (se perdía el grupo y el primer clic en Guardar).
-    if (x.closest && x.closest('.calcedit')) return;
+    if (x.closest && x.closest('.calcedit, .spdedit')) return;
     const { team } = await current();
     if (!team) return;
     if (x.id === 'tbName') { team.name = x.value.trim() || team.name; await P.saveTeam(team); Calc.reloadTeams(); render(); return; }
@@ -378,7 +379,7 @@ const Team = (() => {
     const { team } = await current();
     if (!team || T.draft) { box.innerHTML = ''; return; }
     if (calcSlot !== `${team.id}|${T.slot}`) { calcSlot = `${team.id}|${T.slot}`; MyTeam.clearCalcMsg(); }
-    const h = await MyTeam.calcBox(team, T.slot);
+    const h = (await MyTeam.calcBox(team, T.slot)) + MyTeam.speedBox(team, T.slot);
     const keep = box.querySelector('#mtcPaste'), v = keep ? keep.value : '';
     keepScroll(box, () => { box.innerHTML = h; });
     const t = box.querySelector('#mtcPaste'); if (t && v && !/okmsg/.test(h)) t.value = v;
