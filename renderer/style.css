@@ -3018,3 +3018,11 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .dsheet .dcl li.dband.good{background:rgba(34,169,91,.2)}.dsheet .dcl li.dband.mid{background:rgba(212,160,23,.24)}.dsheet .dcl li.dband.bad{background:rgba(217,70,59,.2)}.dsheet .dcl li.dband.none{background:rgba(127,127,127,.15)}
 .dsheet .dcl li.dmvh{margin:12px 0 2px;padding:3px 8px;border-radius:4px;background:rgba(80,140,255,.18);font-family:var(--body);font-size:13px}
 .dsheet.light .cko.good{color:#167a40}.dsheet.light .cko.mid{color:#8a6500}.dsheet.light .cko.bad{color:#b02a20}
+/* Construir equipo: caja de cálculos del Pokémon elegido (0.34.5) */
+#tbCalcs{margin-top:12px}
+.calcedit h2{margin:0 0 8px}
+.cbpaste{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.cbpaste textarea{width:100%;font-family:var(--mono);font-size:12px;resize:vertical}
+.mtcbmsg{margin:0}.mtcbmsg b{color:var(--ink)}
+.mtcsecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;align-items:start}
+.mtcsec{min-width:0}

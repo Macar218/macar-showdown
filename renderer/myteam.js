@@ -8,7 +8,7 @@
 /* global $, esc, spr, api, P, SET, VIEWS, show, Calc, Team, Start, Sess, load, I18N, Undo, DB, newId */
 
 const MyTeam = (() => {
-  const V = { msg: '', ok: true, paste: '', url: '', link: '', sel: 0, name: '', ed: null, add: null };
+  const V = { msg: '', ok: true, paste: '', url: '', link: '', sel: 0, name: '', ed: null, cbmsg: '' };
 
   /** Los cálculos de Mi PC de un Pokémon (sin repetir), con dónde están para poder cambiarlos: [{ id, i, c, k }]. */
   function calcsOf(PC, species) {
@@ -83,10 +83,7 @@ const MyTeam = (() => {
   function detail(m, PC, name) {
     if (!m) return '';
     const it = m.item && P.itemInfo(m.item), en = typeof I18N !== 'undefined' && I18N.lang === 'en';
-    const c = P.myCalcs(PC, m.species), all = calcsOf(PC, m.species);
-    const form = (o, k) => `<div class="mtcform"><input id="mtcN" maxlength="80" placeholder="Título (opcional)" value="${esc(o ? o.c.n || '' : '')}">${o ? `<input id="mtcT" maxlength="400" value="${esc(o.c.t)}">` : '<textarea id="mtcT" rows="3" placeholder="Pega uno o varios cálculos (uno por línea): se guardan por separado, en ofensivos o defensivos según dónde salga este Pokémon"></textarea>'}<button class="btn sm primary" data-mtcsave="${o ? `${o.id}:${o.i}` : 'new:' + k}">Guardar</button><button class="btn sm" data-mtccancel="1">Cancelar</button></div>`;
-    const row = (o, b) => V.ed === `${o.id}:${o.i}` ? form(o, o.k) : `<div class="mtcrow cb-${b || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${esc(o.c.t)}</span></span><button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el título y el cálculo">✎</button><button class="dbtn" data-mtcflip="${o.id}:${o.i}" data-k="${o.k}" title="${o.k === 'off' ? 'Pasarlo a defensivos' : 'Pasarlo a ofensivos'}">⇅</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button></div>`;
-    const list = k => { const L = all.filter(o => o.k === k); return `<h3 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span><span style="flex:1"></span><button class="btn sm" data-mtcadd="${k}">+ Añadir</button></h3>${L.length ? `<div class="mtcl">${P.calcBands(L, k).map(g => `${g.mv ? `<div class="cmove">${g.mv === 'Otros' ? 'Otros ataques' : `Daño con <b class="nolang">${esc(g.mv)}</b>`}</div>` : ''}<div class="cband ${g.b || 'none'}">${g.label} <span>${g.L.length}</span></div>${g.L.map(o => row(o, g.b)).join('')}`).join('')}</div>` : V.add === k ? '' : `<p class="note">${k === 'off' ? 'Ninguno. Añádelo aquí o, en la Calculadora, «Cálculo a Mi PC» cuando ataca.' : 'Ninguno. Añádelo aquí o, en la Calculadora, «Cálculo a Mi PC» cuando recibe el golpe.'}</p>`}${V.add === k ? form(null, k) : ''}`; };
+    const c = P.myCalcs(PC, m.species);
     return `<div class="mtdet"><div class="mtc"><div class="mthead">${spr(m.species, 'huge')}<div class="mthn"><b class="nolang">${esc(name(m))}</b><div class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</div></div></div>
         <div class="mtinfo">
           <div class="mtik"><small>Objeto</small><span class="nolang">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<b>${esc(m.item || '—')}</b></span>${it ? `<em class="nolang">${esc(en ? it.d : it.dEs || it.d)}</em>` : ''}</div>
@@ -95,40 +92,86 @@ const MyTeam = (() => {
         </div>
         ${P.statBlock(m)}
         <div class="mtmoves">${m.moves.map(x => { const info = x && P.moveInfo(x); return `<div class="mtmv">${P.moveTile(x)}${info && info.desc ? `<small class="mtmvd nolang">${esc(info.desc)}</small>` : ''}</div>`; }).join('')}</div></div>
-      <div class="card mtcalcs">${list('off')}${list('def')}
+      <div class="card mtcalcs">${calcLists(PC, m, false)}
         ${c.notes.length ? `<h3>Notas en Mi PC</h3>${c.notes.map(t => `<p class="mtpcn">${esc(t).split('\n').join('<br>')}</p>`).join('')}` : ''}
-        <div class="row-btns"><button class="btn sm" data-mtcalc="1">Abrir la Calculadora</button><button class="btn sm" data-mtpc="1">Ver en Mi PC</button></div></div></div>`;
+        <div class="row-btns"><button class="btn sm primary" data-mtgoedit="1" title="En Construir equipo pegas, editas y quitas cálculos">Editar cálculos</button><button class="btn sm" data-mtcalc="1">Abrir la Calculadora</button><button class="btn sm" data-mtpc="1">Ver en Mi PC</button></div></div></div>`;
   }
 
-  /** Guarda el cálculo del formulario: `ref` = «id:índice» (editar) o «new:off|def» (nuevo). */
+  /*
+   * ---------- Cálculos de un Pokémon, por grupos ----------
+   * En Resumen y en Jugar solo para mirar; en Construir equipo (`edit`) se pegan (de uno o de todo el equipo: la app
+   * detecta de qué Pokémon es cada uno y si es ofensivo o defensivo), se editan, cambian de lado y se quitan.
+   */
+  function calcLists(PC, m, edit) {
+    const all = calcsOf(PC, m.species);
+    const form = o => `<div class="mtcform"><input id="mtcN" maxlength="80" placeholder="Título (opcional)" value="${esc(o.c.n || '')}"><input id="mtcT" maxlength="400" value="${esc(o.c.t)}"><button class="btn sm primary" data-mtcsave="${o.id}:${o.i}">Guardar</button><button class="btn sm" data-mtccancel="1">Cancelar</button></div>`;
+    const row = (o, b) => (edit && V.ed === `${o.id}:${o.i}` ? form(o) : `<div class="mtcrow cb-${b || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${esc(o.c.t)}</span></span>${edit ? `<button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el título y el cálculo">✎</button><button class="dbtn" data-mtcflip="${o.id}:${o.i}" data-k="${o.k}" title="${o.k === 'off' ? 'Pasarlo a defensivos' : 'Pasarlo a ofensivos'}">⇅</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button>` : ''}</div>`);
+    const list = k => { const L = all.filter(o => o.k === k); return `<div class="mtcsec"><h3 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h3>${L.length ? `<div class="mtcl">${P.calcBands(L, k).map(g => `${mvHead(g)}<div class="cband ${g.b || 'none'}">${g.label} <span>${g.L.length}</span></div>${g.L.map(o => row(o, g.b)).join('')}`).join('')}</div>` : `<p class="note">${edit ? 'Ninguno todavía.' : k === 'off' ? 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».' : 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».'}</p>`}</div>`; };
+    return edit ? `<div class="mtcsecs">${list('off')}${list('def')}</div>` : list('off') + list('def');
+  }
+  /** La caja de cálculos del Teambuilder para el Pokémon elegido (`slot`) de `team`. */
+  async function calcBox(team, slot) {
+    const sets = P.parseTeam(team.text).sets, m = sets[slot];
+    if (!m || !m.species) return '';
+    const PC = await P.pcReg(P.regOf(team));
+    return `<div class="card mtcalcs calcedit" data-team="${esc(team.id)}" data-slot="${slot}"><h2>Cálculos de <span class="nolang">${esc(m.species)}</span> <span class="note">· se guardan en Mi PC</span></h2>
+      <div class="cbpaste"><textarea id="mtcPaste" rows="3" placeholder="Pega aquí tus cálculos, uno por línea (de este Pokémon o de todo el equipo): la app detecta de qué Pokémon es cada uno y si es ofensivo o defensivo"></textarea>
+        <div class="row-btns"><input id="mtcPN" maxlength="80" placeholder="Título (opcional)" style="width:180px"><button class="btn sm primary" data-mtcpaste="1">Guardar cálculos</button>${V.cbmsg ? `<span class="okmsg mtcbmsg">${V.cbmsg}</span>` : ''}</div></div>
+      ${calcLists(PC, m, true)}</div>`;
+  }
+  /**
+   * Reparte los cálculos pegados entre los Pokémon del equipo: cada uno va al que sale en él (el elegido si sale; si no,
+   * a cada uno de los tuyos que salga), como ofensivo si ataca y defensivo si recibe (si sale en los dos lados, defensivo).
+   * Los que no nombran a ninguno van al elegido. [{ i, t, k }]
+   */
+  function assignCalcs(T, sets, slot) {
+    const out = [];
+    for (const t of T) {
+      const mm = t.match(/^(.*?)\svs\.?\s(.*)$/i);
+      const hits = mm ? sets.map((x, i) => { const b = P.baseSpecies(x.species).toLowerCase(); return { i, at: mm[1].toLowerCase().includes(b), df: mm[2].toLowerCase().includes(b) }; }).filter(h => h.at || h.df) : [];
+      const pick = hits.some(h => h.i === slot) ? hits.filter(h => h.i === slot) : hits;
+      if (!pick.length) out.push({ i: slot, t, k: P.calcSide(t, (sets[slot] || {}).species, 'off') });
+      for (const h of pick) out.push({ i: h.i, t, k: h.df ? 'def' : 'off' });
+    }
+    return out;
+  }
+
+  /** Guarda el cálculo que editas: `ref` = «id:índice». */
   async function saveCalc(ref) {
     const t = ($('#mtcT') || {}).value || '', n = (($('#mtcN') || {}).value || '').trim().slice(0, 80);
     if (!t.trim()) { const i = $('#mtcT'); if (i) i.focus(); return; }
     const [a, b] = ref.split(':');
-    if (a === 'new') {
-      const { team } = await teamOfSession(), m = team && P.parseTeam(team.text).sets[V.sel];
-      if (!m) return;
-      const id = await pcFor(team, m);
-      const T = P.splitCalcs(t);
-      if (!T.length) return;
-      await editCalcs(id, L => { const have = new Set(L.map(c => c.t)); return [...L, ...T.filter(x => !have.has(x)).map((x, j) => ({ t: x, at: Date.now() + j, k: P.calcSide(x, m.species, b === 'def' ? 'def' : 'off'), ...(n ? { n } : {}) }))].slice(-80); });
-    } else {
-      await editCalcs(a, L => { const c = L[+b]; if (!c) return L; const v = { ...c, t: t.trim().slice(0, 400) }; if (n) v.n = n; else delete v.n; L[+b] = v; return L; });
-    }
-    V.ed = null; V.add = null; render();
+    await editCalcs(a, L => { const c = L[+b]; if (!c) return L; const v = { ...c, t: t.trim().slice(0, 400) }; if (n) v.n = n; else delete v.n; L[+b] = v; return L; });
+    V.ed = null;
   }
-
-  function say(msg, ok = true, link = '') { V.msg = msg; V.ok = ok; V.link = link; render(); }
-
-  $('#v-miequipo').addEventListener('click', async e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    if (b.dataset.mtsel != null) { V.sel = +b.dataset.mtsel; V.ed = null; V.add = null; render(); return; }
+  /** Guarda lo pegado en la caja de cálculos del Teambuilder, repartido entre los Pokémon del equipo. */
+  async function pasteCalcs(box) {
+    const T = P.splitCalcs(($('#mtcPaste') || {}).value || ''), n = (($('#mtcPN') || {}).value || '').trim().slice(0, 80);
+    if (!T.length) { const i = $('#mtcPaste'); if (i) i.focus(); return; }
+    const team = await P.teamById(box.dataset.team);
+    if (!team) return;
+    const sets = P.parseTeam(team.text).sets, slot = +box.dataset.slot || 0, en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+    const A = assignCalcs(T, sets, slot), per = new Map();
+    for (const a of A) { if (!per.has(a.i)) per.set(a.i, []); per.get(a.i).push(a); }
+    const done = [];
+    for (const [i, L] of per) {
+      if (!sets[i]) continue;
+      const id = await pcFor(team, sets[i]);
+      let added = 0;
+      await editCalcs(id, C => { const have = new Set(C.map(c => c.t)), add = L.filter(a => !have.has(a.t) && have.add(a.t)).map((a, j) => ({ t: a.t, at: Date.now() + j, k: a.k, ...(n ? { n } : {}) })); added = add.length; return [...C, ...add].slice(-80); });
+      if (added) done.push(`<b class="nolang">${esc(sets[i].species)}</b> ${added}`);
+    }
+    V.cbmsg = done.length ? `${en ? 'Saved' : 'Guardados'}: ${done.join(' · ')}` : (en ? 'You already had them all.' : 'Ya los tenías todos.');
+  }
+  /** Acciones de la caja de cálculos del Teambuilder. */
+  $('#v-equipo').addEventListener('click', async e => {
+    const b = e.target.closest('button'), box = b && b.closest('.calcedit');
+    if (!box) return;
     const d = b.dataset;
-    if (d.mtced) { V.ed = d.mtced; V.add = null; await render(); const i = $('#mtcT'); if (i) i.focus(); return; }
-    if (d.mtcadd) { V.add = V.add === d.mtcadd ? null : d.mtcadd; V.ed = null; await render(); const i = $('#mtcT'); if (i) i.focus(); return; }
-    if (d.mtccancel) { V.ed = null; V.add = null; render(); return; }
-    if (d.mtcsave) { await saveCalc(d.mtcsave); return; }
+    if (d.mtced) { V.ed = d.mtced; await Team.fillCalcs(); const i = $('#mtcT'); if (i) i.focus(); return; }
+    if (d.mtccancel) { V.ed = null; Team.fillCalcs(); return; }
+    if (d.mtcsave) { await saveCalc(d.mtcsave); Team.fillCalcs(); return; }
+    if (d.mtcpaste) { await pasteCalcs(box); Team.fillCalcs(); return; }
     if (d.mtcflip || d.mtcdel) {
       const [id, i] = (d.mtcflip || d.mtcdel).split(':');
       if (d.mtcdel) await Undo.snap('pc', 'Cálculo quitado');
@@ -138,8 +181,20 @@ const MyTeam = (() => {
         else L[+i] = { ...c, k: d.k === 'off' ? 'def' : 'off' };
         return L;
       });
-      render(); return;
+      Team.fillCalcs();
     }
+  });
+  $('#v-equipo').addEventListener('keydown', e => {
+    if ((e.target.id === 'mtcT' || e.target.id === 'mtcN') && e.key === 'Enter') { e.preventDefault(); const s = $('#v-equipo [data-mtcsave]'); if (s) s.click(); }
+  });
+
+  function say(msg, ok = true, link = '') { V.msg = msg; V.ok = ok; V.link = link; render(); }
+
+  $('#v-miequipo').addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.mtsel != null) { V.sel = +b.dataset.mtsel; render(); return; }
+    if (b.dataset.mtgoedit) { const { team } = await teamOfSession(); if (team) { Team.select(team.id, V.sel); show('equipo'); } return; }
     if (b.dataset.mtcalc) { show('calc'); return; }
     if (b.dataset.mtpc) { show('pc'); return; }
     const { s, team } = await teamOfSession();
@@ -197,9 +252,6 @@ const MyTeam = (() => {
     }
   });
 
-  $('#v-miequipo').addEventListener('keydown', e => {
-    if ((e.target.id === 'mtcT' || e.target.id === 'mtcN') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const s = $('[data-mtcsave]'); if (s) saveCalc(s.dataset.mtcsave); }
-  });
   $('#v-miequipo').addEventListener('change', async e => {
     if (e.target.id === 'mtTeamSel' && e.target.value) { V.sel = 0; await Sess.useTeam(e.target.value); const t = await P.teamById(e.target.value); say(`Ahora juegas con «${t ? t.name : ''}».`); }
   });
@@ -218,14 +270,14 @@ const MyTeam = (() => {
     const it = m && m.item && P.itemInfo(m.item), all = m ? calcsOf(PC, m.species) : [], c = m ? P.myCalcs(PC, m.species) : { notes: [] };
     const list = k => { const L = all.filter(o => o.k === k); return L.length ? `<h4 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length}</span></h4><div class="mtcl">${P.calcBands(L, k).map(g => `${mvHead(g)}<div class="cband ${g.b || 'none'}">${g.label} <span>${g.L.length}</span></div>${g.L.map(o => `<div class="mtcrow cb-${g.b || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${esc(o.c.t)}</span></span></div>`).join('')}`).join('')}</div>` : ''; };
     const nm = x => (x.nick && x.nick !== x.species ? `${x.nick} (${x.species})` : x.species);
-    el.innerHTML = `<div class="tsdhead"><span class="note">Juegas con</span> <b class="nolang">${esc(team.name)}</b><span style="flex:1"></span><button class="btn sm" data-tsdopen="1" title="Abrir Equipo → Resumen para cambiar cálculos o notas">Editar en Equipo</button></div>
+    el.innerHTML = `<div class="tsdhead"><span class="note">Juegas con</span> <b class="nolang">${esc(team.name)}</b><span style="flex:1"></span><button class="btn sm" data-tsdopen="1" title="Abrir Construir equipo para cambiar cálculos o notas">Editar en Equipo</button></div>
       <div class="tsdpicks">${sets.map((x, i) => `<button class="tsdpk${i === SV.sel ? ' on' : ''}" data-tsdsel="${i}" title="${esc(nm(x))}">${spr(x.species, 'sm')}</button>`).join('')}</div>
       ${m ? `<div class="tsdmon">${spr(m.species)}<div><b class="nolang">${esc(nm(m))}</b><div class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</div>
           <div class="tsdinfo">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<span class="nolang">${esc(m.item || '—')} · ${esc(m.ability || '—')}</span> · <span>${esc(P.natLabel(m.nature))}</span></div></div></div>
         ${it ? `<p class="note tsditem nolang">${esc(en ? it.d : it.dEs || it.d)}</p>` : ''}
         ${P.statBlock(m)}
         <div class="mtmoves">${m.moves.map(x => P.moveTile(x)).join('')}</div>
-        ${list('off')}${list('def')}${all.length ? '' : '<p class="note">Sin cálculos en Mi PC. Añádelos en Equipo → Resumen o con «Cálculo a Mi PC».</p>'}
+        ${list('off')}${list('def')}${all.length ? '' : '<p class="note">Sin cálculos en Mi PC. Añádelos en Construir equipo o con «Cálculo a Mi PC».</p>'}
         ${c.notes.length ? `<h4>Notas en Mi PC</h4>${c.notes.map(t => `<p class="mtpcn">${esc(t).split('\n').join('<br>')}</p>`).join('')}` : ''}` : ''}
       ${String(team.notes || '').trim() ? `<h4>Notas del equipo</h4><p class="mtpcn">${esc(team.notes).split('\n').join('<br>')}</p>` : ''}`;
   }
@@ -239,9 +291,9 @@ const MyTeam = (() => {
       if (v === 'team') side();
     };
     seg.addEventListener('click', e => { const b = e.target.closest('[data-cpane]'); if (b) set(b.dataset.cpane); });
-    tb.addEventListener('click', e => {
+    tb.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.tsdsel != null) { SV.sel = +b.dataset.tsdsel; side(); } else if (b.dataset.tsdopen) { V.sel = SV.sel; show('miequipo'); }
+      if (b.dataset.tsdsel != null) { SV.sel = +b.dataset.tsdsel; side(); } else if (b.dataset.tsdopen) { const team = SET.teamId && await P.teamById(SET.teamId); if (team) { Team.select(team.id, SV.sel); show('equipo'); } }
     });
     let v = 'calc';
     try { v = localStorage.getItem('msCalcPane') === 'team' ? 'team' : 'calc'; } catch (e) { /* nada */ }
@@ -249,6 +301,6 @@ const MyTeam = (() => {
     DB.onChange(k => { if (k === 'pc' || k === 'equipos') side(); });
   })();
 
-  VIEWS.miequipo = () => { V.msg = ''; V.ed = null; V.add = null; render(); };
-  return { render, side };
+  VIEWS.miequipo = () => { V.msg = ''; render(); };
+  return { render, side, calcBox, assignCalcs, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; } };
 })();

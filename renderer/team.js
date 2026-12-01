@@ -142,6 +142,7 @@ const Team = (() => {
           <p class="note" id="tbMsg">${esc(T.msg)}</p>
           ${tabs(S)}
           ${editor(S)}
+          <div id="tbCalcs"></div>
           ${S.length ? `<div class="card tbnotes"><h2>Notas del equipo</h2><textarea id="tbNotes" rows="3" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea></div>
           <details class="tbanal"${T.anOpen ? ' open' : ''}><summary>Análisis del equipo <span class="note">· revisión, debilidades, cobertura y velocidades</span></summary>
             <ul class="tchk sm">${checks(S).map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('')}</ul>
@@ -153,6 +154,7 @@ const Team = (() => {
           ` : ''}` : '<div class="card"><p class="note">Elige un equipo o crea uno nuevo.</p></div>'}
         </div></div>`;
     el.scrollTop = scroll;
+    fillCalcs();
     T.live = null; // tras repintar, el siguiente arrastre relee el equipo guardado
   }
 
@@ -165,6 +167,7 @@ const Team = (() => {
     const tmp = document.createElement('div');
     tmp.innerHTML = tabs(S) + editor(S);
     keepScroll(ed, () => { tb.replaceWith(tmp.children[0]); ed.replaceWith(tmp.children[0]); });
+    fillCalcs();
     T.live = null;
   }
   /** Solo la lista del buscador de movimientos (el cuadro de texto no pierde el foco). */
@@ -364,6 +367,19 @@ const Team = (() => {
 
   VIEWS.equipo = render;
   /** Abrir un equipo concreto en el Teambuilder. */
-  function select(id) { T.id = id; T.msg = ''; T.slot = 0; T.draft = null; }
-  return { render, defense, offense, checks, current, sets, select, teamId: () => T.id };
+  function select(id, slot = 0) { T.id = id; T.msg = ''; T.slot = slot || 0; T.draft = null; }
+  /** La caja de cálculos del Pokémon elegido (debajo del editor): se pegan, editan y quitan ahí (MyTeam.calcBox). */
+  let calcSlot = null;
+  async function fillCalcs() {
+    const box = $('#tbCalcs');
+    if (!box || typeof MyTeam === 'undefined') return;
+    const { team } = await current();
+    if (!team || T.draft) { box.innerHTML = ''; return; }
+    if (calcSlot !== `${team.id}|${T.slot}`) { calcSlot = `${team.id}|${T.slot}`; MyTeam.clearCalcMsg(); }
+    const h = await MyTeam.calcBox(team, T.slot);
+    const keep = box.querySelector('#mtcPaste'), v = keep ? keep.value : '';
+    keepScroll(box, () => { box.innerHTML = h; });
+    const t = box.querySelector('#mtcPaste'); if (t && v && !/okmsg/.test(h)) t.value = v;
+  }
+  return { render, defense, offense, checks, current, sets, select, fillCalcs, teamId: () => T.id };
 })();

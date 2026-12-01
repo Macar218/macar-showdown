@@ -58,27 +58,32 @@ module.exports = {
     c.C('calculos_pegados'),
     // En Jugar: de Charizard, solo los cálculos contra los rivales de la partida (Incineroar y Kingambit sí; Pelipper no está).
     c.A(`(async () => { const out = P.calcsVs((await P.pcList()).filter(x => x.id === window.__a), 'Charizard-Mega-Y', ['Incineroar', 'Kingambit', 'Rillaboom'], P.regCur()); const f = out.map(o => o.foe + ':' + o.k).join(','); return f === 'Incineroar:off,Kingambit:def' ? 'OK contra los rivales: ' + f : 'FALLO contra los rivales: ' + f; })()`),
-    // Equipo → Resumen: añadir, editar, cambiar de lado y quitar cálculos.
-    c.J(`(async () => { const t = await P.saveTeam({ name: 'Equipo cálculos', side: 'me', text: 'Charizard @ Charizardite Y\\nAbility: Blaze\\n- Heat Wave\\n- Solar Beam\\n- Protect\\n\\nGarchomp @ Choice Scarf\\nAbility: Rough Skin\\n- Earthquake\\n- Rock Slide' }); window.__t = t.id; await Sess.useTeam(t.id); show('miequipo'); return 1; })()`, 2000),
-    c.J(`(() => { document.querySelector('[data-mtcadd="off"]').click(); return 1; })()`, 800),
-    c.J(`(() => { $('#mtcN').value = 'OHKO al Pelipper'; $('#mtcT').value = '252+ SpA Charizard-Mega-Y Solar Beam vs. 0 HP / 0 SpD Pelipper: 100-118%'; document.querySelector('[data-mtcsave]').click(); return 1; })()`, 1200),
-    c.A(`(() => { const r = [...document.querySelectorAll('.mtcrow')].map(x => x.textContent); return r.some(t => t.includes('OHKO al Pelipper')) ? 'OK añadido en Tu equipo (' + r.length + ')' : 'FALLO añadir: ' + r.join(' | '); })()`),
-    c.C('calculos_miequipo'),
-    c.J(`(() => { const r = [...document.querySelectorAll('.mtcrow')].find(x => x.textContent.includes('OHKO al Pelipper')); r.querySelector('[data-mtced]').click(); return 1; })()`, 800),
-    c.J(`(() => { $('#mtcN').value = 'Solar al Pelipper'; $('#mtcT').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1; })()`, 1200),
-    c.J(`(() => { const r = [...document.querySelectorAll('.mtcrow')].find(x => x.textContent.includes('Solar al Pelipper')); r.querySelector('[data-mtcflip]').click(); return 1; })()`, 1200),
-    c.A(`(() => { const d = [...document.querySelectorAll('h3.mtck.def ~ .mtcl .mtcrow, h3.mtck.def + .mtcl .mtcrow')].map(x => x.textContent); return d.some(t => t.includes('Solar al Pelipper')) ? 'OK editado y pasado a defensivos' : 'FALLO editar/cambiar: ' + d.join(' | '); })()`),
-    c.J(`(() => { const r = [...document.querySelectorAll('.mtcrow')].find(x => x.textContent.includes('Solar al Pelipper')); r.querySelector('[data-mtcdel]').click(); return 1; })()`, 1200),
-    c.A(`(async () => { const n = [...document.querySelectorAll('.mtcrow')].filter(x => x.textContent.includes('Solar al Pelipper')).length; return n === 0 ? 'OK quitado' : 'FALLO quitar'; })()`),
+    // Construir equipo: la caja de cálculos del Pokémon elegido (pegar, editar, cambiar de lado y quitar).
+    c.J(`(async () => { const t = await P.saveTeam({ name: 'Equipo cálculos', side: 'me', text: 'Charizard @ Charizardite Y\\nAbility: Blaze\\n- Heat Wave\\n- Solar Beam\\n- Protect\\n\\nGarchomp @ Choice Scarf\\nAbility: Rough Skin\\n- Earthquake\\n- Rock Slide' }); window.__t = t.id; await Sess.useTeam(t.id); Team.select(t.id, 0); show('equipo'); return 1; })()`, 2500),
+    c.J(`(() => { $('#mtcPN').value = 'OHKO al Pelipper'; $('#mtcPaste').value = '252+ SpA Charizard-Mega-Y Solar Beam vs. 0 HP / 0 SpD Pelipper: 100-118%'; document.querySelector('[data-mtcpaste]').click(); return 1; })()`, 1500),
+    c.A(`(() => { const r = [...document.querySelectorAll('#tbCalcs .mtcrow')].map(x => x.textContent); return r.some(t => t.includes('OHKO al Pelipper')) ? 'OK pegado en Construir equipo (' + r.length + ')' : 'FALLO pegar en el Teambuilder: ' + r.join(' | '); })()`),
+    c.J(`(() => { $('#tbCalcs').scrollIntoView({ block: 'start' }); return 1; })()`, 500),
+    c.C('calculos_teambuilder'),
+    c.J(`(() => { const r = [...document.querySelectorAll('#tbCalcs .mtcrow')].find(x => x.textContent.includes('OHKO al Pelipper')); r.querySelector('[data-mtced]').click(); return 1; })()`, 1000),
+    c.J(`(() => { $('#mtcN').value = 'Solar al Pelipper'; $('#mtcT').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1; })()`, 1500),
+    c.J(`(() => { const r = [...document.querySelectorAll('#tbCalcs .mtcrow')].find(x => x.textContent.includes('Solar al Pelipper')); r.querySelector('[data-mtcflip]').click(); return 1; })()`, 1500),
+    c.A(`(() => { const d = [...document.querySelectorAll('#tbCalcs h3.mtck.def + .mtcl .mtcrow')].map(x => x.textContent); return d.some(t => t.includes('Solar al Pelipper')) ? 'OK editado y pasado a defensivos' : 'FALLO editar/cambiar: ' + d.join(' | '); })()`),
+    c.J(`(() => { const r = [...document.querySelectorAll('#tbCalcs .mtcrow')].find(x => x.textContent.includes('Solar al Pelipper')); r.querySelector('[data-mtcdel]').click(); return 1; })()`, 1500),
+    c.A(`(() => [...document.querySelectorAll('#tbCalcs .mtcrow')].some(x => x.textContent.includes('Solar al Pelipper')) ? 'FALLO quitar' : 'OK quitado')()`),
     // Pegar un bloque con varios cálculos (viñetas y líneas en blanco): uno por línea, en su lado.
-    c.J(`(() => { window.__blk = ${JSON.stringify(BLK)}; document.querySelector('[data-mtcadd="def"]').click(); return 1; })()`, 800),
-    c.J(`(() => { $('#mtcT').value = window.__blk; document.querySelector('[data-mtcsave]').click(); return 1; })()`, 1500),
+    c.J(`(() => { window.__blk = ${JSON.stringify(BLK)}; $('#mtcPN').value = ''; $('#mtcPaste').value = window.__blk; document.querySelector('[data-mtcpaste]').click(); return 1; })()`, 2000),
     c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === window.__a); const L = (x.calcs || []).filter(z => /Charizard-Mega-Y( in [^:]+)?: 1[4-9]\\d-/.test(z.t)); const d = L.filter(z => z.k === 'def').length; return L.length === 7 && d === 7 ? 'OK bloque pegado: 7 cálculos defensivos' : 'FALLO bloque: ' + L.length + ' / def ' + d + ' · ' + L.map(z => z.k + ' ' + z.t.slice(0, 30)).join(' | '); })()`),
     c.C('calculos_bloque'),
+    // De todo el equipo desde la pestaña de Charizard: el que no nombra a Charizard va a Garchomp (ofensivo).
+    c.J(`(() => { $('#mtcPaste').value = '* 32 Atk Life Orb Garchomp Earthquake vs. 4 HP / 0 Def Incineroar: 60-71% -- guaranteed 2HKO'; document.querySelector('[data-mtcpaste]').click(); return 1; })()`, 2000),
+    c.A(`(async () => { const hit = (await P.pcList()).filter(x => { const s = P.parseSet(x.text); return s && P.baseSpecies(s.species) === 'Garchomp' && (x.calcs || []).some(c => c.t.includes('Garchomp Earthquake vs. 4 HP') && c.k === 'off'); }); const m = (document.querySelector('.mtcbmsg') || {}).textContent || ''; return hit.length && /Garchomp/.test(m) ? 'OK detectado: a Garchomp, ofensivo · ' + m : 'FALLO detectar: ' + hit.length + ' · ' + m; })()`),
     // El documento entero (con encabezados): cada uno a su lado y por grupos (80 %+, según el roll, al revés).
-    c.J(`(() => { window.__blk2 = ${JSON.stringify(BLK2)}; document.querySelector('[data-mtcadd="def"]').click(); return 1; })()`, 800),
-    c.J(`(() => { $('#mtcT').value = window.__blk2; document.querySelector('[data-mtcsave]').click(); return 1; })()`, 1500),
-    c.A(`(() => { const g = sec => [...document.querySelectorAll('h3.mtck.' + sec + ' + .mtcl .cband')].map(b => b.className.split(' ')[1] + b.querySelector('span').textContent).join(','); const d = g('def'), o = g('off'); const mv = [...document.querySelectorAll('h3.mtck.off + .mtcl .cmove b')].map(x => x.textContent).join(','); return d === 'good8,mid6' && o === 'good1,bad1,mid1,good1,mid2,bad1' && mv === 'Heat Wave,Solar Beam,Weather Ball,Ancient Power' ? 'OK grupos: def ' + d + ' · off ' + mv : 'FALLO grupos: def ' + d + ' · off ' + o + ' · ' + mv; })()`),
+    c.J(`(() => { window.__blk2 = ${JSON.stringify(BLK2)}; $('#mtcPaste').value = window.__blk2; document.querySelector('[data-mtcpaste]').click(); return 1; })()`, 2000),
+    c.A(`(() => { const g = sec => [...document.querySelectorAll('#tbCalcs h3.mtck.' + sec + ' + .mtcl .cband')].map(b => b.className.split(' ')[1] + b.querySelector('span').textContent).join(','); const d = g('def'), o = g('off'); const mv = [...document.querySelectorAll('#tbCalcs h3.mtck.off + .mtcl .cmove b')].map(x => x.textContent).join(','); return d === 'good8,mid6' && o === 'good1,bad1,mid1,good1,mid2,bad1' && mv === 'Heat Wave,Solar Beam,Weather Ball,Ancient Power' ? 'OK grupos: def ' + d + ' · off ' + mv : 'FALLO grupos: def ' + d + ' · off ' + o + ' · ' + mv; })()`),
+    // Resumen: solo para mirar (sin editar) y un botón para ir a editarlos.
+    c.J(`(() => { show('miequipo'); return 1; })()`, 2000),
+    c.A(`(() => { const n = document.querySelectorAll('#v-miequipo .mtcrow').length, ed = document.querySelectorAll('#v-miequipo [data-mtced], #v-miequipo [data-mtcdel]').length; return n >= 10 && !ed && document.querySelector('[data-mtgoedit]') ? 'OK Resumen solo para mirar (' + n + ')' : 'FALLO Resumen: ' + n + ' filas, ' + ed + ' botones'; })()`),
+    c.C('calculos_miequipo'),
     c.C('calculos_grupos'),
     // Jugar: pestaña «Tu equipo» del panel lateral, con la ficha y los cálculos por grupos.
     c.J(`(() => { show('jugar'); if ($('#calcPanel').classList.contains('closed')) $('#calcToggle').click(); document.querySelector('[data-cpane="team"]').click(); return 1; })()`, 2000),
@@ -99,7 +104,7 @@ module.exports = {
     c.J(`(() => { show('pc'); return 1; })()`, 1500),
     c.J(`(() => { if ($('#pdCalc')) return 1; const b = document.querySelector('[data-psel="' + window.__b + '"]'); if (b) b.click(); return !!b; })()`, 1200),
     c.J(`(() => { $('#pdCalc').value = window.__blk; document.querySelector('[data-pcadd]').click(); return 1; })()`, 1500),
-    c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === window.__b); const g = (x.calcs || []).find(z => z.t.startsWith('32 Atk Life Orb Garchomp')); return (x.calcs || []).length === 9 && g && g.k === 'off' ? 'OK Mi PC: 7 más, el de Garchomp en ofensivos' : 'FALLO Mi PC: ' + (x.calcs || []).length + ' ' + JSON.stringify(g); })()`),
+    c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === window.__b); const g = (x.calcs || []).find(z => z.t.startsWith('32 Atk Life Orb Garchomp')); return (x.calcs || []).length >= 9 && g && g.k === 'off' ? 'OK Mi PC: 7 más, el de Garchomp en ofensivos' : 'FALLO Mi PC: ' + (x.calcs || []).length + ' ' + JSON.stringify(g); })()`),
     c.J(`(async () => { localStorage.removeItem('msCalcClip'); await DB.set('equipos', (await P.teams()).filter(t => t.id !== window.__t)); const L = (await P.pcList()).filter(x => x.id !== window.__a && x.id !== window.__b); await DB.set('pc', L); return 1; })()`, 500)
   ]
 };
