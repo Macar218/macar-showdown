@@ -637,6 +637,22 @@ const P = (() => {
     if (i < 0 || !b) return 'off';
     return t.slice(0, i).toLowerCase().includes(b) ? 'off' : 'def';
   }
+  /**
+   * Un bloque pegado con varios cálculos (uno por línea, con viñetas «*», «-», «•» o números, y líneas en blanco entre medias)
+   * → la lista de cálculos. Con varias líneas, solo las que son un cálculo (llevan «vs»).
+   */
+  function splitCalcs(text) {
+    const L = String(text || '').split(/\r?\n/).map(x => x.replace(/^\s*(?:[*\-•·]+|\d+[.)])\s*/, '').trim()).filter(Boolean);
+    if (L.length <= 1) return L.map(x => x.slice(0, 400));
+    return L.filter(x => /\svs\.?\s/i.test(x)).map(x => x.slice(0, 400));
+  }
+  /** Ofensivo o defensivo según dónde sale tu Pokémon (atacante o defensor); si sale en los dos o en ninguno, `fallback`. */
+  function calcSide(t, species, fallback = 'off') {
+    const b = baseSpecies(species || '').toLowerCase(), m = String(t || '').match(/^(.*?)\svs\.?\s(.*)$/i);
+    if (!b || !m) return fallback;
+    const at = m[1].toLowerCase().includes(b), df = m[2].toLowerCase().includes(b);
+    return at === df ? fallback : at ? 'off' : 'def';
+  }
   /** Los cálculos que guardaste en Mi PC para un Pokémon tuyo, en ofensivos y defensivos (sin repetir), y sus notas. */
   function myCalcs(PC, species) {
     const id = toID(baseSpecies(species)), out = { off: [], def: [], notes: [] };
@@ -1000,7 +1016,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs,
+    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,

@@ -84,7 +84,7 @@ const MyTeam = (() => {
     if (!m) return '';
     const it = m.item && P.itemInfo(m.item), en = typeof I18N !== 'undefined' && I18N.lang === 'en';
     const c = P.myCalcs(PC, m.species), all = calcsOf(PC, m.species);
-    const form = (o, k) => `<div class="mtcform"><input id="mtcN" maxlength="80" placeholder="Título (opcional)" value="${esc(o ? o.c.n || '' : '')}"><input id="mtcT" maxlength="400" placeholder="Ej.: 32+ Atk Kingambit Kowtow Cleave vs. 0 HP / 0 Def: 45-54%" value="${esc(o ? o.c.t : '')}"><button class="btn sm primary" data-mtcsave="${o ? `${o.id}:${o.i}` : 'new:' + k}">Guardar</button><button class="btn sm" data-mtccancel="1">Cancelar</button></div>`;
+    const form = (o, k) => `<div class="mtcform"><input id="mtcN" maxlength="80" placeholder="Título (opcional)" value="${esc(o ? o.c.n || '' : '')}">${o ? `<input id="mtcT" maxlength="400" value="${esc(o.c.t)}">` : '<textarea id="mtcT" rows="3" placeholder="Pega uno o varios cálculos (uno por línea): se guardan por separado, en ofensivos o defensivos según dónde salga este Pokémon"></textarea>'}<button class="btn sm primary" data-mtcsave="${o ? `${o.id}:${o.i}` : 'new:' + k}">Guardar</button><button class="btn sm" data-mtccancel="1">Cancelar</button></div>`;
     const row = o => V.ed === `${o.id}:${o.i}` ? form(o, o.k) : `<div class="mtcrow"><span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${esc(o.c.t)}</span></span><button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el título y el cálculo">✎</button><button class="dbtn" data-mtcflip="${o.id}:${o.i}" data-k="${o.k}" title="${o.k === 'off' ? 'Pasarlo a defensivos' : 'Pasarlo a ofensivos'}">⇅</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button></div>`;
     const list = k => { const L = all.filter(o => o.k === k); return `<h3 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span><span style="flex:1"></span><button class="btn sm" data-mtcadd="${k}">+ Añadir</button></h3>${L.length ? `<div class="mtcl">${L.map(row).join('')}</div>` : V.add === k ? '' : `<p class="note">${k === 'off' ? 'Ninguno. Añádelo aquí o, en la Calculadora, «Cálculo a Mi PC» cuando ataca.' : 'Ninguno. Añádelo aquí o, en la Calculadora, «Cálculo a Mi PC» cuando recibe el golpe.'}</p>`}${V.add === k ? form(null, k) : ''}`; };
     return `<div class="mtdet"><div class="mtc"><div class="mthead">${spr(m.species, 'huge')}<div class="mthn"><b class="nolang">${esc(name(m))}</b><div class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</div></div></div>
@@ -109,7 +109,9 @@ const MyTeam = (() => {
       const { team } = await teamOfSession(), m = team && P.parseTeam(team.text).sets[V.sel];
       if (!m) return;
       const id = await pcFor(team, m);
-      await editCalcs(id, L => [...L, { t: t.trim().slice(0, 400), at: Date.now(), k: b === 'def' ? 'def' : 'off', ...(n ? { n } : {}) }].slice(-80));
+      const T = P.splitCalcs(t);
+      if (!T.length) return;
+      await editCalcs(id, L => { const have = new Set(L.map(c => c.t)); return [...L, ...T.filter(x => !have.has(x)).map((x, j) => ({ t: x, at: Date.now() + j, k: P.calcSide(x, m.species, b === 'def' ? 'def' : 'off'), ...(n ? { n } : {}) }))].slice(-80); });
     } else {
       await editCalcs(a, L => { const c = L[+b]; if (!c) return L; const v = { ...c, t: t.trim().slice(0, 400) }; if (n) v.n = n; else delete v.n; L[+b] = v; return L; });
     }
@@ -196,7 +198,7 @@ const MyTeam = (() => {
   });
 
   $('#v-miequipo').addEventListener('keydown', e => {
-    if ((e.target.id === 'mtcT' || e.target.id === 'mtcN') && e.key === 'Enter') { e.preventDefault(); const s = $('[data-mtcsave]'); if (s) saveCalc(s.dataset.mtcsave); }
+    if ((e.target.id === 'mtcT' || e.target.id === 'mtcN') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const s = $('[data-mtcsave]'); if (s) saveCalc(s.dataset.mtcsave); }
   });
   $('#v-miequipo').addEventListener('change', async e => {
     if (e.target.id === 'mtTeamSel' && e.target.value) { V.sel = 0; await Sess.useTeam(e.target.value); const t = await P.teamById(e.target.value); say(`Ahora juegas con «${t ? t.name : ''}».`); }

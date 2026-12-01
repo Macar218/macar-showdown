@@ -1,5 +1,15 @@
 'use strict';
 /* Cálculos de Mi PC: título, copiar varios y pegarlos en otro Pokémon, y los que salen en Jugar contra los rivales de la partida. */
+const BLK = `* 32+ SpA Charizard-Mega-Y Ancient Power vs. 32 HP / 0 SpD Charizard-Mega-Y: 156-188 (84.3 - 101.6%) -- 6.25% chance to OHKO
+* +2 32+ Atk Black Glasses Kingambit Sucker Punch vs. 32 HP / 25 Def Charizard-Mega-Y: 159-187 (85.9 - 101%) -- 6.25% chance to OHKO
+
+* +1 0 SpA Archaludon Electro Shot vs. 32 HP / 0 SpD Charizard-Mega-Y: 158-186 (85.4 - 100.5%) -- 6.25% chance to OHKO
+
+* 28+ Atk Mystic Water Adaptability Basculegion Wave Crash vs. 32 HP / 25 Def Charizard-Mega-Y in Sun: 156-184 (84.3 - 99.4%) -- guaranteed 2HKO
+* 32+ Atk Excadrill Rock Slide vs. 32 HP / 25 Def Charizard-Mega-Y: 144-172 (77.8 - 92.9%) -- guaranteed 2HKO
+* 32 SpA Gardevoir-Mega Helping Hand Expanding Force (120 BP) vs. 32 HP / 0 SpD Charizard-Mega-Y in Psychic Terrain: 159-187 (85.9 - 101%) -- 6.25% chance to OHKO
+
+* 32 Atk Life Orb Garchomp Rock Slide vs. 32 HP / 25 Def Charizard-Mega-Y: 161-192 (87 - 103.7%) -- 18.75% chance to OHKO`;
 module.exports = {
   desc: 'Cálculos: título, copiar/pegar y contra los rivales',
   steps: c => [
@@ -42,6 +52,16 @@ module.exports = {
     c.A(`(() => { const d = [...document.querySelectorAll('h3.mtck.def ~ .mtcl .mtcrow, h3.mtck.def + .mtcl .mtcrow')].map(x => x.textContent); return d.some(t => t.includes('Solar al Pelipper')) ? 'OK editado y pasado a defensivos' : 'FALLO editar/cambiar: ' + d.join(' | '); })()`),
     c.J(`(() => { const r = [...document.querySelectorAll('.mtcrow')].find(x => x.textContent.includes('Solar al Pelipper')); r.querySelector('[data-mtcdel]').click(); return 1; })()`, 1200),
     c.A(`(async () => { const n = [...document.querySelectorAll('.mtcrow')].filter(x => x.textContent.includes('Solar al Pelipper')).length; return n === 0 ? 'OK quitado' : 'FALLO quitar'; })()`),
+    // Pegar un bloque con varios cálculos (viñetas y líneas en blanco): uno por línea, en su lado.
+    c.J(`(() => { window.__blk = ${JSON.stringify(BLK)}; document.querySelector('[data-mtcadd="def"]').click(); return 1; })()`, 800),
+    c.J(`(() => { $('#mtcT').value = window.__blk; document.querySelector('[data-mtcsave]').click(); return 1; })()`, 1500),
+    c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === window.__a); const L = (x.calcs || []).filter(z => /Charizard-Mega-Y( in [^:]+)?: 1[4-9]\\d-/.test(z.t)); const d = L.filter(z => z.k === 'def').length; return L.length === 7 && d === 7 ? 'OK bloque pegado: 7 cálculos defensivos' : 'FALLO bloque: ' + L.length + ' / def ' + d + ' · ' + L.map(z => z.k + ' ' + z.t.slice(0, 30)).join(' | '); })()`),
+    c.C('calculos_bloque'),
+    // En Mi PC, en Garchomp (automático): el de Garchomp atacando va a ofensivos.
+    c.J(`(() => { show('pc'); return 1; })()`, 1500),
+    c.J(`(() => { if ($('#pdCalc')) return 1; const b = document.querySelector('[data-psel="' + window.__b + '"]'); if (b) b.click(); return !!b; })()`, 1200),
+    c.J(`(() => { $('#pdCalc').value = window.__blk; document.querySelector('[data-pcadd]').click(); return 1; })()`, 1500),
+    c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === window.__b); const g = (x.calcs || []).find(z => z.t.startsWith('32 Atk Life Orb Garchomp')); return (x.calcs || []).length === 9 && g && g.k === 'off' ? 'OK Mi PC: 7 más, el de Garchomp en ofensivos' : 'FALLO Mi PC: ' + (x.calcs || []).length + ' ' + JSON.stringify(g); })()`),
     c.J(`(async () => { localStorage.removeItem('msCalcClip'); await DB.set('equipos', (await P.teams()).filter(t => t.id !== window.__t)); const L = (await P.pcList()).filter(x => x.id !== window.__a && x.id !== window.__b); await DB.set('pc', L); return 1; })()`, 500)
   ]
 };

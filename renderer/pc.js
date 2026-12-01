@@ -115,7 +115,7 @@ const PC = (() => {
       ${(() => { const n = (x.calcs || []).length, clip = clipGet(); return n || clip.length ? `<div class="pcclip">${n ? `<button class="btn sm" data-pcckall="1">${V.ck.size === n ? 'Quitar la selección' : 'Seleccionar todos'}</button><button class="btn sm${V.ck.size ? ' primary' : ''}" data-pccopy="1"${V.ck.size ? '' : ' disabled'} title="Para pegarlos en otro Pokémon">📋 <span>${V.ck.size === 1 ? 'Copiar 1 cálculo' : `Copiar ${V.ck.size} cálculos`}</span></button>` : ''}${clip.length ? `<button class="btn sm primary" data-pcpaste="1" title="${esc(clip.map(c => c.n || c.t).join('\n'))}">📥 <span>${clip.length === 1 ? 'Pegar 1 cálculo' : `Pegar ${clip.length} cálculos`}</span></button><button class="btn sm ibtn" data-pcclipx="1" title="Vaciar lo copiado">×</button>` : ''}</div>` : ''; })()}
       ${['off', 'def'].map(k => { const L = (x.calcs || []).map((c, i) => ({ c, i })).filter(o => P.calcRole(o.c, s.species) === k).reverse(); return `<h4 class="pch4 pcck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h4>
       <div class="pccalcs">${L.length ? L.map(({ c, i }) => `<div class="pccalc${V.ck.has(i) ? ' on' : ''}"><input type="checkbox" class="pcck1" data-pcck="${i}"${V.ck.has(i) ? ' checked' : ''} title="Seleccionar para copiar"><span class="pcct">${V.cname === i ? `<input id="pdCalcName" data-i="${i}" class="pcnamein" maxlength="80" value="${esc(c.n || '')}" placeholder="Título del cálculo">` : c.n ? `<b class="pcctn nolang">${esc(c.n)}</b>` : ''}<span class="nolang">${esc(c.t)}</span></span><button class="dbtn" data-pcname="${i}" title="${c.n ? 'Cambiar el título' : 'Ponerle un título'}">✎</button><button class="dbtn" data-pcflip="${i}" title="${k === 'off' ? 'Pasarlo a defensivos' : 'Pasarlo a ofensivos'}">⇅</button><button class="dbtn" data-pcdel="${i}" title="Quitar">×</button></div>`).join('') : `<p class="note">${k === 'off' ? 'Ninguno. En la Calculadora, cuando este Pokémon ataca, «Cálculo a Mi PC» lo guarda aquí.' : 'Ninguno. En la Calculadora, cuando este Pokémon recibe el golpe, «Cálculo a Mi PC» lo guarda aquí.'}</p>`}</div>`; }).join('')}
-      <div class="row-btns"><input id="pdCalcN" placeholder="Título (opcional)" maxlength="80" style="width:150px"><input id="pdCalc" placeholder="Ej.: 32+ Atk Kingambit Kowtow Cleave vs. 0 HP / 0 Def: 45-54%" style="flex:1"><select id="pdCalcK" title="Dónde va"><option value="off">Cálculo ofensivo</option><option value="def">Cálculo defensivo</option></select><button class="btn sm" data-pcadd="1">Añadir</button></div>
+      <div class="row-btns"><input id="pdCalcN" placeholder="Título (opcional)" maxlength="80" style="width:150px"><textarea id="pdCalc" rows="2" placeholder="Pega uno o varios cálculos (uno por línea): se guardan por separado" style="flex:1;min-width:240px"></textarea><select id="pdCalcK" title="Dónde va"><option value="auto">Ofensivo o defensivo: automático</option><option value="off">Cálculo ofensivo</option><option value="def">Cálculo defensivo</option></select><button class="btn sm" data-pcadd="1">Añadir</button></div>
       <p class="note" id="pdMsg">${esc(V.msg)}</p>
       ${foe ? '' : `<h4 class="pch4">Añadir a un equipo</h4>
       <div class="pcteamsel" id="pcTeamSel"></div>
@@ -280,7 +280,13 @@ const PC = (() => {
       if (i < 0) return;
       const calcs = (L[i].calcs || []).slice();
       const sp = (P.parseSet(L[i].text) || {}).species || '';
-      if (d.pcadd) { const v = $('#pdCalc').value.trim(); if (!v) return; const n = ($('#pdCalcN') || {}).value || ''; calcs.push({ t: v.slice(0, 400), at: Date.now(), k: $('#pdCalcK').value === 'def' ? 'def' : 'off', ...(n.trim() ? { n: n.trim().slice(0, 80) } : {}) }); }
+      if (d.pcadd) {
+        const T = P.splitCalcs($('#pdCalc').value); if (!T.length) return;
+        const n = (($('#pdCalcN') || {}).value || '').trim().slice(0, 80), kk = $('#pdCalcK').value, have = new Set(calcs.map(c => c.t));
+        const add = T.filter(t => !have.has(t)).map((t, j) => ({ t, at: Date.now() + j, k: kk === 'off' || kk === 'def' ? kk : P.calcSide(t, sp), ...(n ? { n } : {}) }));
+        calcs.push(...add); calcs.splice(0, Math.max(0, calcs.length - 80));
+        V.msg = !add.length ? 'Ya los tenía todos.' : T.length > 1 ? (add.length === 1 ? '1 cálculo guardado.' : `${add.length} cálculos guardados.`) : '';
+      }
       else if (d.pcflip != null) { const c = calcs[+d.pcflip]; if (c) calcs[+d.pcflip] = { ...c, k: P.calcRole(c, sp) === 'off' ? 'def' : 'off' }; }
       else { calcs.splice(+d.pcdel, 1); V.ck = new Set(); }
       L[i] = { ...L[i], calcs }; await DB.set('pc', L); render();
