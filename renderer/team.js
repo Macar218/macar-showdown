@@ -113,8 +113,7 @@ const Team = (() => {
         <div class="tbedname"><label class="field">Pokémon<input list="dlSpecies" id="tbSpc" value="${esc(m.species)}" autocomplete="off" placeholder="Nombre en inglés: Garchomp…"></label>
           <label class="field">Mote<input id="tbNick" value="${esc(m.nick || '')}" autocomplete="off" placeholder="Opcional"></label>
           <div class="tytags">${m.species ? P.typesOf(m.species).map(P.typeBadge).join('') : ''}</div></div>
-        <span style="flex:1"></span>
-        ${draft ? '<span class="note">Escribe el Pokémon para añadirlo.</span>' : `<div class="row-btns" style="margin:0"><button class="btn sm" data-tleft="${T.slot}" title="Mover a la izquierda">◀</button><button class="btn sm" data-tright="${T.slot}" title="Mover a la derecha">▶</button><button class="btn sm" id="tbMore" title="Sets más usados, Mi PC y pegar el set">Más opciones</button><button class="btn sm" id="tbSetPC" title="Guarda solo este Pokémon en Mi PC, en la caja del equipo">Set a Mi PC</button><button class="btn sm danger" id="tbRm">Quitar</button></div>`}</div>
+        ${draft ? '<span class="note">Escribe el Pokémon para añadirlo.</span>' : `<div class="row-btns tbedbtns"><button class="btn sm" data-tleft="${T.slot}" title="Mover a la izquierda">◀</button><button class="btn sm" data-tright="${T.slot}" title="Mover a la derecha">▶</button><button class="btn sm" id="tbMore" title="Sets más usados, Mi PC y pegar el set">Más opciones</button><button class="btn sm" id="tbSetPC" title="Guarda solo este Pokémon en Mi PC, en la caja del equipo">Set a Mi PC</button><button class="btn sm danger" id="tbRm">Quitar</button></div>`}</div>
       ${m.species ? `<div class="tbedgrid">${statsTable(m)}${infoBox(m)}</div>${T.mvOpen != null ? `<div class="tbmvhead">Movimiento ${T.mvOpen + 1}</div>${P.movePanel(m.species, T.U, T.TT, T.mvQ, m.moves)}` : ''}${T.itOpen ? P.itemPanel(m.species, T.U, T.TT, T.itTab, T.itQ) : ''}` : ''}
     </div>`;
   }

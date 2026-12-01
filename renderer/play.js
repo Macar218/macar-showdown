@@ -119,6 +119,16 @@ const Play = (() => {
     b.classList.toggle('on', !st.muted);
   }
   sd.addEventListener('dom-ready', applyMute);
+  /*
+   * Al volver a la ventana (desde otro programa), Showdown no se sube solo: al perder el foco se apunta dónde estaba cada
+   * parte desplazada y, al recuperarlo, si alguna ha subido sola se deja como estaba. Si ha bajado (mensajes nuevos), no se toca.
+   */
+  const KEEP_SCROLL = `(() => { if (window.__msKeep) return 1; window.__msKeep = 1; let S = [], g = 0;
+    addEventListener('blur', e => { if (e.target === window) S = [...document.querySelectorAll('*')].filter(x => x.scrollTop > 0).map(x => [x, x.scrollTop]); });
+    addEventListener('focus', e => { if (e.target !== window) return; const L = S, k = ++g, r = () => { if (k === g) L.forEach(([x, t]) => { if (x.isConnected && x.scrollTop < t - 2) x.scrollTop = t; }); };
+      r(); requestAnimationFrame(r); setTimeout(r, 150); setTimeout(r, 400); });
+    addEventListener('wheel', () => { g++; }, { passive: true, capture: true }); addEventListener('keydown', () => { g++; }, true); return 1; })()`;
+  sd.addEventListener('dom-ready', () => { try { sd.executeJavaScript(KEEP_SCROLL, false).catch(() => {}); } catch (e) { /* sin webview */ } });
   $('#sdMute').addEventListener('click', () => { st.muted = !st.muted; applyMute(); });
   applyMute();
 
