@@ -10,6 +10,24 @@ const BLK = `* 32+ SpA Charizard-Mega-Y Ancient Power vs. 32 HP / 0 SpD Charizar
 * 32 SpA Gardevoir-Mega Helping Hand Expanding Force (120 BP) vs. 32 HP / 0 SpD Charizard-Mega-Y in Psychic Terrain: 159-187 (85.9 - 101%) -- 6.25% chance to OHKO
 
 * 32 Atk Life Orb Garchomp Rock Slide vs. 32 HP / 25 Def Charizard-Mega-Y: 161-192 (87 - 103.7%) -- 18.75% chance to OHKO`;
+// Como lo tiene el usuario en su documento: encabezados de grupo (se ignoran) y cálculos de los dos lados.
+const BLK2 = `Cálculos defensivos
+Sobrevive o queda debilitado según el roll
+* 32+ Atk Tough Claws Lycanroc-Dusk Accelerock vs. 32 HP / 25 Def Charizard-Mega-Y: 180-216 (97.2 - 116.7%) -- 75% chance to OHKO
+* 28+ Atk Life Orb Adaptability Basculegion Wave Crash vs. 32 HP / 25 Def Charizard-Mega-Y in Sun: 166-198 (89.7 - 107%) -- 37.5% chance to OHKO
+* 32 Atk Aerodactyl Rock Slide vs. 32 HP / 25 Def Charizard-Mega-Y: 168-196 (90.8 - 105.9%) -- 25% chance to OHKO
+* 32 SpA Gholdengo Power Gem vs. 32 HP / 0 SpD Charizard-Mega-Y: 168-200 (90.8 - 108.1%) -- 43.75% chance to OHKO
+* 31 Atk Life Orb Garchomp Rock Tomb vs. 32 HP / 25 Def Charizard-Mega-Y: 177-208 (95.6 - 112.4%) -- 68.75% chance to OHKO
+* 17 SpA Pelipper Weather Ball (100 BP Water) vs. 32 HP / 0 SpD Charizard-Mega-Y in Rain: 168-200 (90.8 - 108.1%) -- 50% chance to OHKO
+Cálculos ofensivos
+Debilita 80%+ de las veces
+* 8 SpA Mega Charizard Y Heat Wave vs. 24 HP / 0 SpD Mega Metagross in Sun: 174-206 (97.2 - 115%) -- 87.5% chance to OHKO
+* 8 SpA Charizard-Mega-Y Weather Ball (100 BP Fire) vs. 2 HP / 0 SpD Alakazam-Mega in Sun: 127-150 (96.2 - 113.6%) -- 81.25% chance to OHKO
+Debilita depende del roll
+* 8 SpA Charizard-Mega-Y Weather Ball (100 BP Fire) vs. 32 HP / 0 SpD Raichu-Mega-Y in Sun: 160-189 (95.8 - 113.1%) -- 75% chance to OHKO
+* 8 SpA Charizard-Mega-Y Weather Ball (100 BP Fire) vs. 16 HP / 0 SpD Sneasler in Sun: 160-189 (93.5 - 110.5%) -- 62.5% chance to OHKO
+No debilita en 80%+ de las veces
+* 8 SpA Charizard-Mega-Y Ancient Power vs. 13 HP / 0 SpD Volcarona: 136-164 (78.6 - 94.7%) -- guaranteed 2HKO`;
 module.exports = {
   desc: 'Cálculos: título, copiar/pegar y contra los rivales',
   steps: c => [
@@ -57,6 +75,18 @@ module.exports = {
     c.J(`(() => { $('#mtcT').value = window.__blk; document.querySelector('[data-mtcsave]').click(); return 1; })()`, 1500),
     c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === window.__a); const L = (x.calcs || []).filter(z => /Charizard-Mega-Y( in [^:]+)?: 1[4-9]\\d-/.test(z.t)); const d = L.filter(z => z.k === 'def').length; return L.length === 7 && d === 7 ? 'OK bloque pegado: 7 cálculos defensivos' : 'FALLO bloque: ' + L.length + ' / def ' + d + ' · ' + L.map(z => z.k + ' ' + z.t.slice(0, 30)).join(' | '); })()`),
     c.C('calculos_bloque'),
+    // El documento entero (con encabezados): cada uno a su lado y por grupos (80 %+, según el roll, al revés).
+    c.J(`(() => { window.__blk2 = ${JSON.stringify(BLK2)}; document.querySelector('[data-mtcadd="def"]').click(); return 1; })()`, 800),
+    c.J(`(() => { $('#mtcT').value = window.__blk2; document.querySelector('[data-mtcsave]').click(); return 1; })()`, 1500),
+    c.A(`(() => { const g = sec => [...document.querySelectorAll('h3.mtck.' + sec + ' + .mtcl .cband')].map(b => b.className.split(' ')[1] + b.querySelector('span').textContent).join(','); const d = g('def'), o = g('off'); const mv = [...document.querySelectorAll('h3.mtck.off + .mtcl .cmove b')].map(x => x.textContent).join(','); return d === 'good8,mid6' && o === 'good1,bad1,mid1,good1,mid2,bad1' && mv === 'Heat Wave,Solar Beam,Weather Ball,Ancient Power' ? 'OK grupos: def ' + d + ' · off ' + mv : 'FALLO grupos: def ' + d + ' · off ' + o + ' · ' + mv; })()`),
+    c.C('calculos_grupos'),
+    // Jugar: pestaña «Tu equipo» del panel lateral, con la ficha y los cálculos por grupos.
+    c.J(`(() => { show('jugar'); if ($('#calcPanel').classList.contains('closed')) $('#calcToggle').click(); document.querySelector('[data-cpane="team"]').click(); return 1; })()`, 2000),
+    c.A(`(() => { const t = $('#teamSide'); return !t.classList.contains('hide') && $('#calcBody').classList.contains('hide') && t.querySelectorAll('.tsdpk').length === 2 && t.querySelectorAll('.cband').length >= 8 && t.querySelectorAll('.cmove').length === 4 ? 'OK Tu equipo en Jugar' : 'FALLO Tu equipo en Jugar: ' + t.textContent.slice(0, 200); })()`),
+    c.C('calculos_jugar_equipo'),
+    c.J(`(() => { document.querySelector('[data-tsdsel="1"]').click(); return 1; })()`, 1000),
+    c.A(`(() => $('#teamSide .tsdmon').textContent.includes('Garchomp') ? 'OK Garchomp en el lateral' : 'FALLO elegir otro')()`),
+    c.J(`(() => { document.querySelector('[data-cpane="calc"]').click(); return !$('#calcBody').classList.contains('hide') ? 1 : 0; })()`, 500),
     // En Mi PC, en Garchomp (automático): el de Garchomp atacando va a ofensivos.
     c.J(`(() => { show('pc'); return 1; })()`, 1500),
     c.J(`(() => { if ($('#pdCalc')) return 1; const b = document.querySelector('[data-psel="' + window.__b + '"]'); if (b) b.click(); return !!b; })()`, 1200),

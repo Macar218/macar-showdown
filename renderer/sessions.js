@@ -114,6 +114,7 @@ const Sess = (() => {
     Object.assign(SET, await api.setSettings({ teamId: id || '' }));
     if (SET.sessionId) await one(async () => { const all = await list(), x = all.find(s => s.id === SET.sessionId); if (x && x.teamId !== id) { x.teamId = id || ''; x.up = Date.now(); await save(all); } });
     if (id && typeof Calc !== 'undefined') Calc.setTeams(id);
+    if (typeof MyTeam !== 'undefined') MyTeam.side();
     await paintButton();
     load();
   }

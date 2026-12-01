@@ -55,6 +55,8 @@ const Play = (() => {
      o en el que elijas. Las marcas se apuntan sin quitarte el foco de Showdown; luego las filtras y las miras al analizar. */
   const turnIn = $('#nbTurn');
   turnIn.addEventListener('input', () => { st.turnPin = turnIn.value !== ''; });
+  // «Nota» es una sola palabra (el diccionario no las traduce): en inglés se pone aquí.
+  if (typeof I18N !== 'undefined' && I18N.lang === 'en') { const s = $('#nbMark span'); if (s) { s.textContent = 'Note'; s.classList.add('nolang'); } }
   $('#nbMarks').addEventListener('click', e => {
     const b = e.target.closest('[data-lm]');
     const cur = st.fake || st.cur;

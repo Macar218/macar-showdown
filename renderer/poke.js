@@ -653,6 +653,59 @@ const P = (() => {
     const at = m[1].toLowerCase().includes(b), df = m[2].toLowerCase().includes(b);
     return at === df ? fallback : at ? 'off' : 'def';
   }
+  /**
+   * Probabilidad de KO de un golpe (0–100) leída del texto del cálculo: «-- 6.25% chance to OHKO», «guaranteed OHKO»,
+   * «guaranteed 2HKO» (= 0) o, si no lo dice, el rango de % («45-54%», «(84.3 - 101.6%)»). null = no se puede saber.
+   */
+  function koChance(t) {
+    t = String(t || '');
+    if (/guaranteed\s+OHKO/i.test(t)) return 100;
+    let m = t.match(/([\d.]+)%\s+chance\s+to\s+OHKO/i);
+    if (m) return +m[1];
+    if (/\d\s*HKO/i.test(t)) return 0;
+    m = t.match(/\(?\s*([\d.]+)\s*-\s*([\d.]+)\s*%\s*\)?/g);
+    if (!m) return null;
+    const r = m[m.length - 1].match(/([\d.]+)\s*-\s*([\d.]+)/), lo = +r[1], hi = +r[2];
+    if (!(hi >= lo)) return null;
+    if (lo >= 100) return 100;
+    if (hi < 100) return 0;
+    return Math.round((hi - 100) / (hi - lo || 1) * 100);
+  }
+  /** En qué grupo va un cálculo: good (te viene bien en el 80 %+), mid (según el roll), bad (te viene mal en el 80 %+), '' (sin daño). */
+  function calcBand(t, k) {
+    const p = koChance(t);
+    if (p == null) return '';
+    const band = p >= 80 ? 'ko' : p > 20 ? 'mid' : 'no';
+    if (band === 'mid') return 'mid';
+    return (band === 'ko') === (k === 'off') ? 'good' : 'bad';
+  }
+  const BAND_TXT = {
+    off: { good: 'Debilita en el 80 %+ de los casos', mid: 'Debilita o no según el roll', bad: 'No debilita en el 80 %+ de los casos' },
+    def: { good: 'Sobrevive en el 80 %+ de los casos', mid: 'Sobrevive o queda debilitado según el roll', bad: 'Queda debilitado en el 80 %+ de los casos' }
+  };
+  /** Los cálculos de una sección (ofensivos o defensivos) por grupos, en orden bien → roll → mal → otros: [{ b, label, L }]. */
+  function bandsOf(L, k, tOf) {
+    return ['good', 'mid', 'bad', ''].map(b => ({ b, label: b ? BAND_TXT[k][b] : 'Otros', L: L.filter(o => calcBand(tOf(o), k) === b) })).filter(g => g.L.length);
+  }
+  /** El ataque de un cálculo («… Basculegion Aqua Jet vs. …» → «Aqua Jet»; sin «(120 BP)»). '' si no se reconoce. */
+  function calcMove(t) {
+    const m = String(t || '').match(/^(.*?)\svs\.?\s/i);
+    if (!m) return '';
+    const w = m[1].replace(/\([^)]*\)/g, ' ').trim().split(/\s+/);
+    for (let n = Math.min(4, w.length); n >= 1; n--) { const d = moveOf(w.slice(-n).join(' ')); if (d && d.name) return d.name; }
+    return '';
+  }
+  /**
+   * Los cálculos de una sección por grupos (bien en el 80 %+ → según el roll → mal → otros): [{ b, label, L, mv }].
+   * Los ofensivos, antes por ataque: el primer grupo de cada ataque lleva \`mv\` (su nombre, o 'Otros').
+   */
+  function calcBands(L, k, tOf = o => o.c.t) {
+    if (k !== 'off') return bandsOf(L, k, tOf);
+    const mvs = [];
+    for (const o of L) { const v = calcMove(tOf(o)); if (!mvs.includes(v)) mvs.push(v); }
+    mvs.sort((a, b) => (a === '') - (b === ''));
+    return mvs.flatMap(v => bandsOf(L.filter(o => calcMove(tOf(o)) === v), k, tOf).map((g, j) => (j ? g : { ...g, mv: v || 'Otros' })));
+  }
   /** Los cálculos que guardaste en Mi PC para un Pokémon tuyo, en ofensivos y defensivos (sin repetir), y sus notas. */
   function myCalcs(PC, species) {
     const id = toID(baseSpecies(species)), out = { off: [], def: [], notes: [] };
@@ -1016,7 +1069,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide,
+    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
