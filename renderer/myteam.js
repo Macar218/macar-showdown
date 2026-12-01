@@ -105,8 +105,8 @@ const MyTeam = (() => {
   function calcLists(PC, m, edit) {
     const all = calcsOf(PC, m.species);
     const form = o => `<div class="mtcform"><input id="mtcG" maxlength="60" placeholder="Grupo (opcional)" value="${esc(o.c.g || '')}" title="Un grupo tuyo, p. ej. «Daño con Aqua Jet»; vacío = en los grupos de KO"><input id="mtcN" maxlength="80" placeholder="Título (opcional)" value="${esc(o.c.n || '')}"><input id="mtcT" maxlength="400" value="${esc(o.c.t)}"><button class="btn sm primary" data-mtcsave="${o.id}:${o.i}">Guardar</button><button class="btn sm" data-mtccancel="1">Cancelar</button></div>`;
-    const row = (o, b) => (edit && V.ed === `${o.id}:${o.i}` ? form(o) : `<div class="mtcrow cb-${b || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(o.c.t, o.k)}</span></span>${edit ? `<button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el cálculo, su grupo o su título">✎</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button>` : ''}</div>`);
-    const list = k => { const L = all.filter(o => o.k === k); return `<div class="mtcsec"><h3 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h3>${L.length ? `<div class="mtcl">${P.calcBands(L, k).map(g => `${P.groupHead(g)}<div class="cband ${g.b || 'none'}">${g.label} <span>${g.L.length}</span></div>${g.L.map(o => row(o, g.b)).join('')}`).join('')}</div>` : `<p class="note">${edit ? 'Ninguno todavía.' : k === 'off' ? 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».' : 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».'}</p>`}</div>`; };
+    const row = (o, b) => (edit && V.ed === `${o.id}:${o.i}` ? form(o) : `<div class="mtcrow cb-${P.calcBand(o.c.t, o.k) || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(o.c.t, o.k)}</span></span>${edit ? `<button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el cálculo, su grupo o su título">✎</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button>` : ''}</div>`);
+    const list = k => { const L = all.filter(o => o.k === k); return `<div class="mtcsec"><h3 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h3>${L.length ? `<div class="mtcl">${P.calcBands(L, k).map(g => `${P.groupHead(g)}${P.bandHead(g)}${g.L.map(o => row(o, g.b)).join('')}`).join('')}</div>` : `<p class="note">${edit ? 'Ninguno todavía.' : k === 'off' ? 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».' : 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».'}</p>`}</div>`; };
     const LG = typeof I18N !== 'undefined' && I18N.lang === 'en' ? ['Your Pokémon', 'Move', 'Opponent', 'Result'] : ['Tu Pokémon', 'Ataque', 'Rival', 'Resultado'];
     return `${all.length ? `<div class="calclegend nolang"><span class="cme">${LG[0]}</span><span class="cmvn">${LG[1]}</span><span class="cfoe">${LG[2]}</span><span class="cres">${LG[3]}</span></div>` : ''}<div class="mtcsecs${edit ? '' : ' ro'}">${list('off')}${list('def')}</div>`;
   }
@@ -117,7 +117,7 @@ const MyTeam = (() => {
     const PC = await P.pcReg(P.regOf(team));
     return `<div class="card mtcalcs calcedit" data-team="${esc(team.id)}" data-slot="${slot}"><h2>Cálculos de <span class="nolang">${esc(m.species)}</span> <span class="note">· se guardan en Mi PC</span></h2>
       <div class="cbpaste"><textarea id="mtcPaste" rows="3" placeholder="Pega aquí tus cálculos, uno por línea (de este Pokémon o de todo el equipo): la app detecta de qué Pokémon es cada uno y si es ofensivo o defensivo"></textarea>
-        <div class="row-btns"><input id="mtcPN" maxlength="60" placeholder="Grupo (opcional)" style="width:200px" title="Un grupo tuyo para estos cálculos, p. ej. «Daño con Aqua Jet»"><button class="btn sm primary" data-mtcpaste="1">Guardar cálculos</button>${V.cbmsg ? `<span class="okmsg mtcbmsg">${V.cbmsg}</span>` : ''}</div><p class="note cbtip">Se ordenan solos en los grupos de KO (100 %, 75 %, roll…) y, dentro, por daño (defensivos de menor a mayor, ofensivos de mayor a menor). Para un grupo tuyo (p. ej. «Daño con Aqua Jet»), pon una línea con su nombre encima de sus cálculos o escríbelo en «Grupo». Ofensivo o defensivo lo decide la app según dónde sale tu Pokémon.</p></div>
+        <div class="row-btns"><input id="mtcPN" maxlength="60" placeholder="Grupo (opcional)" value="${esc(V.cbg || '')}" style="width:200px" title="Un grupo tuyo para estos cálculos, p. ej. «Daño con Aqua Jet»"><button class="btn sm primary" data-mtcpaste="1">Guardar cálculos</button>${V.cbmsg ? `<span class="okmsg mtcbmsg">${V.cbmsg}</span>` : ''}</div><p class="note cbtip">Se ordenan solos en los grupos de KO (100 %, 75 %, roll…) y, dentro, por daño (defensivos de menor a mayor, ofensivos de mayor a menor). Para un grupo tuyo (p. ej. «Daño con Aqua Jet»), pon una línea con su nombre encima de sus cálculos o escríbelo en «Grupo». Ofensivo o defensivo lo decide la app según dónde sale tu Pokémon.</p></div>
       ${calcLists(PC, m, true)}</div>`;
   }
   /**
@@ -137,8 +137,8 @@ const MyTeam = (() => {
         if (x.item && seg.toLowerCase().includes(x.item.toLowerCase())) sc += 3;
         hits.push({ i, k, sc });
       });
-      // El elegido tiene ventaja, pero si su reparto no encaja y el de otro tuyo sí, va al otro.
-      const h = hits.map(z => ({ ...z, sc: z.sc + (z.i === slot ? 2 : 0) })).sort((a, b) => b.sc - a.sc)[0] ||{ i: slot, k: P.calcSide(t, (sets[slot] || {}).species, 'off', sets[slot]) };
+      // Si sale el que tienes elegido, es suyo (lo pegas en su pestaña). Si no, el de tu equipo que más encaja.
+      const h = hits.find(z => z.i === slot) || hits.sort((a, b) => b.sc - a.sc)[0] || { i: slot, k: P.calcSide(t, (sets[slot] || {}).species, 'off', sets[slot]) };
       out.push({ i: h.i, t, n: o.n, g: o.g, k: h.k });
     }
     return out;
@@ -271,7 +271,7 @@ const MyTeam = (() => {
     if (SV.sel >= sets.length) SV.sel = 0;
     const m = sets[SV.sel], en = typeof I18N !== 'undefined' && I18N.lang === 'en';
     const it = m && m.item && P.itemInfo(m.item), all = m ? calcsOf(PC, m.species) : [], c = m ? P.myCalcs(PC, m.species) : { notes: [] };
-    const list = k => { const L = all.filter(o => o.k === k); return L.length ? `<div class="mtcsec"><h4 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length}</span></h4><div class="mtcl">${P.calcBands(L, k).map(g => `${P.groupHead(g)}<div class="cband ${g.b || 'none'}">${g.label} <span>${g.L.length}</span></div>${g.L.map(o => `<div class="mtcrow cb-${g.b || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(o.c.t, o.k)}</span></span></div>`).join('')}`).join('')}</div></div>` : ''; };
+    const list = k => { const L = all.filter(o => o.k === k); return L.length ? `<div class="mtcsec"><h4 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length}</span></h4><div class="mtcl">${P.calcBands(L, k).map(g => `${P.groupHead(g)}${P.bandHead(g)}${g.L.map(o => `<div class="mtcrow cb-${P.calcBand(o.c.t, o.k) || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(o.c.t, o.k)}</span></span></div>`).join('')}`).join('')}</div></div>` : ''; };
     const nm = x => (x.nick && x.nick !== x.species ? `${x.nick} (${x.species})` : x.species);
     el.innerHTML = `<div class="tsdhead"><span class="note">Juegas con</span> <b class="nolang">${esc(team.name)}</b><span style="flex:1"></span><button class="btn sm" data-tsdopen="1" title="Abrir Construir equipo para cambiar cálculos o notas">Editar en Equipo</button></div>
       <div class="tsdpicks">${sets.map((x, i) => `<button class="tsdpk${i === SV.sel ? ' on' : ''}" data-tsdsel="${i}" title="${esc(nm(x))}">${spr(x.species, 'sm')}</button>`).join('')}</div>
@@ -305,5 +305,7 @@ const MyTeam = (() => {
   })();
 
   VIEWS.miequipo = () => { V.msg = ''; render(); };
-  return { render, side, calcBox, assignCalcs, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; } };
+  // Lo que escribes en «Grupo» se queda aunque la caja se repinte (hasta que cambias de Pokémon).
+  $('#v-equipo').addEventListener('input', e => { if (e.target.id === 'mtcPN') V.cbg = e.target.value; });
+  return { render, side, calcBox, assignCalcs, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
 })();

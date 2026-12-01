@@ -83,7 +83,7 @@ const Doc = (() => {
     pages.push(...muPages(MU.rows), repPage(ms, auto));
 
     // 5. Otros cálculos importantes: los que tú añadas (con Auto-build, también los golpes al límite).
-    pages.push(page([block('h', '<h2>Otros cálculos importantes</h2>'), ...(auto ? [block('surv', survHTML(sets, foes))] : []), block('box', `<h3>Más cálculos</h3><p>${fill('Añade aquí los cálculos que te importen con «+ Cálculo»: qué tienes que aguantar sí o sí, qué KOs necesitas.')}</p>`)], 'Otros cálculos'));
+    pages.push(page([block('h', '<h2>Cálculos más importantes</h2>'), ...(auto ? [block('surv', survHTML(sets, foes))] : []), block('box', `<h3>Más cálculos</h3><p>${fill('Añade aquí los cálculos que te importen con «+ Cálculo»: qué tienes que aguantar sí o sí, qué KOs necesitas.')}</p>`)], 'Cálculos más importantes'));
     if ((typeof I18N !== 'undefined' && I18N.lang) === 'en') for (const pg of pages) for (const b of pg.blocks) b.html = I18N.trHTML(b.html);
     return { v: 2, teamId: team.id, style: 'dark', zoom: 1, pages, up: Date.now() };
   }
@@ -138,7 +138,8 @@ const Doc = (() => {
 
   /** Un matchup de la pantalla Matchups: el rival, su arquetipo, Plan A, qué tener en cuenta y Plan B, y tu récord. */
   function muHTML(x) {
-    const plan = L => { const k = L.filter(Boolean); return k.length ? `<div class="drow">${L.slice(0, 2).filter(Boolean).map(n => spr(n, 'sm')).join('')}<span class="dsep">|</span>${L.slice(2).filter(Boolean).map(n => spr(n, 'sm')).join('')}</div><p class="dsub">${L.slice(0, 2).filter(Boolean).map(esc).join(' + ') || '—'} · atrás: ${L.slice(2).filter(Boolean).map(esc).join(' + ') || '—'}</p>` : `<p>${fill('2 leads y 2 atrás')}</p>`; };
+    // Los 2 de lead arriba y los 2 de atrás debajo: la columna del plan queda estrecha y deja sitio a las notas.
+    const plan = L => { const k = L.filter(Boolean); return k.length ? `<div class="dplan2"><small>Lead</small>${L.slice(0, 2).filter(Boolean).map(n => spr(n, 'sm')).join('')}</div><div class="dplan2"><small>Back</small>${L.slice(2).filter(Boolean).map(n => spr(n, 'sm')).join('')}</div>` : `<p>${fill('2 leads y 2 atrás')}</p>`; };
     const g = x.games || [], w = g.filter(s => s.result === 'win').length, l = g.filter(s => s.result === 'loss').length;
     const mons = x.mons.filter(Boolean);
     return `<div class="dmu"><h3>${x.name ? esc(x.name) : fill('Nombre del matchup')}${x.arch ? ` <span class="darch">${esc(x.arch)}</span>` : ''}${g.length ? ` <span class="dsub">· ${w}–${l}</span>` : ''}</h3>
@@ -231,6 +232,11 @@ const Doc = (() => {
     const all = (await DB.get('docs')) || {};
     const d = all[teamId];
     if (!d) return null;
+    // «Otros cálculos importantes» pasó a llamarse «Cálculos más importantes» (0.34.10).
+    for (const p of d.pages || []) {
+      if (p.title === 'Otros cálculos' || p.title === 'Other calcs') p.title = 'Cálculos más importantes';
+      for (const b of p.blocks || []) if (b.type === 'h' && /Otros cálculos importantes|Other important calcs/.test(b.html || '')) b.html = b.html.replace('Otros cálculos importantes', 'Cálculos más importantes').replace('Other important calcs', 'Most important calcs');
+    }
     if (!d.pages) { // documentos antiguos: una lista de bloques con saltos de página
       const pages = [[]];
       for (const b of d.blocks || []) { if (b.type === 'page') pages.push([]); else pages[pages.length - 1].push(b); }
@@ -693,7 +699,7 @@ const Doc = (() => {
         return { t, g: li.dataset.g || '', inner: plain ? P.calcHTML(t, k) : sp.innerHTML.trim() };
       }).filter(o => o.t);
       if (!its.length) continue;
-      ul.innerHTML = P.calcBands(its, k, o => o.t, o => o.g).map(g => `${g.mv ? `<li class="dmvh"><b>${esc(g.mv)}</b></li>` : ''}${hd(`<li class="dband ${g.b || 'none'}">${g.label}</li>`)}${g.L.map(o => `<li class="dcalc cb-${g.b || 'none'}"${o.g ? ` data-g="${esc(o.g)}"` : ''}>${P.calcDeco(o.t, k)}<span class="dct">${o.inner}</span></li>`).join('')}`).join('');
+      ul.innerHTML = P.calcBands(its, k, o => o.t, o => o.g).map(g => `${g.mv ? `<li class="dmvh"><b>${esc(g.mv)}</b></li>` : ''}${g.nohead ? '' : hd(`<li class="dband ${g.b || 'none'}">${g.label}</li>`)}${g.L.map(o => `<li class="dcalc cb-${P.calcBand(o.t, k) || 'none'}"${o.g ? ` data-g="${esc(o.g)}"` : ''}>${P.calcDeco(o.t, k)}<span class="dct">${o.inner}</span></li>`).join('')}`).join('');
     }
     return box.innerHTML;
   }

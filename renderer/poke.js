@@ -783,8 +783,12 @@ const P = (() => {
   function calcBands(L, k, tOf = o => o.c.t, gOf = o => (o.c && o.c.g) || '') {
     const gs = [];
     for (const o of L) { const g = gOf(o); if (g && !gs.includes(g)) gs.push(g); }
-    return [...bandsOf(L.filter(o => !gOf(o)), k, tOf), ...gs.flatMap(g => bandsOf(L.filter(o => gOf(o) === g), k, tOf).map((x, j) => (j ? x : { ...x, mv: g })))];
+    // Tus grupos: todos sus cálculos juntos, sin partirlos por KO, ordenados por daño (ofensivos de mayor a menor, defensivos de menor a mayor).
+    const dir = k === 'off' ? -1 : 1, dd = t => { const v = calcDmg(t); return Number.isFinite(v) ? v * dir : Infinity; };
+    return [...bandsOf(L.filter(o => !gOf(o)), k, tOf), ...gs.map(g => ({ b: '', label: '', nohead: true, mv: g, L: L.filter(o => gOf(o) === g).map((o, i) => ({ o, i, d: dd(tOf(o)) })).sort((x, y) => x.d - y.d || x.i - y.i).map(x => x.o) }))];
   }
+  /** La cabecera de un grupo de KO (los tuyos no la llevan: ya tienen su nombre). */
+  const bandHead = g => (g.nohead ? '' : `<div class="cband ${g.b || 'none'}">${g.label} <span>${g.L.length}</span></div>`);
   /** La cabecera de un grupo tuyo. */
   const groupHead = g => (g.mv ? `<div class="cmove"><b class="nolang">${esc(g.mv)}</b></div>` : '');
   /** Encabezados de siempre (lado o grupo de KO): al pegar no crean un grupo. */
@@ -1182,7 +1186,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead,
+    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,

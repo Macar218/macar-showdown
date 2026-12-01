@@ -3057,3 +3057,17 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .dsheet .dcl li.dcalc.cb-good2{border-left-color:#2f86e0}.dsheet .dcl li.dcalc.cb-bad{border-left-color:#e07a2e}.dsheet .dcl li.dcalc.cb-bad2{border-left-color:#c62f24}
 .dsheet .dcl li.dband.good2{background:rgba(47,134,224,.26)}.dsheet .dcl li.dband.bad{background:rgba(224,122,46,.24)}.dsheet .dcl li.dband.bad2{background:rgba(217,70,59,.36)}
 .dsheet.light .cko.good2{color:#1a5fa8}.dsheet.light .cko.bad{color:#a5521a}.dsheet.light .cko.bad2{color:#8f1d14}
+/* Documento, guía de matchups: leads arriba y back debajo (0.34.10) */
+.dsheet .dmugrid{grid-template-columns:auto minmax(0,1fr)}
+.dsheet .dplan2{display:flex;align-items:center;gap:2px;line-height:0}
+.dsheet .dplan2 small{width:32px;font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;opacity:.7;line-height:1.2}
+.dsheet .dplan2 .spr.sm{width:34px;height:34px}
+/* Matchups: «A tener en cuenta» y «Cómo usar el Plan B» enseñan 5 líneas; desde la 6.ª, una barra fina con los colores de la app (0.34.10) */
+.munotes textarea{flex:none;height:calc(5 * 1.5em + 18px);min-height:0;max-height:none;overflow-y:auto;resize:none;padding:8px 10px;line-height:1.5}
+.mubody .munotes textarea{min-height:0}
+.munotes textarea::-webkit-scrollbar{width:8px}
+.munotes textarea::-webkit-scrollbar-button,.munotes textarea::-webkit-scrollbar-button:single-button{display:none;width:0;height:0}
+.munotes textarea::-webkit-scrollbar-track{background:transparent}
+.munotes textarea::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 50%,transparent);border-radius:8px}
+.munotes textarea::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+.munotes textarea:focus{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}

@@ -336,6 +336,8 @@ const Team = (() => {
   });
   view.addEventListener('change', async e => {
     const x = e.target;
+    // La caja de cálculos va aparte: si no, al salir de su cuadro se repintaba (se perdía el grupo y el primer clic en Guardar).
+    if (x.closest && x.closest('.calcedit')) return;
     const { team } = await current();
     if (!team) return;
     if (x.id === 'tbName') { team.name = x.value.trim() || team.name; await P.saveTeam(team); Calc.reloadTeams(); render(); return; }
