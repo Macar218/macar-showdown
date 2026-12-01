@@ -722,7 +722,7 @@ const Doc = (() => {
     for (const x of PC) {
       const s = P.parseSet(x.text);
       if (!s || s.bad) continue;
-      for (const c of x.calcs || []) all.push({ sp: P.baseSpecies(s.species), side: x.side || 'me', k: P.calcRole(c, s.species), t: c.t });
+      for (const c of x.calcs || []) all.push({ sp: P.baseSpecies(s.species), side: x.side || 'me', k: P.calcRole(c, s.species, s), t: c.t });
     }
     const uniq = all.filter((o, i) => all.findIndex(z => z.t === o.t && z.sp === o.sp) === i);
     const species = [...new Set(uniq.map(o => o.sp))];

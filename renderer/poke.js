@@ -10,10 +10,12 @@
 /* ---------- datos guardados (en la carpeta de datos: se sincronizan si está en OneDrive) ---------- */
 const DB = (() => {
   const cache = {};
-  const subs = new Set();
+  const subs = new Set(), ver = {};
   return {
     async get(key) { if (!(key in cache)) cache[key] = await api.data(key); return cache[key]; },
-    async set(key, value) { cache[key] = value; await api.setData(key, value); subs.forEach(f => f(key)); return value; },
+    async set(key, value) { cache[key] = value; ver[key] = (ver[key] || 0) + 1; await api.setData(key, value); subs.forEach(f => f(key)); return value; },
+    /** Cuántas veces se ha guardado una colección (para que Deshacer sepa si después hubo más cambios). */
+    ver: key => ver[key] || 0,
     peek: key => cache[key],
     clear() { for (const k of Object.keys(cache)) delete cache[k]; },
     drop(key) { delete cache[key]; },
@@ -628,14 +630,32 @@ const P = (() => {
     return { ok: true, item: v };
   }
 
-  /** ¿Cálculo de este Pokémon atacando (off) o recibiendo (def)? Los guardados antes de la 0.17, por el texto. */
-  function calcRole(c, species) {
-    if (c && (c.k === 'off' || c.k === 'def')) return c.k;
-    const t = String((c && c.t) || ''), b = baseSpecies(species || '').toLowerCase();
-    let i = t.indexOf(' vs. ');
-    if (i < 0) i = t.indexOf(' vs ');
-    if (i < 0 || !b) return 'off';
-    return t.slice(0, i).toLowerCase().includes(b) ? 'off' : 'def';
+  /**
+   * ¿Cálculo de este Pokémon atacando (off) o recibiendo (def)? Lo dice el texto: si tu Pokémon es el que ataca, ofensivo;
+   * si es el que recibe, defensivo. Si sale en los dos lados (espejo), el lado cuyo reparto coincide con el tuyo (`set`).
+   * Solo si el texto no lo aclara se usa lo guardado.
+   */
+  function calcRole(c, species, set) {
+    const k = c && (c.k === 'off' || c.k === 'def') ? c.k : null;
+    return calcSide(String((c && c.t) || ''), species, k || 'off', set);
+  }
+  /** El reparto que pone un lado del cálculo: «32+ SpA», «32 HP / 0 SpD» → { SpA: { v: 32, s: '+' }, … }. */
+  function spreadOf(seg) {
+    const o = {};
+    for (const m of String(seg || '').matchAll(/(?:^|[\s/])(\d+)([+-]?)\s+(HP|Atk|Def|SpA|SpD|Spe)\b/g)) o[m[3]] = { v: +m[1], s: m[2] };
+    return o;
+  }
+  const SKEY = { HP: 'hp', Atk: 'atk', Def: 'def', SpA: 'spa', SpD: 'spd', Spe: 'spe' };
+  /** Cuánto se parece un reparto del cálculo al de tu set (puntos y naturaleza). */
+  function spreadScore(sp, set) {
+    const nat = NAT[set.nature] || {}, neutral = !nat.plus || nat.plus === nat.minus;
+    let sc = 0;
+    for (const [k, x] of Object.entries(sp)) {
+      const i = STATS.indexOf(SKEY[k]);
+      sc += ((set.sp || [])[i] || 0) === x.v ? 2 : -2;
+      if (k !== 'HP') { const want = neutral ? '' : nat.plus === SKEY[k] ? '+' : nat.minus === SKEY[k] ? '-' : ''; sc += want === x.s ? 1 : -1; }
+    }
+    return sc;
   }
   /**
    * Un bloque pegado con varios cálculos (uno por línea, con viñetas «*», «-», «•» o números, y líneas en blanco entre medias)
@@ -646,13 +666,25 @@ const P = (() => {
     if (L.length <= 1) return L.map(x => x.slice(0, 400));
     return L.filter(x => /\svs\.?\s/i.test(x)).map(x => x.slice(0, 400));
   }
-  /** Ofensivo o defensivo según dónde sale tu Pokémon (atacante o defensor); si sale en los dos o en ninguno, `fallback`. */
-  function calcSide(t, species, fallback = 'off') {
-    const b = baseSpecies(species || '').toLowerCase(), m = String(t || '').match(/^(.*?)\svs\.?\s(.*)$/i);
+  /**
+   * Ofensivo o defensivo según dónde sale tu Pokémon (atacante o defensor). Si sale en los dos (espejo), el lado cuyo
+   * reparto se parece más al de tu `set`; si no se puede saber, `fallback`.
+   */
+  function calcSide(t, species, fallback = 'off', set) {
+    const b = baseSpecies(species || '').toLowerCase(), m = String(t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
     if (!b || !m) return fallback;
     const at = m[1].toLowerCase().includes(b), df = m[2].toLowerCase().includes(b);
-    return at === df ? fallback : at ? 'off' : 'def';
+    if (at !== df) return at ? 'off' : 'def';
+    if (at && set && set.sp) { const a = spreadScore(spreadOf(m[1]), set), d = spreadScore(spreadOf(m[2]), set); if (a !== d) return a > d ? 'off' : 'def'; }
+    return fallback;
   }
+  /** Una línea pegada: «Título: cálculo» (lo de antes de los dos puntos no lleva «vs») o solo el cálculo. */
+  function calcLine(x) {
+    const m = String(x || '').match(/^([^:]{1,80}?):\s+(.+)$/);
+    if (m && !/\svs\.?\s/i.test(m[1]) && /\svs\.?\s/i.test(m[2])) return { n: m[1].trim(), t: m[2].trim().slice(0, 400) };
+    return { n: '', t: String(x || '').trim().slice(0, 400) };
+  }
+
   /**
    * Probabilidad de KO de un golpe (0–100) leída del texto del cálculo: «-- 6.25% chance to OHKO», «guaranteed OHKO»,
    * «guaranteed 2HKO» (= 0) o, si no lo dice, el rango de % («45-54%», «(84.3 - 101.6%)»). null = no se puede saber.
@@ -737,6 +769,8 @@ const P = (() => {
     if (k !== 'off') return bandsOf(L, k, tOf);
     const mvs = [];
     for (const o of L) { const v = calcMove(tOf(o)); if (!mvs.includes(v)) mvs.push(v); }
+    // Con un solo ataque no hace falta su cabecera.
+    if (mvs.length < 2) return bandsOf(L, k, tOf);
     mvs.sort((a, b) => (a === '') - (b === ''));
     return mvs.flatMap(v => bandsOf(L.filter(o => calcMove(tOf(o)) === v), k, tOf).map((g, j) => (j ? g : { ...g, mv: v || 'Otros' })));
   }
@@ -748,7 +782,7 @@ const P = (() => {
       const s = parseSet(x.text);
       if (!s || s.bad || toID(baseSpecies(s.species)) !== id) continue;
       if (x.notes && String(x.notes).trim()) out.notes.push(String(x.notes).trim());
-      for (const c of x.calcs || []) { const k = calcRole(c, s.species), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); }
+      for (const c of x.calcs || []) { const k = calcRole(c, s.species, s), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); }
     }
     return out;
   }
@@ -768,7 +802,7 @@ const P = (() => {
         const hit = rx.find(([, r]) => r.test(c.t));
         if (!hit) continue;
         seen.add(c.t);
-        out.push({ c, foe: hit[0], k: calcRole(c, s.species) });
+        out.push({ c, foe: hit[0], k: calcRole(c, s.species, s) });
       }
     }
     return out.sort((a, b) => foes.indexOf(a.foe) - foes.indexOf(b.foe) || (a.k === b.k ? 0 : a.k === 'off' ? -1 : 1));
@@ -1103,7 +1137,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco,
+    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,

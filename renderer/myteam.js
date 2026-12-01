@@ -17,7 +17,7 @@ const MyTeam = (() => {
       if ((x.side || 'me') !== 'me') continue;
       const s = P.parseSet(x.text);
       if (!s || s.bad || P.toID(P.baseSpecies(s.species)) !== id) continue;
-      (x.calcs || []).forEach((c, i) => { if (seen.has(c.t)) return; seen.add(c.t); out.push({ id: x.id, i, c, k: P.calcRole(c, s.species) }); });
+      (x.calcs || []).forEach((c, i) => { if (seen.has(c.t)) return; seen.add(c.t); out.push({ id: x.id, i, c, k: P.calcRole(c, s.species, s) }); });
     }
     return out;
   }
@@ -105,7 +105,7 @@ const MyTeam = (() => {
   function calcLists(PC, m, edit) {
     const all = calcsOf(PC, m.species);
     const form = o => `<div class="mtcform"><input id="mtcN" maxlength="80" placeholder="Título (opcional)" value="${esc(o.c.n || '')}"><input id="mtcT" maxlength="400" value="${esc(o.c.t)}"><button class="btn sm primary" data-mtcsave="${o.id}:${o.i}">Guardar</button><button class="btn sm" data-mtccancel="1">Cancelar</button></div>`;
-    const row = (o, b) => (edit && V.ed === `${o.id}:${o.i}` ? form(o) : `<div class="mtcrow cb-${b || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${esc(o.c.t)}</span></span>${edit ? `<button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el título y el cálculo">✎</button><button class="dbtn" data-mtcflip="${o.id}:${o.i}" data-k="${o.k}" title="${o.k === 'off' ? 'Pasarlo a defensivos' : 'Pasarlo a ofensivos'}">⇅</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button>` : ''}</div>`);
+    const row = (o, b) => (edit && V.ed === `${o.id}:${o.i}` ? form(o) : `<div class="mtcrow cb-${b || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${esc(o.c.t)}</span></span>${edit ? `<button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el título y el cálculo">✎</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button>` : ''}</div>`);
     const list = k => { const L = all.filter(o => o.k === k); return `<div class="mtcsec"><h3 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h3>${L.length ? `<div class="mtcl">${P.calcBands(L, k).map(g => `${mvHead(g)}<div class="cband ${g.b || 'none'}">${g.label} <span>${g.L.length}</span></div>${g.L.map(o => row(o, g.b)).join('')}`).join('')}</div>` : `<p class="note">${edit ? 'Ninguno todavía.' : k === 'off' ? 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».' : 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».'}</p>`}</div>`; };
     return edit ? `<div class="mtcsecs">${list('off')}${list('def')}</div>` : list('off') + list('def');
   }
@@ -116,22 +116,29 @@ const MyTeam = (() => {
     const PC = await P.pcReg(P.regOf(team));
     return `<div class="card mtcalcs calcedit" data-team="${esc(team.id)}" data-slot="${slot}"><h2>Cálculos de <span class="nolang">${esc(m.species)}</span> <span class="note">· se guardan en Mi PC</span></h2>
       <div class="cbpaste"><textarea id="mtcPaste" rows="3" placeholder="Pega aquí tus cálculos, uno por línea (de este Pokémon o de todo el equipo): la app detecta de qué Pokémon es cada uno y si es ofensivo o defensivo"></textarea>
-        <div class="row-btns"><input id="mtcPN" maxlength="80" placeholder="Título (opcional)" style="width:180px"><button class="btn sm primary" data-mtcpaste="1">Guardar cálculos</button>${V.cbmsg ? `<span class="okmsg mtcbmsg">${V.cbmsg}</span>` : ''}</div></div>
+        <div class="row-btns"><input id="mtcPN" maxlength="80" placeholder="Título (opcional)" style="width:180px"><button class="btn sm primary" data-mtcpaste="1">Guardar cálculos</button>${V.cbmsg ? `<span class="okmsg mtcbmsg">${V.cbmsg}</span>` : ''}</div><p class="note cbtip">Con título: escribe «Título: cálculo» en la línea (p. ej. «OHKO al Pelipper: 252+ SpA …») o ponlo en el cuadro de título para todos. Ofensivo o defensivo lo decide la app según dónde sale tu Pokémon.</p></div>
       ${calcLists(PC, m, true)}</div>`;
   }
   /**
-   * Reparte los cálculos pegados entre los Pokémon del equipo: cada uno va al que sale en él (el elegido si sale; si no,
-   * a cada uno de los tuyos que salga), como ofensivo si ataca y defensivo si recibe (si sale en los dos lados, defensivo).
-   * Los que no nombran a ninguno van al elegido. [{ i, t, k }]
+   * Reparte los cálculos pegados ([{ t, n }]) entre los Pokémon del equipo. Cada uno va a un solo Pokémon: el elegido si
+   * sale en el cálculo; si no, el de tu equipo que sale y más se parece (reparto y objeto: un Kingambit rival con otro
+   * reparto no es el tuyo); si no sale ninguno, el elegido. El lado: dónde sale tu Pokémon (en un espejo, por el reparto).
    */
   function assignCalcs(T, sets, slot) {
     const out = [];
-    for (const t of T) {
-      const mm = t.match(/^(.*?)\svs\.?\s(.*)$/i);
-      const hits = mm ? sets.map((x, i) => { const b = P.baseSpecies(x.species).toLowerCase(); return { i, at: mm[1].toLowerCase().includes(b), df: mm[2].toLowerCase().includes(b) }; }).filter(h => h.at || h.df) : [];
-      const pick = hits.some(h => h.i === slot) ? hits.filter(h => h.i === slot) : hits;
-      if (!pick.length) out.push({ i: slot, t, k: P.calcSide(t, (sets[slot] || {}).species, 'off') });
-      for (const h of pick) out.push({ i: h.i, t, k: h.df ? 'def' : 'off' });
+    for (const o of T) {
+      const t = o.t, mm = t.match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i), hits = [];
+      if (mm) sets.forEach((x, i) => {
+        const b = P.baseSpecies(x.species).toLowerCase();
+        if (!b || !(mm[1].toLowerCase().includes(b) || mm[2].toLowerCase().includes(b))) return;
+        const k = P.calcSide(t, x.species, 'def', x), seg = k === 'off' ? mm[1] : mm[2];
+        let sc = P.spreadScore(P.spreadOf(seg), x);
+        if (x.item && seg.toLowerCase().includes(x.item.toLowerCase())) sc += 3;
+        hits.push({ i, k, sc });
+      });
+      // El elegido tiene ventaja, pero si su reparto no encaja y el de otro tuyo sí, va al otro.
+      const h = hits.map(z => ({ ...z, sc: z.sc + (z.i === slot ? 2 : 0) })).sort((a, b) => b.sc - a.sc)[0] ||{ i: slot, k: P.calcSide(t, (sets[slot] || {}).species, 'off', sets[slot]) };
+      out.push({ i: h.i, t, n: o.n, k: h.k });
     }
     return out;
   }
@@ -146,7 +153,7 @@ const MyTeam = (() => {
   }
   /** Guarda lo pegado en la caja de cálculos del Teambuilder, repartido entre los Pokémon del equipo. */
   async function pasteCalcs(box) {
-    const T = P.splitCalcs(($('#mtcPaste') || {}).value || ''), n = (($('#mtcPN') || {}).value || '').trim().slice(0, 80);
+    const T = P.splitCalcs(($('#mtcPaste') || {}).value || '').map(P.calcLine).filter(o => o.t), n = (($('#mtcPN') || {}).value || '').trim().slice(0, 80);
     if (!T.length) { const i = $('#mtcPaste'); if (i) i.focus(); return; }
     const team = await P.teamById(box.dataset.team);
     if (!team) return;
@@ -158,7 +165,7 @@ const MyTeam = (() => {
       if (!sets[i]) continue;
       const id = await pcFor(team, sets[i]);
       let added = 0;
-      await editCalcs(id, C => { const have = new Set(C.map(c => c.t)), add = L.filter(a => !have.has(a.t) && have.add(a.t)).map((a, j) => ({ t: a.t, at: Date.now() + j, k: a.k, ...(n ? { n } : {}) })); added = add.length; return [...C, ...add].slice(-80); });
+      await editCalcs(id, C => { const have = new Set(C.map(c => c.t)), add = L.filter(a => !have.has(a.t) && have.add(a.t)).map((a, j) => ({ t: a.t, at: Date.now() + j, k: a.k, ...(a.n || n ? { n: a.n || n } : {}) })); added = add.length; return [...C, ...add]; });
       if (added) done.push(`<b class="nolang">${esc(sets[i].species)}</b> ${added}`);
     }
     V.cbmsg = done.length ? `${en ? 'Saved' : 'Guardados'}: ${done.join(' · ')}` : (en ? 'You already had them all.' : 'Ya los tenías todos.');
@@ -172,15 +179,10 @@ const MyTeam = (() => {
     if (d.mtccancel) { V.ed = null; Team.fillCalcs(); return; }
     if (d.mtcsave) { await saveCalc(d.mtcsave); Team.fillCalcs(); return; }
     if (d.mtcpaste) { await pasteCalcs(box); Team.fillCalcs(); return; }
-    if (d.mtcflip || d.mtcdel) {
-      const [id, i] = (d.mtcflip || d.mtcdel).split(':');
-      if (d.mtcdel) await Undo.snap('pc', 'Cálculo quitado');
-      await editCalcs(id, L => {
-        const c = L[+i]; if (!c) return L;
-        if (d.mtcdel) L.splice(+i, 1);
-        else L[+i] = { ...c, k: d.k === 'off' ? 'def' : 'off' };
-        return L;
-      });
+    if (d.mtcdel) {
+      const [id, i] = d.mtcdel.split(':');
+      await Undo.snap('pc', 'Cálculo quitado');
+      await editCalcs(id, L => { if (L[+i]) L.splice(+i, 1); return L; });
       Team.fillCalcs();
     }
   });
