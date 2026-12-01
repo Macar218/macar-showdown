@@ -1962,7 +1962,12 @@ body.navmini .navmin{position:static;width:100%;height:22px}
 .mtdet{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
 .mtcalcs h3{margin:6px 0 4px;font-size:13px;letter-spacing:.05em;text-transform:uppercase}
 .mtcalcs h3.off{color:var(--good)}.mtcalcs h3.def{color:var(--accent)}
-.mtcl{margin:0 0 8px;padding-left:18px;font-family:var(--mono);font-size:12.5px;line-height:1.5}
+.mtcl{margin:0 0 8px;display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12.5px;line-height:1.45}
+.mtcalcs h3.mtck{display:flex;align-items:center;gap:6px}.mtcalcs h3.mtck .btn{text-transform:none;letter-spacing:0;font-size:11.5px;padding:2px 8px}
+.mtcrow{display:flex;align-items:flex-start;gap:4px;background:var(--shell);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.mtct{flex:1;min-width:0;overflow-wrap:anywhere}.mtct b{display:block;font-family:var(--body);font-size:12.5px;color:var(--ink)}
+.mtcform{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px;padding:6px;border:1px dashed var(--line);border-radius:8px}
+.mtcform #mtcN{width:170px}.mtcform #mtcT{flex:1;min-width:220px}
 .mtpcn{margin:4px 0;font-size:13px;white-space:normal}
 .mtnotes{margin-top:12px}
 .mtnotes textarea{width:100%;min-height:90px;font:inherit;font-size:14px;color:var(--ink);background:#081639;border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -1972,7 +1977,7 @@ body.navmini .navmin{position:static;width:100%;height:22px}
 /* El menú nunca es más alto que la ventana (si no, la página entera se desplazaba al enfocar un campo). */
 .side{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;min-height:0}
 .side::-webkit-scrollbar{display:none}
-@media (max-height:860px){
+@media (max-height:900px){
   .side{gap:8px;padding-top:10px}
   .side .brand{flex-direction:row;align-items:center;padding:0 4px 8px;gap:10px}
   .side .lens{width:34px;height:34px;border-width:3px}
@@ -2020,7 +2025,7 @@ body.navmini .navmin{position:static;width:100%;height:22px}
 .rface{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
 .rfside{min-width:0;overflow:hidden}
 /* Menú bajo: el nombre no pisa el botón ‹ y sin las tres luces. */
-@media (max-height:860px){.side .brand{padding-right:30px}.side .dexlights i{display:none}}
+@media (max-height:900px){.side .brand{padding-right:30px}.side .dexlights i{display:none}}
 .dmore{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px 0 4px}
 /* Teambuilder (0.20): lista de equipos más estrecha y compacta; el ± de naturaleza siempre cabe. */
 .tblayout{grid-template-columns:190px minmax(0,1fr)}
