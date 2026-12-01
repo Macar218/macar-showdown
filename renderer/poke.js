@@ -684,9 +684,43 @@ const P = (() => {
     def: { good: 'Sobrevive en el 80 %+ de los casos', mid: 'Sobrevive o queda debilitado según el roll', bad: 'Queda debilitado en el 80 %+ de los casos' }
   };
   /** Los cálculos de una sección (ofensivos o defensivos) por grupos, en orden bien → roll → mal → otros: [{ b, label, L }]. */
-  function bandsOf(L, k, tOf) {
-    return ['good', 'mid', 'bad', ''].map(b => ({ b, label: b ? BAND_TXT[k][b] : 'Otros', L: L.filter(o => calcBand(tOf(o), k) === b) })).filter(g => g.L.length);
+  /**
+   * El rival de un cálculo: el defensor si es ofensivo, el atacante si es defensivo («Mega Metagross» → «Metagross-Mega»;
+   * si la forma no está en los datos, la base). '' si no se reconoce.
+   */
+  function calcFoe(t, k) {
+    const m = String(t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
+    if (!m) return '';
+    const w = (k === 'off' ? m[2] : m[1]).replace(/\([^)]*\)/g, ' ').replace(/\s(in|through|with|after|behind)\s.*$/i, '').trim().split(/\s+/);
+    const sp = x => { const s = spOf(x); if (s) return s.name; if (x.includes('-') && spOf(x.split('-')[0])) return x; return ''; };
+    for (let i = 0; i < w.length; i++) {
+      if (/^mega$/i.test(w[i]) && w[i + 1]) { const y = /^[XY]$/.test(w[i + 2] || '') ? `-${w[i + 2]}` : ''; const s = sp(`${w[i + 1]}-Mega${y}`); if (s) return s; }
+      for (const n of [3, 2, 1]) { if (i + n > w.length) continue; const s = sp(w.slice(i, i + n).join(' ')); if (s && !/^\d/.test(w[i])) return s; }
+    }
+    return '';
   }
+  /** Lo que sale del cálculo, corto: «OHKO», «6.25% OHKO», «2HKO», «37.5% 2HKO» o el rango «45–54%». */
+  function calcKO(t) {
+    t = String(t || '');
+    let m = t.match(/guaranteed\s+(\d+|O)HKO/i);
+    if (m) return `${m[1].toUpperCase() === 'O' ? 'O' : m[1]}HKO`;
+    m = t.match(/([\d.]+)%\s+chance\s+to\s+(\d+|O)HKO/i);
+    if (m) return `${Math.max(1, Math.min(99, Math.round(+m[1])))}% ${m[2].toUpperCase() === 'O' ? 'O' : m[2]}HKO`;
+    m = t.match(/possible\s+(\d+|O)HKO/i);
+    if (m) return `${m[1].toUpperCase() === 'O' ? 'O' : m[1]}HKO?`;
+    m = t.match(/([\d.]+)\s*-\s*([\d.]+)\s*%/);
+    return m ? `${m[1]}–${m[2]}%` : '';
+  }
+  /** Delante de cada cálculo: el sprite del rival y el resultado en el color de su grupo. */
+  function calcDeco(t, k) {
+    const f = calcFoe(t, k), ko = calcKO(t), b = calcBand(t, k);
+    return `<span class="cdeco">${f ? spr(f, 'sm') : '<i class="cnospr"></i>'}${ko ? `<i class="cko ${b || 'none'}" data-ko="${esc(ko)}"></i>` : ''}</span>`; // el texto va en CSS: así la línea sigue siendo solo el cálculo
+  }
+  function bandsOf(L, k, tOf) {
+    const by = o => P_toFoe(tOf(o), k);
+    return ['good', 'mid', 'bad', ''].map(b => ({ b, label: b ? BAND_TXT[k][b] : 'Otros', L: L.filter(o => calcBand(tOf(o), k) === b).map((o, i) => ({ o, i, f: by(o) })).sort((x, y) => (x.f === '') - (y.f === '') || x.f.localeCompare(y.f) || x.i - y.i).map(x => x.o) })).filter(g => g.L.length);
+  }
+  const P_toFoe = (t, k) => baseSpecies(calcFoe(t, k) || '') || '';
   /** El ataque de un cálculo («… Basculegion Aqua Jet vs. …» → «Aqua Jet»; sin «(120 BP)»). '' si no se reconoce. */
   function calcMove(t) {
     const m = String(t || '').match(/^(.*?)\svs\.?\s/i);
@@ -1069,7 +1103,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove,
+    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,

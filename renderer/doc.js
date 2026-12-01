@@ -73,7 +73,7 @@ const Doc = (() => {
           if (i === 0 && speedNote.length) bl.push(block('key', `<p>${speedNote.map(esc).join('<br>')}</p>`));
           bl.push(block('mon', monHTML(m, foes, auto)));
         } else bl.push(block('mon', monSmall(m)));
-        bl.push(block('calcs', calcsHTML(part, !c, chunks.length > 1 && c < chunks.length - 1), { calcs: m.species }));
+        bl.push(block('calcs', organizeCalcs(calcsHTML(part, !c, chunks.length > 1 && c < chunks.length - 1)), { calcs: m.species }));
         if (c === chunks.length - 1) bl.push(block('box', `<h3>Notas de ${esc(m.species)}</h3><p>${fill('Cómo se juega, cuándo traerlo y cuándo no.')}</p>`));
         pages.push(page(bl, c ? `Pokémon ${i + 1} · ${m.species} (${c + 1})` : `Pokémon ${i + 1} · ${m.species}`));
       });
@@ -283,7 +283,7 @@ const Doc = (() => {
     if (b.type === 'img') {
       return `<figure class="${cls} dimg al-${b.align || 'center'}" data-bid="${b.id}" style="width:${b.align === 'inline' ? 'auto' : `${b.w || 50}%`}">${edit ? ctl(b) : ''}<img src="${b.src}" alt=""${b.align === 'inline' ? ` style="width:${b.px || 160}px"` : ''}>${edit ? '<i class="dres" title="Arrastra para cambiar el tamaño"></i>' : ''}<figcaption${edit ? ' contenteditable="true"' : ''}>${esc(b.caption || '')}</figcaption></figure>`;
     }
-    return `<div class="${cls}" data-bid="${b.id}">${edit ? ctl(b) : ''}<div class="dcontent"${edit && b.type !== 'team' ? ' contenteditable="true" spellcheck="true"' : ''}>${b.html}</div>${edit && b.type === 'table' ? '<span class="tbhint">Arrastra el borde de una columna para cambiar su ancho</span>' : ''}</div>`;
+    return `<div class="${cls}" data-bid="${b.id}">${edit ? ctl(b) : ''}<div class="dcontent"${edit && b.type !== 'team' ? ' contenteditable="true" spellcheck="true"' : ''}>${b.type === 'calcs' ? organizeCalcs(b.html) : b.html}</div>${edit && b.type === 'table' ? '<span class="tbhint">Arrastra el borde de una columna para cambiar su ancho</span>' : ''}</div>`;
   }
   function selTools(doc) {
     const b = V.sel ? findBlock(doc, V.sel) : null;
@@ -672,6 +672,28 @@ const Doc = (() => {
   }
 
   /** Mete líneas en un bloque: en su lista de ofensivos/defensivos (cálculos) o de replays si la tiene; si no, en una lista nueva al final. */
+  /**
+   * Las listas de cálculos de una hoja, ordenadas solas: por grupos (80 %+, según el roll, al revés; los ofensivos antes por
+   * ataque) y por rival, con su sprite y el resultado en color. El texto de cada cálculo no se toca. Se puede repetir.
+   */
+  function organizeCalcs(html) {
+    if (!/class="dcl/.test(html || '')) return html;
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    const en = typeof I18N !== 'undefined' && I18N.lang === 'en', hd = s => (en ? I18N.trHTML(s) : s);
+    for (const ul of box.querySelectorAll('ul.dcl')) {
+      const k = ul.classList.contains('def') ? 'def' : 'off';
+      const its = [...ul.children].filter(li => li.tagName === 'LI' && !li.classList.contains('dband') && !li.classList.contains('dmvh')).map(li => {
+        const c = li.cloneNode(true);
+        c.querySelectorAll('.cdeco').forEach(x => x.remove());
+        const sp = c.querySelector(':scope > .dct');
+        return { t: c.textContent.trim(), inner: (sp || c).innerHTML.trim() };
+      }).filter(o => o.t);
+      if (!its.length) continue;
+      ul.innerHTML = P.calcBands(its, k, o => o.t).map(g => `${g.mv ? hd(`<li class="dmvh">${g.mv === 'Otros' ? 'Otros ataques' : `Daño con <b>${esc(g.mv)}</b>`}</li>`) : ''}${hd(`<li class="dband ${g.b || 'none'}">${g.label}</li>`)}${g.L.map(o => `<li class="dcalc cb-${g.b || 'none'}">${P.calcDeco(o.t, k)}<span class="dct">${o.inner}</span></li>`).join('')}`).join('');
+    }
+    return box.innerHTML;
+  }
   function putLines(b, cls, items) {
     const box = document.createElement('div');
     box.innerHTML = b.html;
@@ -688,7 +710,7 @@ const Doc = (() => {
       const nx = ul.nextElementSibling;
       if (nx && nx.tagName === 'P' && nx.querySelector('.fill') && !nx.textContent.replace(nx.querySelector('.fill').textContent, '').trim()) nx.remove();
     }
-    b.html = box.innerHTML;
+    b.html = cls === 'dcl' ? organizeCalcs(box.innerHTML) : box.innerHTML;
   }
   const modalOff = () => { const box = $('#modalBox'); $('#modal').classList.add('hide'); box.onclick = box.onchange = box.oninput = null; };
   /** Elegir cálculos: los tuyos de Mi PC (por Pokémon, ofensivos y defensivos) o calcular uno nuevo. */

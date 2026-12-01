@@ -57,7 +57,7 @@ module.exports = {
     c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === window.__b); const c = x.calcs || []; return c.length === 2 && c.some(z => z.n === 'Heat Wave al Incineroar') ? 'OK 2 cálculos pegados (con su título)' : 'FALLO pegar: ' + JSON.stringify(c); })()`),
     c.C('calculos_pegados'),
     // En Jugar: de Charizard, solo los cálculos contra los rivales de la partida (Incineroar y Kingambit sí; Pelipper no está).
-    c.A(`(async () => { const out = P.calcsVs(await P.pcList(), 'Charizard-Mega-Y', ['Incineroar', 'Kingambit', 'Rillaboom'], P.regCur()); const f = out.map(o => o.foe + ':' + o.k).join(','); return f === 'Incineroar:off,Kingambit:def' ? 'OK contra los rivales: ' + f : 'FALLO contra los rivales: ' + f; })()`),
+    c.A(`(async () => { const out = P.calcsVs((await P.pcList()).filter(x => x.id === window.__a), 'Charizard-Mega-Y', ['Incineroar', 'Kingambit', 'Rillaboom'], P.regCur()); const f = out.map(o => o.foe + ':' + o.k).join(','); return f === 'Incineroar:off,Kingambit:def' ? 'OK contra los rivales: ' + f : 'FALLO contra los rivales: ' + f; })()`),
     // Equipo → Resumen: añadir, editar, cambiar de lado y quitar cálculos.
     c.J(`(async () => { const t = await P.saveTeam({ name: 'Equipo cálculos', side: 'me', text: 'Charizard @ Charizardite Y\\nAbility: Blaze\\n- Heat Wave\\n- Solar Beam\\n- Protect\\n\\nGarchomp @ Choice Scarf\\nAbility: Rough Skin\\n- Earthquake\\n- Rock Slide' }); window.__t = t.id; await Sess.useTeam(t.id); show('miequipo'); return 1; })()`, 2000),
     c.J(`(() => { document.querySelector('[data-mtcadd="off"]').click(); return 1; })()`, 800),
@@ -86,6 +86,14 @@ module.exports = {
     c.C('calculos_jugar_equipo'),
     c.J(`(() => { document.querySelector('[data-tsdsel="1"]').click(); return 1; })()`, 1000),
     c.A(`(() => $('#teamSide .tsdmon').textContent.includes('Garchomp') ? 'OK Garchomp en el lateral' : 'FALLO elegir otro')()`),
+    c.A(`(() => { const r = [...document.querySelectorAll('#teamSide .mtcrow')]; const spr = r.filter(x => x.querySelector('.cdeco img')).length, ko = r.filter(x => x.querySelector('.cko[data-ko]')).length; return r.length && spr >= r.length - 1 && ko === r.length ? 'OK sprite del rival y resultado en ' + spr + '/' + r.length : 'FALLO sprites/resultado ' + spr + ' ' + ko + '/' + r.length; })()`),
+    // El Documento: la hoja de Charizard con sus cálculos ordenados (grupos, ataque, rival) y el texto intacto.
+    c.A(`(async () => { const t = await P.teamById(window.__t), d = await Doc.generate(t, false); const b = d.pages.flatMap(p => p.blocks).find(x => x.type === 'calcs' && /Charizard/.test(x.calcs || '')); const box = document.createElement('div'); box.innerHTML = b ? b.html : ''; const n = box.querySelectorAll('li.dcalc').length, bands = box.querySelectorAll('li.dband').length, mv = box.querySelectorAll('li.dmvh').length, txt = [...box.querySelectorAll('li.dcalc')].every(li => / vs\\.? /.test(li.textContent) && !/OHKO.*OHKO/.test(li.textContent.replace(/chance to OHKO|guaranteed OHKO/, ''))); return n >= 10 && bands >= 3 && mv >= 1 && txt ? 'OK Documento ordenado: ' + n + ' cálculos, ' + bands + ' grupos, ' + mv + ' ataques' : 'FALLO Documento: ' + n + ' ' + bands + ' ' + mv + ' ' + txt; })()`),
+    c.J(`(() => { show('doc'); return 1; })()`, 3000),
+    c.J(`(() => { const b = $('#dGen'); if (b) b.click(); return 1; })()`, 3000),
+    c.J(`(() => { const l = [...document.querySelectorAll('#v-doc [data-page], #v-doc .dtoc a, #v-doc .dtoc button, #v-doc [data-pg]')].find(x => /Charizard/.test(x.textContent)); if (l) l.click(); return !!l; })()`, 1500),
+    c.J(`(() => { const d = document.querySelector('#v-doc .dcl .dband'); if (d) d.scrollIntoView({ block: 'start' }); return !!d; })()`, 800),
+    c.C('calculos_documento'),
     c.J(`(() => { document.querySelector('[data-cpane="calc"]').click(); return !$('#calcBody').classList.contains('hide') ? 1 : 0; })()`, 500),
     // En Mi PC, en Garchomp (automático): el de Garchomp atacando va a ofensivos.
     c.J(`(() => { show('pc'); return 1; })()`, 1500),
