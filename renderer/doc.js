@@ -72,6 +72,9 @@ const Doc = (() => {
           bl.push(block('h', `<h2>${esc(m.species)} · sets y cálculos clave</h2>`));
           if (i === 0 && speedNote.length) bl.push(block('key', `<p>${speedNote.map(esc).join('<br>')}</p>`));
           bl.push(block('mon', monHTML(m, foes, auto)));
+          // Sus velocidades (las que pusiste en Construir equipo): a quién superas y a quién no.
+          const sh = typeof MyTeam !== 'undefined' ? MyTeam.spdDoc(team, m) : '';
+          if (sh) bl.push(block('spd', sh));
         } else bl.push(block('mon', monSmall(m)));
         bl.push(block('calcs', organizeCalcs(calcsHTML(part, !c, chunks.length > 1 && c < chunks.length - 1)), { calcs: m.species }));
         if (c === chunks.length - 1) bl.push(block('box', `<h3>Notas de ${esc(m.species)}</h3><p>${fill('Cómo se juega, cuándo traerlo y cuándo no.')}</p>`));

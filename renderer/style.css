@@ -3098,3 +3098,15 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .spdview{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--shell) 60%,transparent)}
 .spdview h3{margin:0 0 6px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--gold)}
 .spdnote{margin:6px 0 0;font-size:13.5px;overflow-wrap:anywhere}
+/* Documento: velocidades del Pokémon (0.34.12) */
+.dsheet .dspd{list-style:none;padding:0;margin:4px 0}
+.dsheet .dspd li{display:flex;align-items:center;gap:8px;margin:2px 0;padding:1px 6px;border-left:3px solid transparent;border-radius:4px}
+.dsheet .dspd li>span:nth-child(2){flex:1;min-width:0}
+.dsheet .dspd li.out{border-left-color:#22a95b}.dsheet .dspd li.under{border-left-color:#d9463b}.dsheet .dspd li.tie{border-left-color:#d4a017}
+.dsheet .dspd .spr.sm{width:30px;height:30px}
+.dsheet .dspdn{font-family:var(--mono);font-size:12px;white-space:nowrap}
+.dsheet .dspdr{font-size:12px;white-space:nowrap}
+.dsheet .dspd li.out .dspdr{color:#22a95b}.dsheet .dspd li.under .dspdr{color:#d9463b}.dsheet .dspd li.tie .dspdr{color:#d4a017}
+.spdcalc #spdVal{width:118px}.spdcalc #spdLbl{width:170px}
+.spdlbl{color:var(--gold)!important;font-weight:700}
+.spdrow.on{outline:1px solid var(--accent)}

@@ -168,9 +168,10 @@ const MyTeam = (() => {
   }
   /** Tu velocidad y la suya con la condición; res = out (te mueves antes), tie o under. */
   function spdCalc(me, e) {
-    const r = spdFoe(e.foe, e.inv);
+    // Con «Vel. exacta» (p. ej. Garchomp Adamant a 163) manda ese número; si no, el reparto elegido.
+    const v = Math.round(+e.v || 0), r = v > 0 ? P.calcSpecies(e.foe) && {} : spdFoe(e.foe, e.inv);
     if (!me || !r) return null;
-    let a = P.speed(me, null, 'me'), b = P.speed(r, null, 'foe');
+    let a = P.speed(me, null, 'me'), b = v > 0 ? v : P.speed(r, null, 'foe');
     if (e.cond === 'tw') a *= 2;
     if (e.cond === 'ftw') b *= 2;
     if (e.cond === 'sc') b = Math.floor(b * 1.5);
@@ -188,9 +189,19 @@ const MyTeam = (() => {
     const D = ((team && team.spd) || {})[spdKey(m)] || { note: '', list: [] };
     const rows = (D.list || []).map((e, i) => ({ e, i, c: spdCalc(m, e) })).filter(o => o.c);
     const mine = P.speed(m, null, 'me');
-    const row = o => `<div class="spdrow ${o.c.res}">${spr(o.c.sp, 'sm')}<span class="spdtx"><b class="nolang">${esc(o.c.sp)}</b> <small>${esc(invLbl(o.e.inv))}</small>${o.e.cond !== 'n' ? ` <i class="spdcond">${esc(condLbl(o.e.cond))}</i>` : ''}</span><span class="spdnum nolang">${o.c.a} <span>vs</span> ${o.c.b}</span><b class="spdres nolang ${o.c.res}">${SPD_RES[o.c.res]}</b>${edit ? `<button class="dbtn" data-spddel="${o.i}" title="Quitar">×</button>` : ''}</div>`;
+    const row = o => `<div class="spdrow ${o.c.res}${edit && V.spdEdit === o.i ? ' on' : ''}">${spr(o.c.sp, 'sm')}<span class="spdtx"><b class="nolang">${esc(o.c.sp)}</b> ${o.e.lbl ? `<small class="spdlbl nolang">${esc(o.e.lbl)}</small> ` : ''}<small>${+o.e.v > 0 ? `<span>Vel. exacta</span> <span class="nolang">${+o.e.v}</span>` : esc(invLbl(o.e.inv))}</small>${o.e.cond !== 'n' ? ` <i class="spdcond">${esc(condLbl(o.e.cond))}</i>` : ''}</span><span class="spdnum nolang">${o.c.a} <span>vs</span> ${o.c.b}</span><b class="spdres nolang ${o.c.res}">${SPD_RES[o.c.res]}</b>${edit ? `<button class="dbtn" data-spded="${o.i}" title="Editar">✎</button><button class="dbtn" data-spddel="${o.i}" title="Quitar">×</button>` : ''}</div>`;
     const grp = res => { const L = rows.filter(o => o.c.res === res); return L.length ? `<div class="spdgrp ${res}"><h4>${SPD_RES[res]} <span class="note">${L.length}</span></h4>${L.map(row).join('')}</div>` : ''; };
     return { has: rows.length || String(D.note || '').trim(), mine, D, html: `${grp('out')}${grp('tie')}${grp('under')}` };
+  }
+  /** Para el Documento: las velocidades del Pokémon (solo si has puesto alguna), en una lista sencilla para imprimir. */
+  function spdDoc(team, m) {
+    const D = ((team && team.spd) || {})[spdKey(m)] || { note: '', list: [] };
+    const rows = (D.list || []).map(e => ({ e, c: spdCalc(m, e) })).filter(o => o.c);
+    if (!rows.length && !String(D.note || '').trim()) return '';
+    const mine = P.speed(m, null, 'me'), ord = { out: 0, tie: 1, under: 2 };
+    rows.sort((x, y) => ord[x.c.res] - ord[y.c.res]);
+    const li = o => `<li class="${o.c.res}">${spr(o.c.sp, 'sm')}<span><b>${esc(o.c.sp)}</b>${o.e.lbl ? ` ${esc(o.e.lbl)}` : ''} <span class="dsub">${+o.e.v > 0 ? `Vel. exacta ${+o.e.v}` : esc(invLbl(o.e.inv))}${o.e.cond !== 'n' ? ` · ${esc(condLbl(o.e.cond))}` : ''}</span></span><span class="dspdn">${o.c.a} vs ${o.c.b}</span><b class="dspdr">${SPD_RES[o.c.res]}</b></li>`;
+    return `<h3>Velocidad · ${mine} <span class="dsub">(${mine * 2} con Tailwind)</span></h3>${rows.length ? `<ul class="dspd">${rows.map(li).join('')}</ul>` : ''}${String(D.note || '').trim() ? `<p>${esc(D.note).split('\n').join('<br>')}</p>` : ''}`;
   }
   /** Bloque de solo lectura (Resumen y Jugar). */
   function spdView(team, m) {
@@ -205,7 +216,7 @@ const MyTeam = (() => {
     const s = spdList(team, m, true);
     const opt = (L, v) => L.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
     return `<div class="card spdedit" data-team="${esc(team.id)}" data-slot="${slot}"><h2>Velocidad de <span class="nolang">${esc(m.species)}</span> <span class="note">· <span class="nolang">${s.mine}</span> · <span class="nolang">${s.mine * 2}</span> con Tailwind</span></h2>
-      <div class="spdcalc"><input id="spdFoe" list="dlSpecies" placeholder="Rival (p. ej. Garchomp)" value="${esc(V.spdFoe || '')}" autocomplete="off"><select id="spdInv">${opt(SPD_INV, V.spdInv || 'max')}</select><select id="spdCond">${opt(SPD_COND, V.spdCond || 'n')}</select><span class="spdprev" id="spdPrev"></span><button class="btn sm primary" data-spdadd="1">Añadir</button></div>
+      <div class="spdcalc"><input id="spdFoe" list="dlSpecies" placeholder="Rival (p. ej. Garchomp)" value="${esc(V.spdFoe || '')}" autocomplete="off"><select id="spdInv">${opt(SPD_INV, V.spdInv || 'max')}</select><input id="spdVal" type="number" min="1" max="999" placeholder="Vel. exacta" value="${esc(V.spdVal || '')}" title="Su velocidad exacta (p. ej. 163): si la pones, manda sobre la inversión"><select id="spdCond">${opt(SPD_COND, V.spdCond || 'n')}</select><input id="spdLbl" maxlength="40" placeholder="Nota (p. ej. Adamant)" value="${esc(V.spdLbl || '')}"><span class="spdprev" id="spdPrev"></span><button class="btn sm primary" data-spdadd="1">${V.spdEdit != null ? 'Guardar' : 'Añadir'}</button>${V.spdEdit != null ? '<button class="btn sm" data-spdcancel="1">Cancelar</button>' : ''}</div>
       ${s.html || '<p class="note">Escribe un rival, elige su inversión y la condición (Tailwind, Trick Room…) y pulsa Añadir: la app dice si lo superas.</p>'}
       <label class="field spdnotes">Notas de velocidad<textarea id="spdNote" rows="2" placeholder="Lo que quieras apuntar: a quién superas, con qué, qué no…">${esc(s.D.note || '')}</textarea></label></div>`;
   }
@@ -214,11 +225,12 @@ const MyTeam = (() => {
     if (!box || !out) return;
     P.teamById(box.dataset.team).then(team => {
       const m = team && P.parseTeam(team.text).sets[+box.dataset.slot];
-      const c = m && spdCalc(m, { foe: $('#spdFoe').value, inv: $('#spdInv').value, cond: $('#spdCond').value });
+      const c = m && spdCalc(m, { foe: $('#spdFoe').value, inv: $('#spdInv').value, cond: $('#spdCond').value, v: $('#spdVal').value });
       out.className = `spdprev${c ? ` ${c.res}` : ''}`;
       out.innerHTML = c ? `<span class="nolang">${c.a} vs ${c.b}</span> · <b>${SPD_RES[c.res]}</b>` : '';
     });
   }
+  function spdReset() { Object.assign(V, { spdEdit: null, spdFoe: '', spdVal: '', spdLbl: '' }); }
   async function spdSave(box, fn) {
     const team = await P.teamById(box.dataset.team);
     if (!team) return;
@@ -232,6 +244,8 @@ const MyTeam = (() => {
   $('#v-equipo').addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'spdFoe') { V.spdFoe = t.value; spdPreview(); }
+    if (t.id === 'spdVal') { V.spdVal = t.value; spdPreview(); }
+    if (t.id === 'spdLbl') V.spdLbl = t.value;
   });
   $('#v-equipo').addEventListener('change', async e => {
     const t = e.target, box = t.closest && t.closest('.spdedit');
@@ -246,12 +260,26 @@ const MyTeam = (() => {
     if (b.dataset.spdadd) {
       const foe = P.calcSpecies(($('#spdFoe').value || '').trim());
       if (!foe) { const i = $('#spdFoe'); if (i) i.focus(); return; }
-      const e2 = { foe, inv: $('#spdInv').value, cond: $('#spdCond').value };
-      await spdSave(box, D => { if (!D.list.some(x => x.foe === e2.foe && x.inv === e2.inv && x.cond === e2.cond)) D.list.push(e2); });
-      V.spdFoe = '';
+      const v = Math.round(+$('#spdVal').value || 0), lbl = ($('#spdLbl').value || '').trim().slice(0, 40);
+      const e2 = { foe, inv: $('#spdInv').value, cond: $('#spdCond').value, ...(v > 0 ? { v } : {}), ...(lbl ? { lbl } : {}) };
+      const ed = V.spdEdit;
+      await spdSave(box, D => {
+        if (ed != null && D.list[ed]) D.list[ed] = e2;
+        else if (!D.list.some(x => x.foe === e2.foe && x.inv === e2.inv && x.cond === e2.cond && (+x.v || 0) === (e2.v || 0) && (x.lbl || '') === (e2.lbl || ''))) D.list.push(e2);
+      });
+      spdReset();
       Team.fillCalcs();
-    } else if (b.dataset.spddel != null) {
+    } else if (b.dataset.spded != null) {
+      // Editar: el rival vuelve a la calculadora; «Guardar» lo cambia.
+      const team = await P.teamById(box.dataset.team), m = team && P.parseTeam(team.text).sets[+box.dataset.slot];
+      const x = m && (((team.spd || {})[spdKey(m)] || {}).list || [])[+b.dataset.spded];
+      if (!x) return;
+      Object.assign(V, { spdEdit: +b.dataset.spded, spdFoe: x.foe, spdInv: x.inv, spdCond: x.cond, spdVal: x.v ? String(x.v) : '', spdLbl: x.lbl || '' });
+      await Team.fillCalcs(); spdPreview(); const i = $('#spdVal'); if (i) i.focus();
+    } else if (b.dataset.spdcancel) { spdReset(); Team.fillCalcs(); }
+    else if (b.dataset.spddel != null) {
       await spdSave(box, D => { D.list.splice(+b.dataset.spddel, 1); });
+      spdReset();
       Team.fillCalcs();
     }
   });
@@ -300,7 +328,7 @@ const MyTeam = (() => {
     }
   });
   $('#v-equipo').addEventListener('keydown', e => {
-    if (e.target.id === 'spdFoe' && e.key === 'Enter') { e.preventDefault(); const s = $('#v-equipo [data-spdadd]'); if (s) s.click(); return; }
+    if ((e.target.id === 'spdFoe' || e.target.id === 'spdVal' || e.target.id === 'spdLbl') && e.key === 'Enter') { e.preventDefault(); const s = $('#v-equipo [data-spdadd]'); if (s) s.click(); return; }
     if ((e.target.id === 'mtcT' || e.target.id === 'mtcN' || e.target.id === 'mtcG') && e.key === 'Enter') { e.preventDefault(); const s = $('#v-equipo [data-mtcsave]'); if (s) s.click(); }
   });
 
@@ -421,5 +449,5 @@ const MyTeam = (() => {
   VIEWS.miequipo = () => { V.msg = ''; render(); };
   // Lo que escribes en «Grupo» se queda aunque la caja se repinte (hasta que cambias de Pokémon).
   $('#v-equipo').addEventListener('input', e => { if (e.target.id === 'mtcPN') V.cbg = e.target.value; });
-  return { render, side, calcBox, speedBox, spdView, assignCalcs, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
+  return { render, side, calcBox, speedBox, spdView, spdDoc, assignCalcs, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
 })();
