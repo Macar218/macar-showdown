@@ -40,6 +40,10 @@ module.exports = {
     c.A(`(() => { const v = (document.querySelector('#sfRMin') || {}).value; return v === '35' ? 'OK cerrar con 35 minutos' : 'FALLO minutos al cerrar: ' + v; })()`),
     c.C('cerrar'),
     c.J('closeModal(); 1', 500),
+    // 5a) Una sesión prevista ayer: al cerrarla con «La hice», el día sale ya como ayer.
+    c.J(`(async () => { const y = Season.addDays(Season.today(), -1); const s = await Sess.create({ type: 'play', goal: 'Ayer', day: y, planMin: 60 }, false); window.__ay = s.id; await Home.sessDialog(s.id, 'close'); return 1; })()`, 1500),
+    c.A(`(() => { const v = (document.querySelector('#sfRDay') || {}).value, y = Season.addDays(Season.today(), -1); return v === y ? 'OK cerrar una sesión de ayer: día ' + v : 'FALLO día al cerrar: ' + v + ' (esperado ' + y + ')'; })()`),
+    c.J(`(async () => { closeModal(); await Sess.remove(window.__ay); Home.render(); return 1; })()`, 800),
     // 5b) Dos sesiones previstas hoy: su reparto aproximado, cambiar el orden y cerrar «Otra sesión hoy».
     c.J(`(async () => { const t = Season.today(); await Sess.create({ type: 'tbplay', goal: 'Primera', day: t, planMin: 60 }, false); await Sess.create({ type: 'tb', goal: 'Segunda', day: t, planMin: 60 }, false); Home.state.tab = 'hoy'; Home.render(); return 1; })()`, 1500),
     c.A(`(() => { const s = [...document.querySelectorAll('#v-inicio .hytask .hmsplit')].map(x => x.innerText.replace(/\\s+/g, ' ')); return s.some(x => /TB/.test(x) && /Anál|Anal/.test(x)) ? 'OK reparto en Hoy: ' + s.join(' | ') : 'FALLO sin reparto: ' + s.join(' | '); })()`),
