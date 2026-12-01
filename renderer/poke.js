@@ -704,17 +704,30 @@ const P = (() => {
     return Math.round((hi - 100) / (hi - lo || 1) * 100);
   }
   /** En qué grupo va un cálculo: good (te viene bien en el 80 %+), mid (según el roll), bad (te viene mal en el 80 %+), '' (sin daño). */
+  /**
+   * El grupo de un cálculo según la probabilidad de KO (para ti: good2/good = bien, bad/bad2 = mal):
+   * KO siempre (100 %), KO el 75 %+, roll (entre medias), sin KO el 75 %+ y sin KO nunca (0 %).
+   * Ofensivo: KO = bien. Defensivo: KO = mal.
+   */
   function calcBand(t, k) {
     const p = koChance(t);
     if (p == null) return '';
-    const band = p >= 80 ? 'ko' : p > 20 ? 'mid' : 'no';
-    if (band === 'mid') return 'mid';
-    return (band === 'ko') === (k === 'off') ? 'good' : 'bad';
+    const lv = p >= 100 ? 'ko2' : p >= 75 ? 'ko' : p > 25 ? 'mid' : p > 0 ? 'no' : 'no2';
+    if (lv === 'mid') return 'mid';
+    const ko = lv === 'ko' || lv === 'ko2', two = lv.endsWith('2');
+    return (ko === (k === 'off') ? 'good' : 'bad') + (two ? '2' : '');
   }
   const BAND_TXT = {
-    off: { good: 'Debilita en el 80 %+ de los casos', mid: 'Debilita o no según el roll', bad: 'No debilita en el 80 %+ de los casos' },
-    def: { good: 'Sobrevive en el 80 %+ de los casos', mid: 'Sobrevive o queda debilitado según el roll', bad: 'Queda debilitado en el 80 %+ de los casos' }
+    off: { good2: '100 % debilita', good: '75 % debilita', mid: 'Roll', bad: '75 % no debilita', bad2: '100 % no debilita' },
+    def: { good2: '100 % sobrevive', good: '75 % sobrevive', mid: 'Roll', bad: '75 % debilitado', bad2: '100 % debilitado' }
   };
+  /** El daño máximo que pone el cálculo (el % más alto del rango), para ordenar de menor a mayor. */
+  function calcDmg(t) {
+    const m = String(t || '').match(/([\d.]+)\s*-\s*([\d.]+)\s*%/g);
+    if (!m) return Infinity;
+    const r = m[m.length - 1].match(/([\d.]+)\s*-\s*([\d.]+)/);
+    return +r[2] * 1000 + +r[1];
+  }
   /** Los cálculos de una sección (ofensivos o defensivos) por grupos, en orden bien → roll → mal → otros: [{ b, label, L }]. */
   /**
    * El rival de un cálculo: el defensor si es ofensivo, el atacante si es defensivo («Mega Metagross» → «Metagross-Mega»;
@@ -748,9 +761,9 @@ const P = (() => {
     const f = calcFoe(t, k), ko = calcKO(t), b = calcBand(t, k);
     return `<span class="cdeco">${f ? spr(f, 'sm') : '<i class="cnospr"></i>'}${ko ? `<i class="cko ${b || 'none'}" data-ko="${esc(ko)}"></i>` : ''}</span>`; // el texto va en CSS: así la línea sigue siendo solo el cálculo
   }
+  /** Grupos en orden (lo mejor para ti primero) y, dentro de cada uno, de menor a mayor daño. */
   function bandsOf(L, k, tOf) {
-    const by = o => P_toFoe(tOf(o), k);
-    return ['good', 'mid', 'bad', ''].map(b => ({ b, label: b ? BAND_TXT[k][b] : 'Otros', L: L.filter(o => calcBand(tOf(o), k) === b).map((o, i) => ({ o, i, f: by(o) })).sort((x, y) => (x.f === '') - (y.f === '') || x.f.localeCompare(y.f) || x.i - y.i).map(x => x.o) })).filter(g => g.L.length);
+    return ['good2', 'good', 'mid', 'bad', 'bad2', ''].map(b => ({ b, label: b ? BAND_TXT[k][b] : 'Otros', L: L.filter(o => calcBand(tOf(o), k) === b).map((o, i) => ({ o, i, d: calcDmg(tOf(o)) })).sort((x, y) => x.d - y.d || x.i - y.i).map(x => x.o) })).filter(g => g.L.length);
   }
   const P_toFoe = (t, k) => baseSpecies(calcFoe(t, k) || '') || '';
   /** El ataque de un cálculo («… Basculegion Aqua Jet vs. …» → «Aqua Jet»; sin «(120 BP)»). '' si no se reconoce. */
@@ -774,7 +787,7 @@ const P = (() => {
   /** La cabecera de un grupo tuyo. */
   const groupHead = g => (g.mv ? `<div class="cmove"><b class="nolang">${esc(g.mv)}</b></div>` : '');
   /** Encabezados de siempre (lado o grupo de KO): al pegar no crean un grupo. */
-  const STD_HEAD = /(c[aá]lculos?\s+(ofensiv|defensiv)|offensive calcs|defensive calcs|sobreviv|debilit|\broll\b|\bko\b|80\s*%|surviv|faint)/i;
+  const STD_HEAD = /(c[aá]lculos?\s+(ofensiv|defensiv)|offensive calcs|defensive calcs|sobreviv|debilit|\broll\b|\bko\b|\d+\s*%|surviv|faint|\bdead\b)/i;
   /**
    * Un bloque pegado → [{ t, n, g }]: un cálculo por línea (viñetas fuera, líneas en blanco fuera). Una línea sin «vs» es
    * el nombre del grupo de los cálculos que la siguen (p. ej. «Daño ofensivo con Aqua Jet»), salvo los encabezados de

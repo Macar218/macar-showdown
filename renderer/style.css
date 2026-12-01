@@ -3041,3 +3041,17 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .mtcsec:has(h3.mtck.def),.mtcsec:has(h4.mtck.def){border-top-color:var(--accent)}
 .mtcsecs.ro{grid-template-columns:1fr;gap:16px}
 .mtcalcs .mtcsec h3.mtck{margin-top:0}
+/* Cinco grupos de KO (0.34.8): azul (100 % bien para ti), verde (75 %), amarillo (roll), naranja (75 % mal) y rojo (100 % mal) */
+.cband.good2{border-color:#4aa8ff;background:color-mix(in srgb,#4aa8ff 30%,transparent)}
+.cband.good{border-color:var(--good);background:color-mix(in srgb,var(--good) 24%,transparent)}
+.cband.bad{border-color:#ff8a3d;background:color-mix(in srgb,#ff8a3d 22%,transparent)}
+.cband.bad2{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 40%,transparent)}
+.cko.good2{background:color-mix(in srgb,#4aa8ff 32%,transparent);color:#8fcaff}
+.cko.bad{background:color-mix(in srgb,#ff8a3d 30%,transparent);color:#ffb07a}
+.cko.bad2{background:color-mix(in srgb,var(--bad) 45%,transparent);color:#ffd6d2}
+.pccalc.cb-good2,.mtcrow.cb-good2{border-left:3px solid #4aa8ff}
+.pccalc.cb-bad,.mtcrow.cb-bad{border-left:3px solid #ff8a3d}
+.pccalc.cb-bad2,.mtcrow.cb-bad2{border-left:3px solid var(--bad)}
+.dsheet .dcl li.dcalc.cb-good2{border-left-color:#2f86e0}.dsheet .dcl li.dcalc.cb-bad{border-left-color:#e07a2e}.dsheet .dcl li.dcalc.cb-bad2{border-left-color:#c62f24}
+.dsheet .dcl li.dband.good2{background:rgba(47,134,224,.26)}.dsheet .dcl li.dband.bad{background:rgba(224,122,46,.24)}.dsheet .dcl li.dband.bad2{background:rgba(217,70,59,.36)}
+.dsheet.light .cko.good2{color:#1a5fa8}.dsheet.light .cko.bad{color:#a5521a}.dsheet.light .cko.bad2{color:#8f1d14}
