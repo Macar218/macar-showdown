@@ -63,8 +63,7 @@ const MyTeam = (() => {
         ${team ? `<button class="btn sm primary" id="mtEdit">Editar en el Teambuilder</button><button class="btn sm" id="mtCopy" title="Copiar el equipo en formato Showdown">Copiar</button><button class="btn sm" id="mtPaste" title="Lo sube a pokepast.es (quien tenga el enlace puede verlo)">Crear Pokepaste</button><button class="btn sm" id="mtSd" title="Lo añade a tu teambuilder de Showdown (carpeta «Macar Showdown»)">Llevar a Showdown</button>` : ''}</div></div>
       ${V.msg ? `<p class="${V.ok ? 'okmsg' : 'errmsg'} mtmsg">${esc(V.msg)}${V.link ? ` <button class="btn sm" id="mtOpen">Abrir</button>` : ''}</p>` : ''}
       ${sets.length ? `<div class="mtpicks">${sets.map((m, i) => { const c = P.myCalcs(PC, m.species), n = c.off.length + c.def.length, it = m.item && P.itemInfo(m.item); return `<button class="mtpk${i === V.sel ? ' on' : ''}" data-mtsel="${i}" title="Ver su ficha, sus cálculos y notas">${spr(m.species)}<b class="nolang">${esc(name(m))}</b><span class="nolang">${it && it.img ? `<img src="${it.img}" alt="">` : ''}${esc(m.item || '—')}</span><small>${n ? `${n} cálculo${n === 1 ? '' : 's'}` : 'sin cálculos'}</small></button>`; }).join('')}</div>
-        ${detail(sets[V.sel], PC, name)}
-        <div class="card mtnotes"><h2>Notas del equipo <span class="note">· las mismas que en el Teambuilder</span></h2><textarea id="mtNotes" rows="4" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea><p class="note" id="mtNotesMsg"></p></div>`
+        ${detail(sets[V.sel], PC, name, team)}`
         : `<div class="card mtempty"><b>Aún no juegas con ningún equipo.</b><span class="note">${mine.length ? 'Elige uno arriba o pega un Pokepaste abajo.' : 'Pega su Pokepaste abajo y guárdalo como equipo nuevo, o créalo en «Construir equipo».'}</span></div>`}
       <div class="mtbottom">
         <div class="card"><h2>Jugador</h2><label class="field">Tu usuario de Showdown<input type="text" id="mtUser" value="${esc(SET.showdownName || '')}" placeholder="Por ejemplo: toto110"></label>
@@ -80,7 +79,7 @@ const MyTeam = (() => {
   }
 
   /** La ficha del Pokémon elegido: su set entero y, al lado, sus cálculos de Mi PC (ofensivos y defensivos) y sus notas. */
-  function detail(m, PC, name) {
+  function detail(m, PC, name, team) {
     if (!m) return '';
     const it = m.item && P.itemInfo(m.item), en = typeof I18N !== 'undefined' && I18N.lang === 'en';
     const c = P.myCalcs(PC, m.species);
@@ -91,7 +90,8 @@ const MyTeam = (() => {
           <div class="mtik"><small>Naturaleza</small><span><b>${esc(P.natLabel(m.nature))}</b></span></div>
         </div>
         ${P.statBlock(m)}
-        <div class="mtmoves">${m.moves.map(x => { const info = x && P.moveInfo(x); return `<div class="mtmv">${P.moveTile(x)}${info && info.desc ? `<small class="mtmvd nolang">${esc(info.desc)}</small>` : ''}</div>`; }).join('')}</div></div>
+        <div class="mtmoves">${m.moves.map(x => { const info = x && P.moveInfo(x); return `<div class="mtmv">${P.moveTile(x)}${info && info.desc ? `<small class="mtmvd nolang">${esc(info.desc)}</small>` : ''}</div>`; }).join('')}</div>
+        <div class="mtnotes"><h3>Notas del equipo <span class="note">· se escriben en Construir equipo</span></h3>${String((team && team.notes) || '').trim() ? `<p class="mtnotestx">${esc(team.notes).split('\n').join('<br>')}</p>` : '<p class="note">Aún no hay notas. Escríbelas en Construir equipo.</p>'}</div></div>
       <div class="card mtcalcs">${calcLists(PC, m, false)}
         ${c.notes.length ? `<h3>Notas en Mi PC</h3>${c.notes.map(t => `<p class="mtpcn">${esc(t).split('\n').join('<br>')}</p>`).join('')}` : ''}
         <div class="row-btns"><button class="btn sm primary" data-mtgoedit="1" title="En Construir equipo pegas, editas y quitas cálculos">Editar cálculos</button><button class="btn sm" data-mtcalc="1">Abrir la Calculadora</button><button class="btn sm" data-mtpc="1">Ver en Mi PC</button></div></div></div>`;
@@ -117,7 +117,7 @@ const MyTeam = (() => {
     const PC = await P.pcReg(P.regOf(team));
     return `<div class="card mtcalcs calcedit" data-team="${esc(team.id)}" data-slot="${slot}"><h2>Cálculos de <span class="nolang">${esc(m.species)}</span> <span class="note">· se guardan en Mi PC</span></h2>
       <div class="cbpaste"><textarea id="mtcPaste" rows="3" placeholder="Pega aquí tus cálculos, uno por línea (de este Pokémon o de todo el equipo): la app detecta de qué Pokémon es cada uno y si es ofensivo o defensivo"></textarea>
-        <div class="row-btns"><input id="mtcPN" maxlength="60" placeholder="Grupo (opcional)" style="width:200px" title="Un grupo tuyo para estos cálculos, p. ej. «Daño con Aqua Jet»"><button class="btn sm primary" data-mtcpaste="1">Guardar cálculos</button>${V.cbmsg ? `<span class="okmsg mtcbmsg">${V.cbmsg}</span>` : ''}</div><p class="note cbtip">Se ordenan solos en los grupos de KO (100 %, 75 %, roll…) y, dentro, de menor a mayor daño. Para un grupo tuyo (p. ej. «Daño con Aqua Jet»), pon una línea con su nombre encima de sus cálculos o escríbelo en «Grupo». Ofensivo o defensivo lo decide la app según dónde sale tu Pokémon.</p></div>
+        <div class="row-btns"><input id="mtcPN" maxlength="60" placeholder="Grupo (opcional)" style="width:200px" title="Un grupo tuyo para estos cálculos, p. ej. «Daño con Aqua Jet»"><button class="btn sm primary" data-mtcpaste="1">Guardar cálculos</button>${V.cbmsg ? `<span class="okmsg mtcbmsg">${V.cbmsg}</span>` : ''}</div><p class="note cbtip">Se ordenan solos en los grupos de KO (100 %, 75 %, roll…) y, dentro, por daño (defensivos de menor a mayor, ofensivos de mayor a menor). Para un grupo tuyo (p. ej. «Daño con Aqua Jet»), pon una línea con su nombre encima de sus cálculos o escríbelo en «Grupo». Ofensivo o defensivo lo decide la app según dónde sale tu Pokémon.</p></div>
       ${calcLists(PC, m, true)}</div>`;
   }
   /**

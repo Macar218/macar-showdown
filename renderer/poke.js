@@ -761,9 +761,10 @@ const P = (() => {
     const f = calcFoe(t, k), ko = calcKO(t), b = calcBand(t, k);
     return `<span class="cdeco">${f ? spr(f, 'sm') : '<i class="cnospr"></i>'}${ko ? `<i class="cko ${b || 'none'}" data-ko="${esc(ko)}"></i>` : ''}</span>`; // el texto va en CSS: así la línea sigue siendo solo el cálculo
   }
-  /** Grupos en orden (lo mejor para ti primero) y, dentro de cada uno, de menor a mayor daño. */
+  /** Grupos en orden (lo mejor para ti primero) y, dentro de cada uno, por daño: defensivos de menor a mayor, ofensivos de mayor a menor. */
   function bandsOf(L, k, tOf) {
-    return ['good2', 'good', 'mid', 'bad', 'bad2', ''].map(b => ({ b, label: b ? BAND_TXT[k][b] : 'Otros', L: L.filter(o => calcBand(tOf(o), k) === b).map((o, i) => ({ o, i, d: calcDmg(tOf(o)) })).sort((x, y) => x.d - y.d || x.i - y.i).map(x => x.o) })).filter(g => g.L.length);
+    const dir = k === 'off' ? -1 : 1, d = x => (Number.isFinite(x.d) ? x.d * dir : Infinity);
+    return ['good2', 'good', 'mid', 'bad', 'bad2', ''].map(b => ({ b, label: b ? BAND_TXT[k][b] : 'Otros', L: L.filter(o => calcBand(tOf(o), k) === b).map((o, i) => ({ o, i, d: calcDmg(tOf(o)) })).sort((x, y) => d(x) - d(y) || x.i - y.i).map(x => x.o) })).filter(g => g.L.length);
   }
   const P_toFoe = (t, k) => baseSpecies(calcFoe(t, k) || '') || '';
   /** El ataque de un cálculo («… Basculegion Aqua Jet vs. …» → «Aqua Jet»; sin «(120 BP)»). '' si no se reconoce. */
