@@ -63,7 +63,7 @@ const Doc = (() => {
     if (auto && sets.some(m => m.moves.some(x => P.toID(x) === 'trickroom'))) speedNote.push('Tu equipo lleva Trick Room: los lentos no gastan en Velocidad.');
     sets.forEach((m, i) => {
       const mine = P.myCalcs(PC, m.species), au = auto ? autoCalcs(m, foes) : { off: [], def: [] };
-      const items = [...[...mine.off, ...au.off.filter(t => !mine.off.includes(t))].map(t => ({ k: 'off', t })), ...[...mine.def, ...au.def.filter(t => !mine.def.includes(t))].map(t => ({ k: 'def', t }))];
+      const items = [...[...mine.off, ...au.off.filter(t => !mine.off.includes(t))].map(t => ({ k: 'off', t, g: mine.g[t] || '' })), ...[...mine.def, ...au.def.filter(t => !mine.def.includes(t))].map(t => ({ k: 'def', t, g: mine.g[t] || '' }))];
       const chunks = [items.slice(0, FIRST_CALCS)];
       for (let k = FIRST_CALCS; k < items.length; k += MORE_CALCS) chunks.push(items.slice(k, k + MORE_CALCS));
       chunks.forEach((part, c) => {
@@ -113,7 +113,7 @@ const Doc = (() => {
   /** Lista de cálculos de una hoja: ofensivos y defensivos; vacía, con su hueco para rellenar. */
   function calcsHTML(items, first, more) {
     const off = items.filter(x => x.k === 'off'), def = items.filter(x => x.k === 'def');
-    const li = x => `<li class="dcalc">${esc(x.t)}</li>`;
+    const li = x => `<li class="dcalc"${x.g ? ` data-g="${esc(x.g)}"` : ''}>${esc(x.t)}</li>`;
     if (!items.length) return `<h3>Cálculos ofensivos clave</h3><ul class="dcl off"></ul><p>${fill('Los tuyos: en la Calculadora, «Cálculo a Mi PC», o aquí con «+ Cálculo».')}</p><h3>Cálculos defensivos clave</h3><ul class="dcl def"></ul><p>${fill('Lo que tiene que aguantar.')}</p>`;
     return `${off.length || first ? `<h3>Cálculos ofensivos clave${first ? '' : ' (sigue)'}</h3><ul class="dcl off">${off.map(li).join('')}</ul>${off.length ? '' : `<p>${fill('Los tuyos: en la Calculadora, «Cálculo a Mi PC», o aquí con «+ Cálculo».')}</p>`}` : ''}
       ${def.length || (first && !more) ? `<h3>Cálculos defensivos clave${first || !def.length ? '' : ' (sigue)'}</h3><ul class="dcl def">${def.map(li).join('')}</ul>${def.length ? '' : `<p>${fill('Lo que tiene que aguantar.')}</p>`}` : ''}${more ? '<p class="dsub">Sigue en la hoja siguiente.</p>' : ''}`;
@@ -686,11 +686,14 @@ const Doc = (() => {
       const its = [...ul.children].filter(li => li.tagName === 'LI' && !li.classList.contains('dband') && !li.classList.contains('dmvh')).map(li => {
         const c = li.cloneNode(true);
         c.querySelectorAll('.cdeco').forEach(x => x.remove());
-        const sp = c.querySelector(':scope > .dct');
-        return { t: c.textContent.trim(), inner: (sp || c).innerHTML.trim() };
+        const sp = c.querySelector(':scope > .dct') || c;
+        // Texto sin más marcas que los colores de la app: se vuelve a colorear (si lo retocaste con negritas, se queda como está).
+        const plain = [...sp.querySelectorAll('*')].every(e => /^(cme|cfoe|cmvn|cres)$/.test(e.className));
+        const t = c.textContent.trim();
+        return { t, g: li.dataset.g || '', inner: plain ? P.calcHTML(t, k) : sp.innerHTML.trim() };
       }).filter(o => o.t);
       if (!its.length) continue;
-      ul.innerHTML = P.calcBands(its, k, o => o.t).map(g => `${g.mv ? hd(`<li class="dmvh">${g.mv === 'Otros' ? 'Otros ataques' : `Daño con <b>${esc(g.mv)}</b>`}</li>`) : ''}${hd(`<li class="dband ${g.b || 'none'}">${g.label}</li>`)}${g.L.map(o => `<li class="dcalc cb-${g.b || 'none'}">${P.calcDeco(o.t, k)}<span class="dct">${o.inner}</span></li>`).join('')}`).join('');
+      ul.innerHTML = P.calcBands(its, k, o => o.t, o => o.g).map(g => `${g.mv ? `<li class="dmvh"><b>${esc(g.mv)}</b></li>` : ''}${hd(`<li class="dband ${g.b || 'none'}">${g.label}</li>`)}${g.L.map(o => `<li class="dcalc cb-${g.b || 'none'}"${o.g ? ` data-g="${esc(o.g)}"` : ''}>${P.calcDeco(o.t, k)}<span class="dct">${o.inner}</span></li>`).join('')}`).join('');
     }
     return box.innerHTML;
   }

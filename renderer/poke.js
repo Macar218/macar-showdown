@@ -762,27 +762,58 @@ const P = (() => {
     return '';
   }
   /**
-   * Los cálculos de una sección por grupos (bien en el 80 %+ → según el roll → mal → otros): [{ b, label, L, mv }].
-   * Los ofensivos, antes por ataque: el primer grupo de cada ataque lleva \`mv\` (su nombre, o 'Otros').
+   * Los cálculos de una sección por grupos de KO (bien en el 80 %+ → según el roll → mal → otros): [{ b, label, L, mv }].
+   * Los que pusiste en un grupo tuyo (`c.g`, p. ej. «Daño con Aqua Jet») van después, cada grupo con su nombre en `mv`
+   * (en el primero de sus grupos de KO). Nada de grupos automáticos por ataque.
    */
-  function calcBands(L, k, tOf = o => o.c.t) {
-    if (k !== 'off') return bandsOf(L, k, tOf);
-    const mvs = [];
-    for (const o of L) { const v = calcMove(tOf(o)); if (!mvs.includes(v)) mvs.push(v); }
-    // Con un solo ataque no hace falta su cabecera.
-    if (mvs.length < 2) return bandsOf(L, k, tOf);
-    mvs.sort((a, b) => (a === '') - (b === ''));
-    return mvs.flatMap(v => bandsOf(L.filter(o => calcMove(tOf(o)) === v), k, tOf).map((g, j) => (j ? g : { ...g, mv: v || 'Otros' })));
+  function calcBands(L, k, tOf = o => o.c.t, gOf = o => (o.c && o.c.g) || '') {
+    const gs = [];
+    for (const o of L) { const g = gOf(o); if (g && !gs.includes(g)) gs.push(g); }
+    return [...bandsOf(L.filter(o => !gOf(o)), k, tOf), ...gs.flatMap(g => bandsOf(L.filter(o => gOf(o) === g), k, tOf).map((x, j) => (j ? x : { ...x, mv: g })))];
+  }
+  /** La cabecera de un grupo tuyo. */
+  const groupHead = g => (g.mv ? `<div class="cmove"><b class="nolang">${esc(g.mv)}</b></div>` : '');
+  /** Encabezados de siempre (lado o grupo de KO): al pegar no crean un grupo. */
+  const STD_HEAD = /(c[aá]lculos?\s+(ofensiv|defensiv)|offensive calcs|defensive calcs|sobreviv|debilit|\broll\b|\bko\b|80\s*%|surviv|faint)/i;
+  /**
+   * Un bloque pegado → [{ t, n, g }]: un cálculo por línea (viñetas fuera, líneas en blanco fuera). Una línea sin «vs» es
+   * el nombre del grupo de los cálculos que la siguen (p. ej. «Daño ofensivo con Aqua Jet»), salvo los encabezados de
+   * siempre («Cálculos defensivos», «Sobrevive…», «según el roll»), que lo cierran. «Título: cálculo» pone un título.
+   */
+  function parseCalcBlock(text) {
+    const L = String(text || '').split(/\r?\n/).map(x => x.replace(/^\s*(?:[*\-•·]+|\d+[.)])\s*/, '').trim()).filter(Boolean);
+    if (L.length === 1) { const o = calcLine(L[0]); return o.t ? [{ ...o, g: '' }] : []; }
+    const out = [];
+    let g = '';
+    for (const x of L) {
+      if (/\svs\.?\s/i.test(x)) { out.push({ ...calcLine(x), g }); continue; }
+      g = STD_HEAD.test(x) ? '' : x.replace(/[:.\s]+$/, '').slice(0, 60);
+    }
+    return out;
+  }
+  /**
+   * El texto de un cálculo con colores: tus datos, el ataque, los del rival y el resultado (`k` = off si atacas tú).
+   * Solo envuelve trozos del texto: lo que se lee sigue siendo el cálculo tal cual.
+   */
+  function calcHTML(t, k) {
+    t = String(t || '');
+    const m = t.match(/^(.*?)(\svs\.?\s)(.*?)(:\s.*)?$/i);
+    if (!m) return esc(t);
+    let pre = m[1], mvs = '';
+    const mv = calcMove(t);
+    if (mv) { const i = pre.toLowerCase().lastIndexOf(mv.toLowerCase()); if (i >= 0) { mvs = pre.slice(i); pre = pre.slice(0, i); } }
+    const a = k === 'off' ? 'cme' : 'cfoe', d = k === 'off' ? 'cfoe' : 'cme';
+    return `<span class="${a}">${esc(pre)}</span>${mvs ? `<b class="cmvn">${esc(mvs)}</b>` : ''}${esc(m[2])}<span class="${d}">${esc(m[3])}</span>${m[4] ? `<span class="cres">${esc(m[4])}</span>` : ''}`;
   }
   /** Los cálculos que guardaste en Mi PC para un Pokémon tuyo, en ofensivos y defensivos (sin repetir), y sus notas. */
   function myCalcs(PC, species) {
-    const id = toID(baseSpecies(species)), out = { off: [], def: [], notes: [] };
+    const id = toID(baseSpecies(species)), out = { off: [], def: [], notes: [], g: {} };
     for (const x of PC) {
       if ((x.side || 'me') !== 'me') continue;
       const s = parseSet(x.text);
       if (!s || s.bad || toID(baseSpecies(s.species)) !== id) continue;
       if (x.notes && String(x.notes).trim()) out.notes.push(String(x.notes).trim());
-      for (const c of x.calcs || []) { const k = calcRole(c, s.species, s), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); }
+      for (const c of x.calcs || []) { const k = calcRole(c, s.species, s), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); if (c.g) out.g[t] = c.g; }
     }
     return out;
   }
@@ -1137,7 +1168,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore,
+    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,

@@ -493,7 +493,7 @@ ${x.desc}` : head;
     const name = P.baseSpecies(me.species);
     const head = `<h4>${spr(me.species, 'xs')}<span>Tus cálculos de Mi PC</span> <span class="note">· <span class="nolang">${esc(name)}</span> <span>contra estos rivales</span></span></h4>`;
     if (!out.length) return `<div class="lvcalcs">${head}<p class="note">Ninguno guardado contra estos rivales. En la página Calculadora, «Cálculo a Mi PC» los guarda y luego salen aquí.</p></div>`;
-    return `<div class="lvcalcs">${head}${out.map(o => `<div class="lvcalc" title="${esc(o.foe)}">${spr(o.foe, 'sm')}<i class="lvk ${o.k}">${o.k === 'off' ? 'Ataca' : 'Recibe'}</i><span class="lvt">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${esc(o.c.t)}</span></span></div>`).join('')}</div>`;
+    return `<div class="lvcalcs">${head}${out.map(o => `<div class="lvcalc" title="${esc(o.foe)}">${spr(o.foe, 'sm')}<i class="lvk ${o.k}">${o.k === 'off' ? 'Ataca' : 'Recibe'}</i><span class="lvt">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(o.c.t, o.k)}</span></span></div>`).join('')}</div>`;
   }
   function render() {
     const el = root();
