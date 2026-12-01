@@ -645,9 +645,30 @@ const P = (() => {
       const s = parseSet(x.text);
       if (!s || s.bad || toID(baseSpecies(s.species)) !== id) continue;
       if (x.notes && String(x.notes).trim()) out.notes.push(String(x.notes).trim());
-      for (const c of x.calcs || []) { const k = calcRole(c, s.species); if (!out[k].includes(c.t)) out[k].push(c.t); }
+      for (const c of x.calcs || []) { const k = calcRole(c, s.species), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); }
     }
     return out;
+  }
+  /**
+   * Los cálculos guardados de un Pokémon tuyo (en una regulación) que nombran a alguno de los rivales (`foes`, especies base),
+   * sin repetir: [{ c, foe, k }] en el orden de los rivales y primero los ofensivos. Para la calculadora de Jugar.
+   */
+  function calcsVs(PC, species, foes, reg) {
+    const id = toID(baseSpecies(species)), seen = new Set(), out = [];
+    const rx = foes.map(f => [f, new RegExp(`(^|[^A-Za-z])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z]|$)`, 'i')]);
+    for (const x of PC || []) {
+      if ((x.side || 'me') !== 'me' || (reg && regOf(x) !== reg)) continue;
+      const s = parseSet(x.text);
+      if (!s || s.bad || toID(baseSpecies(s.species)) !== id) continue;
+      for (const c of x.calcs || []) {
+        if (seen.has(c.t)) continue;
+        const hit = rx.find(([, r]) => r.test(c.t));
+        if (!hit) continue;
+        seen.add(c.t);
+        out.push({ c, foe: hit[0], k: calcRole(c, s.species) });
+      }
+    }
+    return out.sort((a, b) => foes.indexOf(a.foe) - foes.indexOf(b.foe) || (a.k === b.k ? 0 : a.k === 'off' ? -1 : 1));
   }
   /* ---------- objetos: nombre en español, descripción, grupo e icono ---------- */
   const IDATA = Object.fromEntries((window.ITEMS_DATA || []).map(x => [toID(x.n), x]));
@@ -979,7 +1000,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs,
+    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,

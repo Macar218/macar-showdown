@@ -3,7 +3,10 @@
 /* global P, DB, api, $, $$, esc, spr, closeModal, VIEWS, show, Calc, SET, newId, I18N, Team, Sess, Undo */
 
 const PC = (() => {
-  const V = { tab: 'sets', q: '', side: '', box: '', sort: 'new', page: 0, tq: '', tmine: false, tpage: 0, T: null, U: null, sel: null, msg: '' };
+  /** Cálculos copiados (para pegarlos en otro Pokémon): se recuerdan aunque cierres la app. */
+  const clipGet = () => { try { const v = JSON.parse(localStorage.getItem('msCalcClip') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const clipSet = v => { try { localStorage.setItem('msCalcClip', JSON.stringify(v)); } catch (e) { /* nada */ } };
+  const V = { ck: new Set(), cname: null, tab: 'sets', q: '', side: '', box: '', sort: 'new', page: 0, tq: '', tmine: false, tpage: 0, T: null, U: null, sel: null, msg: '' };
   const PAGE = 30;
   /** Los sets de todos tus equipos se guardan solos en Mi PC (una caja por equipo, con su nombre) y se ponen al día. */
   async function syncSessions() {
@@ -109,9 +112,10 @@ const PC = (() => {
       <div class="mtmoves">${s.moves.map(m => P.moveTile(m)).join('')}</div>
       <h4 class="pch4">Notas</h4>
       <textarea id="pdNotes" class="pcnotesin" rows="6" placeholder="${foe ? 'Qué hizo en la partida, qué aguanta, cómo ganarle…' : 'Contra qué va bien, de dónde lo sacaste…'}">${esc(x.notes || '')}</textarea>
+      ${(() => { const n = (x.calcs || []).length, clip = clipGet(); return n || clip.length ? `<div class="pcclip">${n ? `<button class="btn sm" data-pcckall="1">${V.ck.size === n ? 'Quitar la selección' : 'Seleccionar todos'}</button><button class="btn sm${V.ck.size ? ' primary' : ''}" data-pccopy="1"${V.ck.size ? '' : ' disabled'} title="Para pegarlos en otro Pokémon">📋 <span>${V.ck.size === 1 ? 'Copiar 1 cálculo' : `Copiar ${V.ck.size} cálculos`}</span></button>` : ''}${clip.length ? `<button class="btn sm primary" data-pcpaste="1" title="${esc(clip.map(c => c.n || c.t).join('\n'))}">📥 <span>${clip.length === 1 ? 'Pegar 1 cálculo' : `Pegar ${clip.length} cálculos`}</span></button><button class="btn sm ibtn" data-pcclipx="1" title="Vaciar lo copiado">×</button>` : ''}</div>` : ''; })()}
       ${['off', 'def'].map(k => { const L = (x.calcs || []).map((c, i) => ({ c, i })).filter(o => P.calcRole(o.c, s.species) === k).reverse(); return `<h4 class="pch4 pcck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h4>
-      <div class="pccalcs">${L.length ? L.map(({ c, i }) => `<div class="pccalc"><span class="nolang">${esc(c.t)}</span><button class="dbtn" data-pcflip="${i}" title="${k === 'off' ? 'Pasarlo a defensivos' : 'Pasarlo a ofensivos'}">⇅</button><button class="dbtn" data-pcdel="${i}" title="Quitar">×</button></div>`).join('') : `<p class="note">${k === 'off' ? 'Ninguno. En la Calculadora, cuando este Pokémon ataca, «Cálculo a Mi PC» lo guarda aquí.' : 'Ninguno. En la Calculadora, cuando este Pokémon recibe el golpe, «Cálculo a Mi PC» lo guarda aquí.'}</p>`}</div>`; }).join('')}
-      <div class="row-btns"><input id="pdCalc" placeholder="Ej.: 32+ Atk Kingambit Kowtow Cleave vs. 0 HP / 0 Def: 45-54%" style="flex:1"><select id="pdCalcK" title="Dónde va"><option value="off">Cálculo ofensivo</option><option value="def">Cálculo defensivo</option></select><button class="btn sm" data-pcadd="1">Añadir</button></div>
+      <div class="pccalcs">${L.length ? L.map(({ c, i }) => `<div class="pccalc${V.ck.has(i) ? ' on' : ''}"><input type="checkbox" class="pcck1" data-pcck="${i}"${V.ck.has(i) ? ' checked' : ''} title="Seleccionar para copiar"><span class="pcct">${V.cname === i ? `<input id="pdCalcName" data-i="${i}" class="pcnamein" maxlength="80" value="${esc(c.n || '')}" placeholder="Título del cálculo">` : c.n ? `<b class="pcctn nolang">${esc(c.n)}</b>` : ''}<span class="nolang">${esc(c.t)}</span></span><button class="dbtn" data-pcname="${i}" title="${c.n ? 'Cambiar el título' : 'Ponerle un título'}">✎</button><button class="dbtn" data-pcflip="${i}" title="${k === 'off' ? 'Pasarlo a defensivos' : 'Pasarlo a ofensivos'}">⇅</button><button class="dbtn" data-pcdel="${i}" title="Quitar">×</button></div>`).join('') : `<p class="note">${k === 'off' ? 'Ninguno. En la Calculadora, cuando este Pokémon ataca, «Cálculo a Mi PC» lo guarda aquí.' : 'Ninguno. En la Calculadora, cuando este Pokémon recibe el golpe, «Cálculo a Mi PC» lo guarda aquí.'}</p>`}</div>`; }).join('')}
+      <div class="row-btns"><input id="pdCalcN" placeholder="Título (opcional)" maxlength="80" style="width:150px"><input id="pdCalc" placeholder="Ej.: 32+ Atk Kingambit Kowtow Cleave vs. 0 HP / 0 Def: 45-54%" style="flex:1"><select id="pdCalcK" title="Dónde va"><option value="off">Cálculo ofensivo</option><option value="def">Cálculo defensivo</option></select><button class="btn sm" data-pcadd="1">Añadir</button></div>
       <p class="note" id="pdMsg">${esc(V.msg)}</p>
       ${foe ? '' : `<h4 class="pch4">Añadir a un equipo</h4>
       <div class="pcteamsel" id="pcTeamSel"></div>
@@ -256,16 +260,29 @@ const PC = (() => {
     if (d.ptab) { V.tab = d.ptab; render(); }
     else if (d.tside != null) { V.tside = d.tside; render(); }
     else if (d.tmonx) { V.tmon = ''; render(); }
-    else if (d.psel) { V.sel = V.sel === d.psel ? null : d.psel; V.msg = ''; V.rename = false; render(); }
+    else if (d.psel) { V.sel = V.sel === d.psel ? null : d.psel; V.ck = new Set(); V.cname = null; V.msg = ''; V.rename = false; render(); }
     else if (d.pcside != null) { V.side = d.pcside; V.page = 0; render(); }
+    else if (d.pcname != null) { V.cname = V.cname === +d.pcname ? null : +d.pcname; render(); setTimeout(() => { const i = $('#pdCalcName'); if (i) i.focus(); }, 0); }
+    else if (d.pcck != null) { const i = +d.pcck; if (V.ck.has(i)) V.ck.delete(i); else V.ck.add(i); render(); }
+    else if (d.pcckall) { const x = find(V.sel), n = ((x && x.calcs) || []).length; V.ck = V.ck.size === n ? new Set() : new Set(Array.from({ length: n }, (_, i) => i)); render(); }
+    else if (d.pccopy) { const x = find(V.sel); if (!x) return; const L = (x.calcs || []).filter((c, i) => V.ck.has(i)).map(c => ({ t: c.t, k: c.k, n: c.n || '' })); clipSet(L); V.ck = new Set(); V.msg = L.length === 1 ? '1 cálculo copiado: pégalo en otro Pokémon con «Pegar».' : `${L.length} cálculos copiados: pégalos en otro Pokémon con «Pegar».`; render(); }
+    else if (d.pcclipx) { clipSet([]); render(); }
+    else if (d.pcpaste) {
+      const L = list.slice(), i = L.findIndex(x => x.id === V.sel), clip = clipGet();
+      if (i < 0 || !clip.length) return;
+      await Undo.snap('pc', 'Cálculos pegados');
+      const have = new Set((L[i].calcs || []).map(c => c.t)), add = clip.filter(c => !have.has(c.t)).map(c => ({ ...c, at: Date.now() }));
+      L[i] = { ...L[i], calcs: [...(L[i].calcs || []), ...add].slice(-80) }; await DB.set('pc', L);
+      V.msg = add.length ? (add.length === 1 ? '1 cálculo pegado.' : `${add.length} cálculos pegados.`) : 'Ya los tenía todos.'; render();
+    }
     else if (d.pcadd || d.pcdel != null || d.pcflip != null) {
       const L = list.slice(), i = L.findIndex(x => x.id === V.sel);
       if (i < 0) return;
       const calcs = (L[i].calcs || []).slice();
       const sp = (P.parseSet(L[i].text) || {}).species || '';
-      if (d.pcadd) { const v = $('#pdCalc').value.trim(); if (!v) return; calcs.push({ t: v.slice(0, 400), at: Date.now(), k: $('#pdCalcK').value === 'def' ? 'def' : 'off' }); }
+      if (d.pcadd) { const v = $('#pdCalc').value.trim(); if (!v) return; const n = ($('#pdCalcN') || {}).value || ''; calcs.push({ t: v.slice(0, 400), at: Date.now(), k: $('#pdCalcK').value === 'def' ? 'def' : 'off', ...(n.trim() ? { n: n.trim().slice(0, 80) } : {}) }); }
       else if (d.pcflip != null) { const c = calcs[+d.pcflip]; if (c) calcs[+d.pcflip] = { ...c, k: P.calcRole(c, sp) === 'off' ? 'def' : 'off' }; }
-      else calcs.splice(+d.pcdel, 1);
+      else { calcs.splice(+d.pcdel, 1); V.ck = new Set(); }
       L[i] = { ...L[i], calcs }; await DB.set('pc', L); render();
     }
     else if (d.pcbox != null) { const boxes = ['', ...[...new Set(list.map(x => x.box).filter(Boolean))].sort()]; V.box = boxes[+d.pcbox] ?? ''; V.page = 0; render(); }
@@ -323,11 +340,23 @@ const PC = (() => {
     await DB.set('pc', L);
   }
   el.addEventListener('dblclick', e => { if (e.target.closest('[data-pren]')) { V.rename = true; render().then(() => { const i = $('#pdName'); if (i) { i.focus(); i.select(); } }); } });
+  /** Título de un cálculo (vacío = sin título). */
+  async function saveCalcName(inp) {
+    const i = +inp.dataset.i, v = inp.value.trim().slice(0, 80);
+    V.cname = null;
+    const L = (await P.pcList()).slice(), j = L.findIndex(x => x.id === V.sel);
+    if (j < 0 || !L[j].calcs || !L[j].calcs[i]) { render(); return; }
+    const calcs = L[j].calcs.slice(), c = { ...calcs[i] };
+    if (v) c.n = v; else delete c.n;
+    calcs[i] = c; L[j] = { ...L[j], calcs }; await DB.set('pc', L); render();
+  }
   el.addEventListener('keydown', async e => {
+    if (e.target.id === 'pdCalcName') { if (e.key === 'Enter') { e.preventDefault(); await saveCalcName(e.target); } else if (e.key === 'Escape') { e.stopPropagation(); V.cname = null; render(); } return; }
     if (e.target.id !== 'pdName') return;
     if (e.key === 'Enter') { e.preventDefault(); V.rename = false; await Undo.snap('pc', 'Nombre cambiado'); await patchSel({ name: e.target.value.trim().slice(0, 80) }); render(); }
     else if (e.key === 'Escape') { e.stopPropagation(); V.rename = false; render(); }
   });
+  el.addEventListener('focusout', async e => { if (e.target.id === 'pdCalcName' && V.cname != null) await saveCalcName(e.target); });
   el.addEventListener('focusout', async e => { if (e.target.id === 'pdName' && V.rename) { V.rename = false; await Undo.snap('pc', 'Nombre cambiado'); await patchSel({ name: e.target.value.trim().slice(0, 80) }); render(); } });
   el.addEventListener('input', e => {
     if (e.target.id !== 'pdNotes') return;
@@ -336,6 +365,7 @@ const PC = (() => {
     V.nt = setTimeout(async () => { await patchSel({ notes: v.slice(0, 3000) }); const m = $('#pdMsg'); if (m) m.textContent = 'Notas guardadas.'; }, 600);
   });
   el.addEventListener('change', e => {
+    if (e.target.dataset && e.target.dataset.pcck != null) { const i = +e.target.dataset.pcck; if (e.target.checked) V.ck.add(i); else V.ck.delete(i); render(); return; }
     if (e.target.id === 'pdBox') { const v = e.target.value.trim().slice(0, 40); Undo.snap('pc', 'Caja cambiada').then(() => patchSel({ box: v })).then(render); return; }
     if (e.target.id === 'tMine') { V.tmine = e.target.checked; V.tpage = 0; render(); return; }
     if (e.target.id === 'tMon') { V.tmon = e.target.value; render(); return; }

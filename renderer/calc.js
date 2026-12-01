@@ -479,6 +479,22 @@ ${x.desc}` : head;
       ${srcSeg}`;
   }
 
+  /* ---------- Jugar: tus cálculos de Mi PC contra los rivales de esta partida ---------- */
+  let PCL = null;
+  function loadPC() { P.pcList().then(l => { PCL = l || []; if (LIVE) render(); }).catch(() => {}); }
+  /** Los cálculos guardados de tu Pokémon elegido (en la regulación actual) que nombran a alguno de los rivales del combate. */
+  function savedHTML() {
+    if (!LIVE || !S.battleId) return '';
+    if (!PCL) { loadPC(); PCL = []; return ''; }
+    const me = S.me[S.selMe];
+    const foes = [...new Set(S.foe.map(f => P.baseSpecies(f.species)).filter(Boolean))];
+    if (!me || !foes.length) return '';
+    const out = P.calcsVs(PCL, me.species, foes, P.regCur());
+    const name = P.baseSpecies(me.species);
+    const head = `<h4>${spr(me.species, 'xs')}<span>Tus cálculos de Mi PC</span> <span class="note">· <span class="nolang">${esc(name)}</span> <span>contra estos rivales</span></span></h4>`;
+    if (!out.length) return `<div class="lvcalcs">${head}<p class="note">Ninguno guardado contra estos rivales. En la página Calculadora, «Cálculo a Mi PC» los guarda y luego salen aquí.</p></div>`;
+    return `<div class="lvcalcs">${head}${out.map(o => `<div class="lvcalc" title="${esc(o.foe)}">${spr(o.foe, 'sm')}<i class="lvk ${o.k}">${o.k === 'off' ? 'Ataca' : 'Recibe'}</i><span class="lvt">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${esc(o.c.t)}</span></span></div>`).join('')}</div>`;
+  }
   function render() {
     const el = root();
     if (!el) return;
@@ -493,7 +509,7 @@ ${x.desc}` : head;
       <div class="ctabbody">${S.tab === 'multi' ? Multi.render(api_state()) : S.tab === 'tree' ? Multi.renderTree(api_state()) : `
         <div class="c2">
           <div class="c2top"><div class="c2arena">${arena()}${speedLine()}</div><div class="c2moves-col"><div class="sdres">${moveCol('me')}${moveCol('foe')}</div></div></div>
-          <div class="c2res">${mainResult()}</div>
+          <div class="c2res">${mainResult()}</div>${savedHTML()}
           <div class="c2panels"><div class="c2me">${pokePanel('me')}</div><div class="c2field">${fieldPanel()}</div><div class="c2foe">${pokePanel('foe')}</div></div>
         </div>`}</div>
       ${S.tab === 'dmg' ? '' : fieldBox()}
@@ -870,7 +886,7 @@ ${x.desc}` : head;
   async function reloadTeams() { TEAMS = await P.teams(); lastHash = ''; tick(true); }
 
   return {
-    init, tick: () => tick(true), render, load, reloadTeams, state: api_state,
+    init, tick: () => tick(true), render, load, reloadTeams, reloadPC: () => { PCL = null; if (LIVE) render(); }, state: api_state,
     setOpen(v) { const was = S.open; S.open = v; if (v && !was) { lastHash = ''; tick(true); } },
     /** Vienes de Equipo: «Tu equipo» pasa a ser el que tenías elegido allí (si ya lo era, no se toca nada). */
     followTeam(id) { if (LIVE || !id) return; followSet = false; if (S.meMode !== 'free' && S.teamMe === id) return; S.meMode = 'team'; S.teamMe = id; S.hide.me = []; S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); },
@@ -888,6 +904,7 @@ const Calc = {
   arena: CalcParts.arenaHTML,
   /** Los equipos han cambiado: las dos se ponen al día. */
   reloadTeams() { CalcLive.reloadTeams(); CalcStudy.reloadTeams(); CalcReplay.reloadTeams(); },
+  reloadPC() { CalcLive.reloadPC(); },
   /** Llevar sets a la calculadora de estudio. */
   load: (side, set) => CalcStudy.load(side, set),
   setTeams(me, foe) { if (me !== undefined) CalcLive.setTeams(me); CalcStudy.setTeams(me, foe); },
@@ -940,5 +957,5 @@ const Calc = {
   CalcStudy.init();
   CalcReplay.setOpen(false);
   CalcReplay.init();
-  DB.onChange(key => { if (key === 'equipos') Calc.reloadTeams(); });
+  DB.onChange(key => { if (key === 'equipos') Calc.reloadTeams(); if (key === 'pc') Calc.reloadPC(); });
 })();
