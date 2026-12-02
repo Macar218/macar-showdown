@@ -506,14 +506,28 @@ const MyTeam = (() => {
         ${c.notes.length ? `<h4>Notas en Mi PC</h4>${c.notes.map(t => `<p class="mtpcn">${esc(t).split('\n').join('<br>')}</p>`).join('')}` : ''}` : ''}
       ${String(team.notes || '').trim() ? `<h4>Notas del equipo</h4><p class="mtpcn">${esc(team.notes).split('\n').join('<br>')}</p>` : ''}`;
   }
+  /** Jugar: la hoja de equipo del rival en su pestaña (la que lee la Calculadora del combate). Marca los que ya han salido. */
+  function sheetPane() {
+    const el = $('#sheetSide');
+    if (!el || el.classList.contains('hide') || typeof CalcLive === 'undefined') return;
+    const st = CalcLive.state(), S = st.S, raw = S.sheetRaw || [], seen = S.foeSeen || [];
+    const base = s => P.toID(P.baseSpecies(P.calcSpecies(s) || s));
+    let h;
+    if (!st.live) h = '<div class="card mtempty"><b>Sin combate ahora.</b><span class="note">Cuando empiece un combate, aquí sale la hoja de equipo del rival: sus 6 con objeto, habilidad, naturaleza y movimientos.</span></div>';
+    else if (!raw.length) h = `<div class="card mtempty"><b>Este combate no tiene hoja de equipo.</b><span class="note">Lo que se sabe del rival está en la Calculadora.</span></div>${seen.length ? `<div class="tsdpicks">${seen.map(s => spr(s, 'sm')).join('')}</div>` : ''}`;
+    else h = `<div class="tsdhead"><b>Hoja de equipo del rival</b><span style="flex:1"></span><span class="note">${seen.length ? `<span>Han salido</span> ${raw.filter(m => seen.some(s => base(s) === base(m.species))).length} / ${raw.length}` : ''}</span></div><div class="shgrid">${raw.map(m => P.sheetCard(m, { abbr: true, played: seen.some(s => base(s) === base(m.species)) ? true : undefined })).join('')}</div>`;
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+  }
+  document.addEventListener('ms:livefoe', sheetPane);
   (() => {
-    const seg = $('#cpaneSeg'), tb = $('#teamSide'), cb = $('#calcBody');
+    const seg = $('#cpaneSeg'), tb = $('#teamSide'), cb = $('#calcBody'), sb = $('#sheetSide');
     if (!seg || !tb) return;
     const set = v => {
-      cb.classList.toggle('hide', v === 'team'); tb.classList.toggle('hide', v !== 'team');
+      cb.classList.toggle('hide', v !== 'calc'); tb.classList.toggle('hide', v !== 'team'); if (sb) sb.classList.toggle('hide', v !== 'sheet');
       seg.querySelectorAll('[data-cpane]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cpane === v)));
       try { localStorage.setItem('msCalcPane', v); } catch (e) { /* nada */ }
       if (v === 'team') side();
+      if (v === 'sheet') sheetPane();
     };
     seg.addEventListener('click', e => { const b = e.target.closest('[data-cpane]'); if (b) set(b.dataset.cpane); });
     tb.addEventListener('click', async e => {
@@ -521,7 +535,7 @@ const MyTeam = (() => {
       if (b.dataset.tsdsel != null) { SV.sel = +b.dataset.tsdsel; side(); } else if (b.dataset.tsdopen) { const team = SET.teamId && await P.teamById(SET.teamId); if (team) { Team.select(team.id, SV.sel); show('equipo'); } }
     });
     let v = 'calc';
-    try { v = localStorage.getItem('msCalcPane') === 'team' ? 'team' : 'calc'; } catch (e) { /* nada */ }
+    try { const x = localStorage.getItem('msCalcPane'); v = x === 'team' || x === 'sheet' ? x : 'calc'; } catch (e) { /* nada */ }
     window.addEventListener('load', () => set(v));
     DB.onChange(k => { if (k === 'pc' || k === 'equipos') side(); });
   })();
@@ -529,5 +543,5 @@ const MyTeam = (() => {
   VIEWS.miequipo = () => { V.msg = ''; render(); };
   // Lo que escribes en «Grupo» se queda aunque la caja se repinte (hasta que cambias de Pokémon).
   $('#v-equipo').addEventListener('input', e => { if (e.target.id === 'mtcPN') V.cbg = e.target.value; });
-  return { render, side, calcBox, speedBox, spdView, spdDoc, spdMe, assignCalcs, fixForms, openCalc, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
+  return { render, side, calcBox, speedBox, spdView, spdDoc, spdMe, assignCalcs, fixForms, openCalc, sheetPane, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
 })();

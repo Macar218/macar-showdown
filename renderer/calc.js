@@ -193,6 +193,7 @@ ${x.desc}` : head;
     S.format = b.format; S.turn = b.turn; S.spectator = b.spectator;
     const sheet = b.foe && b.foe.sheet ? P.unpackSheet(b.foe.sheet) : [];
     S.sheet = sheet.length > 0;
+    S.sheetRaw = sheet; S.foeSeen = (b.foe ? b.foe.team : []).map(p => P.calcSpecies(p.species)).filter(Boolean);
     const sheetMe = b.me && b.me.sheet ? P.unpackSheet(b.me.sheet) : [];
     S.me = withEdits('me', (b.me ? b.me.team : []).map(p => fromLiveMine(p, sheetMe)).filter(Boolean));
     const foes = (b.foe ? b.foe.team : []).map(p => fromLiveFoe(p, sheet)).filter(Boolean);
@@ -224,7 +225,7 @@ ${x.desc}` : head;
     if (!freeMe() && TEAMS.length && !S.teamMe && typeof SET !== 'undefined' && SET.teamId && teamById(SET.teamId)) S.teamMe = SET.teamId;
     if (!LIVE && TEAMS.length && S.teamFoe && !teamById(S.teamFoe)) S.teamFoe = '';
     if (LIVE && S.battleId) { S.edits = { me: {}, foe: {} }; S.selMove = null; S.field = P.blankField(); }
-    S.battleId = null; S.format = ''; S.turn = 0; S.spectator = false; S.sheet = false;
+    S.battleId = null; S.format = ''; S.turn = 0; S.spectator = false; S.sheet = false; S.sheetRaw = []; S.foeSeen = [];
     const fromTeam = (id, extra, side) => { const t = teamById(id); const hid = LIVE ? [] : S.hide[side] || []; return [...(t ? P.parseTeam(t.text).sets.filter(m => !hid.includes(m.species)) : []), ...extra.map(x => ({ ...x }))]; };
     S.me = withEdits('me', fromTeam(freeMe() ? '' : S.teamMe, LIVE ? [] : man('me'), 'me').map(m => ({ ...m, src: m.src === 'pegado' ? 'equipo' : m.src })));
     // En Jugar, sin combate no hay rival: los del combate se van al terminar.
@@ -862,6 +863,8 @@ ${x.desc}` : head;
       if (!force && hash === lastHash) return;
       lastHash = hash;
       if (b && (b.me || b.foe)) applyLive(b); else applyManual();
+      // La pestaña «Hoja del rival» de Jugar se pone al día con el combate.
+      if (LIVE && !cfg.source) document.dispatchEvent(new CustomEvent('ms:livefoe'));
       // No repintar mientras escribes en el panel.
       const a = document.activeElement;
       if (!force && a && root().contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return;

@@ -2986,6 +2986,8 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .cpaneseg{flex:none;margin:10px 12px 0;align-self:flex-start}
 .cpaneseg button[aria-pressed=true]{background:var(--accent-soft);color:var(--ink)}
 .teamside{gap:8px}
+.sheetside{gap:8px}
+.sheetside .shgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .tsdhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tsdpicks{display:flex;gap:4px;flex-wrap:wrap}
 .tsdpk{background:var(--shell);border:1px solid var(--line);border-radius:8px;padding:2px 4px;cursor:pointer;line-height:0}
