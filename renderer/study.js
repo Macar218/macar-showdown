@@ -20,7 +20,7 @@ const Study = (() => {
   const pct = x => `${Math.round(x)}%`;
 
   /** La forma con la que juega (Mega si lleva su piedra) y su habilidad. */
-  const formOf = m => { const sp = P.megaOf(m); return { sp, ab: sp !== m.species ? (P.abilitiesOf(sp)[0] || m.ability) : m.ability }; };
+  const formOf = m => ({ sp: P.megaOf(m), ab: P.megaAbility(m) });
   const spe = (m, side) => { try { return P.speed(m, P.blankField(), side) || 0; } catch (e) { return 0; } };
 
   /* ---------- fuerza propia ---------- */

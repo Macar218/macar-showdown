@@ -100,7 +100,7 @@ const P = (() => {
       if (!m || !m.species) continue;
       const sp = m.item ? megaOf(m) : m.species, s = spOf(sp);
       const set = S && s ? S[toID(s.name)] || S[toID(baseSpecies(s.name))] : null;
-      const abs = sp !== m.species ? abilitiesOf(sp).slice(0, 1) : m.ability ? [m.ability] : set && set.a && set.a[0] ? [set.a[0][0]] : abilitiesOf(sp).slice(0, 1);
+      const abs = m.item && m.ability && megaAbility(m) !== m.ability ? [megaAbility(m)] : sp !== m.species ? abilitiesOf(sp).slice(0, 1) : m.ability ? [m.ability] : set && set.a && set.a[0] ? [set.a[0][0]] : abilitiesOf(sp).slice(0, 1);
       for (const a of abs) if (AB[toID(a)]) tags.add(AB[toID(a)]);
       const mvs = m.moves && m.moves.some(Boolean) ? m.moves : set && set.m ? set.m.filter(y => y[1] >= 30).map(y => y[0]) : [];
       for (const v of mvs) if (MV[toID(v)]) tags.add(MV[toID(v)]);
@@ -230,11 +230,19 @@ const P = (() => {
     const base = baseSpecies(m.species);
     return st[m.species] || st[base] || m.species;
   }
+  /**
+   * La habilidad con la que juega: con su megapiedra, la de la Mega. También si el set ya pone la forma Mega
+   * («Floette-Mega @ Floettite» con «Ability: Flower Veil» juega con Fairy Aura).
+   */
+  function megaAbility(m) {
+    const sp = megaOf(m), stone = m.item && calc.MEGA_STONES && calc.MEGA_STONES[m.item];
+    return (sp !== m.species || (stone && /-Mega(-[XY])?$/.test(sp))) ? (abilitiesOf(sp)[0] || m.ability) : m.ability;
+  }
   function mkPoke(m) {
     const evs = {}, boosts = {};
     STATS.forEach((s, i) => { evs[s] = (m.sp && m.sp[i]) || 0; if (i) boosts[s] = (m.boosts && m.boosts[s]) || 0; });
     const sp = m.noMega ? m.species : megaOf(m);
-    const megaAb = sp !== m.species ? (abilitiesOf(sp)[0] || undefined) : undefined;
+    const megaAb = !m.noMega && megaAbility(m) !== m.ability ? megaAbility(m) : undefined;
     const pk = new calc.Pokemon(G, sp, {
       level: 50, nature: m.nature || 'Hardy', ability: megaAb || m.ability || undefined, item: m.item || undefined,
       evs, boosts, status: m.status || '', abilityOn: !!m.abilityOn
@@ -332,7 +340,7 @@ const P = (() => {
   function autoField(mons) {
     const by = mons.filter(Boolean).map(m => ({ m, s: speed({ ...m, boosts: {} }, null, 'me') })).sort((a, b) => b.s - a.s);
     let weather = '', terrain = '';
-    for (const { m } of by) { if (WEATHER_AB[m.ability]) weather = WEATHER_AB[m.ability]; if (TERRAIN_AB[m.ability]) terrain = TERRAIN_AB[m.ability]; }
+    for (const { m } of by) { const ab = megaAbility(m); if (WEATHER_AB[ab]) weather = WEATHER_AB[ab]; if (TERRAIN_AB[ab]) terrain = TERRAIN_AB[ab]; }
     return { weather, terrain };
   }
 
@@ -786,6 +794,72 @@ const P = (() => {
     return '';
   }
   /**
+   * Un cálculo guardado → lo necesario para verlo en la Calculadora: { me, foe, att ('me' | 'foe'), move, field }.
+   * `mine` = tu set (de tu equipo); el rival sale del texto (reparto, naturaleza, objeto, habilidad y subidas) y, si
+   * hay datos de uso, sus ataques más usados. `k` = off/def (si no se sabe, lo decide el texto). Nada se inventa: lo
+   * que el texto no dice se queda como en un Pokémon nuevo. null si no es un cálculo.
+   */
+  function calcSets(t, k, mine, U) {
+    const mm = String(t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
+    if (!mm || !mine || !mine.species) return null;
+    k = k === 'off' || k === 'def' ? k : calcSide(t, mine.species, 'off', mine);
+    const rest = mm[2], field = blankField();
+    const w = rest.match(/\bin (Harsh Sunshine|Heavy Rain|Sun|Rain|Sand|Snow|Hail)\b/i);
+    if (w) field.weather = (WEATHERS.find(x => x[0].toLowerCase() === w[1].toLowerCase()) || [w[1] === 'Hail' ? 'Snow' : ''])[0];
+    const te = rest.match(/\b(Electric|Grassy|Psychic|Misty) Terrain\b/i);
+    if (te) field.terrain = te[1][0].toUpperCase() + te[1].slice(1).toLowerCase();
+    const att = k === 'off' ? 'me' : 'foe', dfs = att === 'me' ? 'foe' : 'me';
+    if (/critical hit/i.test(t)) field.crit = true;
+    if (/Reflect/i.test(rest)) field[dfs].ref = true;
+    if (/Light Screen/i.test(rest)) field[dfs].ls = true;
+    if (/Aurora Veil/i.test(rest)) field[dfs].veil = true;
+    if (/Friend Guard/i.test(rest)) field[dfs].fg = true;
+    if (/Helping Hand/i.test(t)) field[att].hh = true;
+    const aSeg = mm[1], dSeg = rest.replace(/\s(in|through|with|on|after|behind)\s.*$/i, '');
+    const move = calcMove(t);
+    /** Un lado del texto: subida, reparto y lo que va delante del nombre (objeto y habilidad). */
+    const sideOf = (seg, species) => {
+      const bo = seg.match(/^\s*([+-]\d)\s/);
+      const sp = spreadOf(seg);
+      let s = seg.replace(/^\s*[+-]\d\s/, '').replace(/\([^)]*\)/g, ' ').replace(/(?:^|\s|\/)\d+[+-]?\s+(?:HP|Atk|Def|SpA|SpD|Spe)\b/g, ' ').replace(/\s\/\s/g, ' ');
+      const re = nameRe(species), at = re ? s.search(re) : -1;
+      const words = (at >= 0 ? s.slice(0, at) : s).trim().split(/\s+/).filter(Boolean);
+      let item = '', ability = '';
+      for (let i = 0; i < words.length;) {
+        let hit = 0;
+        for (let n = Math.min(3, words.length - i); n >= 1 && !hit; n--) {
+          const ph = words.slice(i, i + n).join(' '), id = toID(ph);
+          if (!item && G.items.get(id)) { item = G.items.get(id).name; hit = n; } else if (!ability && G.abilities.get(id)) { ability = G.abilities.get(id).name; hit = n; }
+        }
+        i += hit || 1;
+      }
+      return { boost: bo ? +bo[1] : 0, sp, item, ability };
+    };
+    const foeSp = calcFoe(t, k);
+    if (!foeSp) return null;
+    const me = clone(mine), mySide = sideOf(att === 'me' ? aSeg : dSeg, mine.species);
+    const fs = sideOf(att === 'me' ? dSeg : aSeg, foeSp);
+    const u = usageSet(U, foeSp), foe = blankMon(foeSp);
+    if (u) foe.moves = u.moves.slice();
+    foe.item = fs.item; if (fs.ability) foe.ability = fs.ability;
+    STATS.forEach((st, i) => { const key = Object.keys(SKEY).find(x => SKEY[x] === st); if (fs.sp[key]) foe.sp[i] = Math.min(SP_MAX, fs.sp[key].v); });
+    const plus = Object.keys(fs.sp).find(x => fs.sp[x].s === '+'), minus = Object.keys(fs.sp).find(x => fs.sp[x].s === '-');
+    if (plus || minus) {
+      const p = plus ? SKEY[plus] : '', q = minus ? SKEY[minus] : '';
+      const shown = Object.keys(fs.sp).map(x => SKEY[x]);
+      const n = NATURES.find(x => x.plus !== x.minus && (!p || x.plus === p) && (!q || x.minus === q) && (q || !shown.includes(x.minus)) && (p || !shown.includes(x.plus)));
+      if (n) foe.nature = n.name;
+    }
+    if (att === 'foe' && move && !foe.moves.includes(move)) foe.moves = [move, ...foe.moves.filter(Boolean)].slice(0, 4);
+    while (foe.moves.length < 4) foe.moves.push('');
+    // La subida va a la stat que sale en el texto (la del ataque o la de la defensa).
+    const boostOf = (x, side) => { if (!x.boost) return {}; const st = Object.keys(x.sp).map(y => SKEY[y]).find(y => y !== 'hp') || (side === 'att' ? ((moveOf(move) || {}).category === 'Special' ? 'spa' : 'atk') : ((moveOf(move) || {}).category === 'Special' ? 'spd' : 'def')); return { [st]: x.boost }; };
+    me.boosts = boostOf(mySide, att === 'me' ? 'att' : 'def'); me.hp = 100;
+    foe.boosts = boostOf(fs, att === 'foe' ? 'att' : 'def'); foe.hp = 100; foe.src = 'manual';
+    if (att === 'me' && move && !me.moves.includes(move)) me.moves = [move, ...me.moves.filter(Boolean)].slice(0, 4);
+    return { me, foe, att, move, field };
+  }
+  /**
    * Los cálculos de una sección por grupos de KO (bien en el 80 %+ → según el roll → mal → otros): [{ b, label, L, mv }].
    * Los que pusiste en un grupo tuyo (`c.g`, p. ej. «Daño con Aqua Jet») van después, cada grupo con su nombre en `mv`
    * (en el primero de sus grupos de KO). Nada de grupos automáticos por ataque.
@@ -1196,7 +1270,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, calcHas, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
+    megaAbility, pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, calcHas, calcSets, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,

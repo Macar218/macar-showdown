@@ -884,9 +884,48 @@ ${x.desc}` : head;
     addManual(side, { ...P.blankMon(set.species), ...P.clone(set), src: set.src || 'pc', hp: 100, boosts: {} });
   }
   async function reloadTeams() { TEAMS = await P.teams(); lastHash = ''; tick(true); }
+  /**
+   * Un cálculo guardado, abierto para analizarlo: tu Pokémon (de tu equipo `teamId` o, con «Los que tú elijas», añadido),
+   * el rival como dice el texto, los dos en el campo, el ataque elegido y el campo del cálculo. o: { t, k, mine, teamId }.
+   */
+  async function fromCalc(o) {
+    if (LIVE) return false;
+    const r = P.calcSets(o.t, o.k, o.mine, await P.usage().catch(() => null));
+    if (!r) return false;
+    TEAMS = await P.teams();
+    const base = s => toID(P.baseSpecies(s));
+    if (o.teamId && teamById(o.teamId)) {
+      S.meMode = 'team';
+      if (S.teamMe !== o.teamId) { S.teamMe = o.teamId; S.hide.me = []; S.edits.me = {}; S.manual.tme = []; }
+      followSet = false;
+      S.hide.me = S.hide.me.filter(x => base(x) !== base(r.me.species));
+      S.edits.me[r.me.species] = { ...(S.edits.me[r.me.species] || {}), boosts: r.me.boosts, hp: 100 };
+    } else {
+      const k = man('me').findIndex(x => base(x.species) === base(r.me.species));
+      if (k >= 0) man('me').splice(k, 1);
+      man('me').push({ ...r.me, src: r.me.src || 'equipo' });
+    }
+    const kf = S.manual.foe.findIndex(x => base(x.species) === base(r.foe.species));
+    if (kf >= 0) S.manual.foe.splice(kf, 1);
+    S.manual.foe.push(r.foe);
+    delete S.edits.foe[r.foe.species];
+    S.hide.foe = (S.hide.foe || []).filter(x => base(x) !== base(r.foe.species));
+    S.field = { ...r.field, userWT: true };
+    S.meActive = []; S.foeActive = [];
+    applyManual();
+    const im = Math.max(0, S.me.findIndex(x => base(x.species) === base(r.me.species))), jf = Math.max(0, S.foe.findIndex(x => base(x.species) === base(r.foe.species)));
+    S.selMe = im; S.selFoe = jf;
+    S.meActive = [im, ...S.meActive.filter(i => i !== im)].slice(0, 2);
+    S.foeActive = [jf, ...S.foeActive.filter(i => i !== jf)].slice(0, 2);
+    S.field.userWT = true; Object.assign(S.field, r.field, { userWT: true });
+    S.selMove = r.move ? [r.att, r.move] : null;
+    S.tab = 'dmg';
+    persist(); lastHash = 'fromcalc'; render();
+    return true;
+  }
 
   return {
-    init, tick: () => tick(true), render, load, reloadTeams, reloadPC: () => { PCL = null; if (LIVE) render(); }, state: api_state,
+    init, tick: () => tick(true), render, load, reloadTeams, fromCalc, reloadPC: () => { PCL = null; if (LIVE) render(); }, state: api_state,
     setOpen(v) { const was = S.open; S.open = v; if (v && !was) { lastHash = ''; tick(true); } },
     /** Vienes de Equipo: «Tu equipo» pasa a ser el que tenías elegido allí (si ya lo era, no se toca nada). */
     followTeam(id) { if (LIVE || !id) return; followSet = false; if (S.meMode !== 'free' && S.teamMe === id) return; S.meMode = 'team'; S.teamMe = id; S.hide.me = []; S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); },
@@ -907,6 +946,8 @@ const Calc = {
   reloadPC() { CalcLive.reloadPC(); },
   /** Llevar sets a la calculadora de estudio. */
   load: (side, set) => CalcStudy.load(side, set),
+  /** Un cálculo guardado, abierto en la Calculadora para analizarlo. */
+  fromCalc: o => CalcStudy.fromCalc(o),
   setTeams(me, foe) { if (me !== undefined) CalcLive.setTeams(me); CalcStudy.setTeams(me, foe); },
   showRivals: sets => CalcStudy.showRivals(sets),
   state: () => CalcStudy.state()

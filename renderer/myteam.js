@@ -29,6 +29,22 @@ const MyTeam = (() => {
     await DB.set('pc', L);
     return true;
   }
+  /**
+   * Un cálculo de Mi PC a la Calculadora (botón 🧮 de cada cálculo): tu Pokémon como está en tu equipo (el de su caja o,
+   * si no, el que juegas), el rival como dice el texto, el ataque y el campo.
+   */
+  async function openCalc(ref) {
+    const [pid, i] = String(ref).split('|'), x = (await P.pcList()).find(y => y.id === pid), c = x && (x.calcs || [])[+i];
+    const s = c && P.parseSet(x.text);
+    if (!s || s.bad) return false;
+    const same = t => t && P.parseTeam(t.text).sets.find(m => P.toID(P.baseSpecies(m.species)) === P.toID(P.baseSpecies(s.species)));
+    let mine = s, teamId = '';
+    for (const tid of [String(x.auto || '').split('|')[0], SET.teamId]) { const t = tid && await P.teamById(tid), m = same(t); if (m) { mine = m; teamId = t.id; break; } }
+    // Primero la página (al venir de Equipo, la Calculadora sigue a ese equipo) y luego el cálculo encima.
+    show('calc');
+    return Calc.fromCalc({ t: c.t, k: P.calcRole(c, s.species, s), mine, teamId });
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-calcgo]'); if (b) { e.stopPropagation(); openCalc(b.dataset.calcgo); } }, true);
   /** El set de Mi PC donde van los cálculos nuevos de este Pokémon: la caja de tu equipo (si no está, se crea). */
   async function pcFor(team, m) {
     const L = (await P.pcList()).slice(), key = `${team.id}|${P.toID(m.species)}`, id = P.toID(P.baseSpecies(m.species));
@@ -139,7 +155,7 @@ const MyTeam = (() => {
   function calcLists(PC, m, edit) {
     const all = calcsOf(PC, m.species);
     const form = o => `<div class="mtcform"><input id="mtcG" maxlength="60" placeholder="Grupo (opcional)" value="${esc(o.c.g || '')}" title="Un grupo tuyo, p. ej. «Daño con Aqua Jet»; vacío = en los grupos de KO"><input id="mtcN" maxlength="80" placeholder="Título (opcional)" value="${esc(o.c.n || '')}"><input id="mtcT" maxlength="400" value="${esc(o.c.t)}"><button class="btn sm primary" data-mtcsave="${o.id}:${o.i}">Guardar</button><button class="btn sm" data-mtccancel="1">Cancelar</button></div>`;
-    const row = (o, b) => (edit && V.ed === `${o.id}:${o.i}` ? form(o) : `<div class="mtcrow cb-${P.calcBand(o.c.t, o.k) || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(o.c.t, o.k)}</span></span>${edit ? `<button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el cálculo, su grupo o su título">✎</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button>` : ''}</div>`);
+    const row = (o, b) => (edit && V.ed === `${o.id}:${o.i}` ? form(o) : `<div class="mtcrow cb-${P.calcBand(o.c.t, o.k) || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(o.c.t, o.k)}</span></span><button class="dbtn calcgo" data-calcgo="${o.id}|${o.i}" title="Abrirlo en la Calculadora para analizarlo">🧮</button>${edit ? `<button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el cálculo, su grupo o su título">✎</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button>` : ''}</div>`);
     const list = k => { const L = all.filter(o => o.k === k); return `<div class="mtcsec"><h3 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h3>${L.length ? `<div class="mtcl">${P.calcBands(L, k).map(g => `${P.groupHead(g)}${P.bandHead(g)}${g.L.map(o => row(o, g.b)).join('')}`).join('')}</div>` : `<p class="note">${edit ? 'Ninguno todavía.' : k === 'off' ? 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».' : 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».'}</p>`}</div>`; };
     const LG = typeof I18N !== 'undefined' && I18N.lang === 'en' ? ['Your Pokémon', 'Move', 'Opponent', 'Result'] : ['Tu Pokémon', 'Ataque', 'Rival', 'Resultado'];
     return `${all.length ? `<div class="calclegend nolang"><span class="cme">${LG[0]}</span><span class="cmvn">${LG[1]}</span><span class="cfoe">${LG[2]}</span><span class="cres">${LG[3]}</span></div>` : ''}<div class="mtcsecs${edit ? '' : ' ro'}">${list('off')}${list('def')}</div>`;
@@ -236,7 +252,7 @@ const MyTeam = (() => {
     const tr = who(x => mv(x).includes('Trick Room'));
     if (tr.length) out.push({ k: 'tr', lbl: 'Trick Room', v: base, src: tr.join(', '), tip: L('cuanto más lento, antes', 'slower moves first') });
     mv(m).filter(x => SPD_UP[x]).forEach(x => { const b = SPD_UP[x]; out.push({ k: 'up', lbl: `+${b} ${x}`, v: P.speed({ ...m, boosts: { spe: b } }, null, 'me') }); out.push({ k: 'up', lbl: `+${b} ${x} + Tailwind`, v: P.speed({ ...m, boosts: { spe: b } }, null, 'me') * 2 }); });
-    const msp = P.megaOf(m), ab = msp !== m.species ? (P.abilitiesOf(msp)[0] || m.ability) : m.ability, A = SPD_AB[ab];
+    const ab = P.megaAbility(m), A = SPD_AB[ab];
     if (A) {
       const v = P.speed({ ...m, boosts: {} }, A[0] ? { weather: A[0] } : { terrain: 'Electric' }, 'me');
       out.push({ k: 'ab', lbl: `${ab} (${L(A[3], A[4])})`, v, src: who(x => A[1].includes(x.ability) || A[2].some(z => mv(x).includes(z))).join(', ') });
@@ -513,5 +529,5 @@ const MyTeam = (() => {
   VIEWS.miequipo = () => { V.msg = ''; render(); };
   // Lo que escribes en «Grupo» se queda aunque la caja se repinte (hasta que cambias de Pokémon).
   $('#v-equipo').addEventListener('input', e => { if (e.target.id === 'mtcPN') V.cbg = e.target.value; });
-  return { render, side, calcBox, speedBox, spdView, spdDoc, spdMe, assignCalcs, fixForms, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
+  return { render, side, calcBox, speedBox, spdView, spdDoc, spdMe, assignCalcs, fixForms, openCalc, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
 })();
