@@ -3122,3 +3122,47 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .tbedhead .tbedbtns{flex-basis:100%;margin:0}
 .tbedhead>.note{flex-basis:100%}
 .spdcalc #spdVal[hidden]{display:none}
+/* 0.34.14: Temporada con la regulación arriba (objetivos marcados, tiempos), todas en breve y resumen de la semana en el Calendario */
+.hmreghero{border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 9%,#0f2257),#0b1a46);margin-bottom:12px}
+.hmreghero.st-past{border-color:var(--line)}
+.hmrhtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hmrhtop h2{margin:0}
+.hmrhname{display:flex;flex-direction:column;gap:1px;min-width:0}
+.hmrhname small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:700}
+.hmrhname h2{font-family:var(--display);font-size:30px;line-height:1.05}
+.hmversel{flex-direction:row;align-items:center;gap:6px}
+.hmrst{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap;background:var(--shell);color:var(--muted)}
+.hmrst.now{background:color-mix(in srgb,var(--good) 22%,transparent);color:var(--good)}.hmrst.future{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--accent)}
+.hmrtime{display:flex;align-items:center;gap:10px;margin:10px 0 2px}.hmrtime .hmprogbar{flex:1}
+.hmrhgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px;margin-top:12px}
+.hmrhgrid h3{margin:0 0 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.hmrgc{font-family:var(--display);font-size:18px;letter-spacing:0;color:var(--ink)}.hmrgc.ok{color:var(--good)}.hmrgc.ko{color:var(--bad)}
+.hmrgoals{display:flex;flex-direction:column;gap:6px}
+.hmrg{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);border-left:4px solid var(--muted);background:var(--shell);font-size:14px}
+.hmrg>span:not(.seg){flex:1;min-width:0;overflow-wrap:anywhere}
+.hmrg>i{font-style:normal;font-weight:800;width:16px;text-align:center;color:var(--muted)}
+.hmrg.ok{border-left-color:var(--good)}.hmrg.ok>i{color:var(--good)}
+.hmrg.ko{border-left-color:var(--bad)}.hmrg.ko>i{color:var(--bad)}
+.hmrg .seg button{padding:3px 9px}
+.hmrgoals.sm .hmrg{padding:4px 8px;font-size:12.5px;border-left-width:3px}
+.hmrbigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-bottom:8px}
+.hmrbig{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:10px;background:var(--shell);border:1px solid var(--line)}
+.hmrbig b{font-family:var(--display);font-size:22px;white-space:nowrap}.hmrbig span{font-size:11.5px;color:var(--muted);font-weight:600}
+.hmrbig.good b{color:var(--good)}.hmrbig.warn b{color:var(--warn)}.hmrbig.bad b{color:var(--bad)}
+.hmfh2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;align-self:center}
+.hmregall{margin-bottom:12px}
+.hmregminis{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:10px;margin-top:10px}
+.hmregmini2{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);border-top:3px solid var(--muted);background:var(--shell);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.hmregmini2:hover{border-color:var(--accent)}
+.hmregmini2.st-now{border-top-color:var(--good)}.hmregmini2.st-future{border-top-color:var(--accent)}
+.hmrmhead{display:flex;align-items:center;gap:8px}.hmrmhead b{font-family:var(--display);font-size:18px;flex:1;min-width:0}
+.hmrmnums{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}.hmrmnums b{color:var(--ink)}
+.rfgoal{display:flex;align-items:center;gap:6px;margin-bottom:6px}.rfgoal input{flex:1;min-width:0}
+.rfgoal[data-ok="1"] input{border-color:var(--good)}.rfgoal[data-ok="0"] input{border-color:var(--bad)}
+.hmwk.sel{outline:2px solid var(--accent);outline-offset:1px}
+.hmwksum{margin-top:12px;border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.hmwsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0}
+.hmwsgrid .hmws{padding:8px 10px;border-radius:10px;background:var(--shell);border:1px solid var(--line)}
+.hmwsgrid .hmws.good b{color:var(--good)}.hmwsgrid .hmws.bad b{color:var(--bad)}
+.hmwksum .hmprogbar{margin:4px 0 8px}
+.hmwsgoals{margin-top:10px;display:flex;flex-direction:column;gap:6px}.hmwsgoals h3{margin:0 0 2px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}

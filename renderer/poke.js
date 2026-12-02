@@ -671,9 +671,14 @@ const P = (() => {
    * reparto se parece más al de tu `set`; si no se puede saber, `fallback`.
    */
   function calcSide(t, species, fallback = 'off', set) {
-    const b = baseSpecies(species || '').toLowerCase(), m = String(t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
-    if (!b || !m) return fallback;
-    const at = m[1].toLowerCase().includes(b), df = m[2].toLowerCase().includes(b);
+    const m = String(t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
+    if (!species || !m) return fallback;
+    // Su nombre en cualquier forma: «Floette-Mega» (base del motor «Floette-Eternal»), «Mega Floette», «Charizard-Mega-Y»…
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const names = [...new Set([species, baseSpecies(species), String(species).split('-')[0], String(baseSpecies(species)).split('-')[0]].map(x => String(x || '').trim().toLowerCase()).filter(x => x.length >= 3))];
+    const re = new RegExp(`(^|[^a-z0-9])(${names.map(esc).join('|')})(?![a-z0-9])`, 'i');
+    if (!names.length) return fallback;
+    const at = re.test(m[1]), df = re.test(m[2]);
     if (at !== df) return at ? 'off' : 'def';
     if (at && set && set.sp) { const a = spreadScore(spreadOf(m[1]), set), d = spreadScore(spreadOf(m[2]), set); if (a !== d) return a > d ? 'off' : 'def'; }
     return fallback;

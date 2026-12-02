@@ -200,7 +200,7 @@ const Home = (() => {
         ${wk.want ? `<p class="hmwant"><small>Lo que quieres hacer</small> <span class="nolang">${esc(wk.want)}</span></p>` : ''}
         <div class="row-btns"><button class="btn sm primary" data-hmtab="semana">${planned ? 'Ver la semana' : 'Planear la semana'}</button><button class="btn sm" data-hmtab="cal">Calendario</button></div></div>
       ${focusHTML(fo, wk)}
-      ${reg ? `<div class="card hmcard hmregmini"><h2>Regulación</h2><b class="nolang">${esc(reg.name)}</b><span class="note">${esc(fd(reg.start, { day: 'numeric', month: 'short' }))}${reg.end ? ` – ${esc(fd(reg.end, { day: 'numeric', month: 'short' }))}` : ''}</span>${reg.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(reg.goal)}</span></p>` : ''}<div class="row-btns"><button class="btn sm" data-hmtab="temp">Temporada</button></div></div>` : ''}
+      ${reg ? `<div class="card hmcard hmregmini"><h2>Regulación</h2><b class="nolang">${esc(reg.name)}</b><span class="note">${esc(fd(reg.start, { day: 'numeric', month: 'short' }))}${reg.end ? ` – ${esc(fd(reg.end, { day: 'numeric', month: 'short' }))}` : ''}</span>${Season.goalsSum(reg).n ? `<p class="hmgoal"><small>Objetivos</small> ${goalsCount(reg)}</p>${goalsBox(reg, true)}` : ''}<div class="row-btns"><button class="btn sm" data-hmtab="temp">Temporada</button></div></div>` : ''}
     </div>
     ${H.sync ? `<p class="note hmsync">Tus partidas y replays solo están en este ordenador. <button class="btn sm" data-hm="onedrive">Usar OneDrive</button> para verlas también en tus otros ordenadores.</p>` : ''}
     <div class="hmfoot">${d.sess.some(s => s.from === 'excel') ? '' : '<button class="btn sm" data-hm="import" title="Trae tus semanas, sesiones, regulaciones y torneos de tus Excel de Road to Worlds">Importar tus Excel…</button>'}<button class="btn sm" data-tourstart="1">Ver el tutorial</button>${impMsg()}</div>`;
@@ -327,6 +327,31 @@ const Home = (() => {
   }
 
   /* ---------- Calendario ---------- */
+  /** Resumen de una semana (Calendario): cómo fue, horas hechas y mínimo, objetivos de sus sesiones, foco, plan y partidas. */
+  function weekSum(k, d, byDay) {
+    const w = Season.week(k, d.sess, d.plan, M, d.openId), end = Season.addDays(k, 6), r = RATE.find(x => x[0] === w.rate);
+    let n = 0, wn = 0, ln = 0;
+    for (const [day, x] of byDay) if (day >= k && day <= end) { n += x.m.length; wn += x.m.filter(s => s.result === 'win').length; ln += x.m.filter(s => s.result === 'loss').length; }
+    const G = w.sessions.filter(s => String(s.goal || '').trim() && Season.stateOf(s, d.openId) !== 'skip');
+    const doneN = w.sessions.filter(s => Season.stateOf(s, d.openId) === 'done').length, planN = w.sessions.filter(s => Season.stateOf(s, d.openId) === 'plan').length;
+    const foc = w.focus ? (Season.FOCUS.find(x => x[0] === w.focus) || ['', ''])[1] : '';
+    const box = (v, l, sub, cls = '') => `<div class="hmws ${cls}"><small>${l}</small><b>${v}</b>${sub ? `<span class="note">${sub}</span>` : ''}</div>`;
+    const minOk = w.target ? w.doneH >= w.target : null;
+    return `<div class="card hmcard hmwksum"><div class="hmdayhead"><h2><span>Semana del</span> ${esc(fd(k, { day: 'numeric', month: 'long' }))} <span class="note">– ${esc(fd(end, { day: 'numeric', month: 'long' }))}</span></h2>${r ? `<span class="hmwkr r-${w.rate}">${r[1]}</span>` : ''}<span style="flex:1"></span><button class="btn sm" data-hmweekgo="${k}">Abrir la semana</button><button class="btn sm ibtn" data-hmwksum="${k}" title="Cerrar el resumen">✕</button></div>
+      <div class="hmwsgrid">
+        ${box(`${num(w.doneH)} h`, 'Hecho', w.target ? `<span>mínimo</span> ${num(w.target)} h` : 'sin mínimo', minOk === true ? 'good' : minOk === false ? 'bad' : '')}
+        ${w.target ? box(minOk ? '✔' : '✘', 'Mínimo', minOk ? 'cumplido' : `<span>faltan</span> ${num(w.target - w.doneH)} h`, minOk ? 'good' : 'bad') : ''}
+        ${box(w.goals.n ? `${w.goals.ok} / ${w.goals.n}` : '—', 'Objetivos', w.goals.n ? 'cumplidos' : 'sin objetivos', w.goals.n && w.goals.ok === w.goals.n ? 'good' : w.goals.ko ? 'bad' : '')}
+        ${box(`${doneN}`, 'Sesiones hechas', planN ? `${planN} <span>previstas</span>` : '')}
+        ${box(pctS(w.planOk), 'Plan cumplido', w.prevH ? `${num(w.prevH)} h <span>previstas</span>` : '')}
+        ${box(n ? `${wn}-${ln}` : '—', 'Partidas', n ? `${n}` : '')}
+      </div>
+      ${w.target ? `<div class="hmprogbar"><i class="${minOk ? 'ok' : ''}" style="width:${Math.round(w.progress * 100)}%"></i></div>` : ''}
+      ${pillBar(w.done)}
+      ${foc || w.want || w.note ? `<dl class="kv hmkv">${foc ? `<dt>Foco</dt><dd>${esc(foc)}</dd>` : ''}${w.want ? `<dt>Tu plan</dt><dd class="nolang">${esc(w.want).split('\n').join('<br>')}</dd>` : ''}${w.note ? `<dt>${typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'Note' : 'Nota'}</dt><dd class="nolang">${esc(w.note).split('\n').join('<br>')}</dd>` : ''}</dl>` : ''}
+      ${G.length ? `<div class="hmwsgoals"><h3>Objetivos de las sesiones</h3>${G.map(s => `<p class="hmrg ${s.ok === true ? 'ok' : s.ok === false ? 'ko' : ''}"><i>${s.ok === true ? '✔' : s.ok === false ? '✘' : '○'}</i><span><b>${typeN(s.type)}</b> <span class="note">${esc(dShort(Season.dayCount(s, d.openId) || s.day))}</span> <span class="nolang">${esc(s.goal)}</span></span></p>`).join('')}</div>` : ''}
+    </div>`;
+  }
   function calHTML(d) {
     const [y, mo] = H.month.split('-').map(Number);
     const first = `${H.month}-01`, start = Season.weekOf(first);
@@ -359,7 +384,7 @@ const Home = (() => {
       for (const [day, x] of byDay) if (day >= k && day <= end) { n += x.m.length; wn += x.m.filter(s => s.result === 'win').length; ln += x.m.filter(s => s.result === 'loss').length; }
       if (!w.sessions.length && !d.plan.weeks[k] && !n) return '<div class="hmwk empty"></div>';
       const r = RATE.find(x => x[0] === w.rate);
-      return `<button class="hmwk${r ? ` r-${w.rate}` : ''}" data-hmweekgo="${k}" title="${esc(tt('Ver la semana'))}">
+      return `<button class="hmwk${r ? ` r-${w.rate}` : ''}${H.calWk === k ? ' sel' : ''}" data-hmwksum="${k}" title="${esc(tt('Ver el resumen de la semana'))}">
         ${r ? `<span class="hmwkr">${r[1]}</span>` : ''}
         <span class="hmwkh"><b>${num(w.doneH)}</b><small>${w.target ? `/ ${num(w.target)} h` : 'h'}</small></span>
         ${w.target ? `<div class="hmprogbar"><i class="${w.doneH >= w.target ? 'ok' : ''}" style="width:${Math.round(w.progress * 100)}%"></i></div>` : ''}
@@ -373,6 +398,7 @@ const Home = (() => {
       <label class="hmoffsel" title="Regionales, Specials, Internacionales y Mundial de la temporada (${esc(Season.OFFICIAL_SRC)})">🏆 <span>Torneos oficiales</span><select data-hmoff="1">${[['all', 'Todos'], ['eu', 'Europa + Internacionales'], ['big', 'Internacionales y Mundial'], ['none', 'No verlos']].map(([v, l]) => `<option value="${v}"${H.off === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
     <div class="hmcal"><div class="hmcalh">${wd.map(x => `<span>${esc(x)}</span>`).join('')}<span>Horas</span></div>
       ${weeks.map(k => `<div class="hmcalw">${Array.from({ length: 7 }, (_, i) => cell(Season.addDays(k, i))).join('')}${wkCol(k)}</div>`).join('')}</div>
+    ${H.calWk ? weekSum(H.calWk, d, byDay) : ''}
     <div class="card hmcard hmdaycard"><div class="hmdayhead"><h2>${esc(fd(H.day, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2><button class="btn sm" data-hm="planday">+ <span>Planear una sesión este día</span></button></div>
       ${sel.s.length ? `<div class="hmlist">${sel.s.map(s => sessRow(s, d)).join('')}</div>` : '<p class="note">Sin sesiones este día.</p>'}
       ${sel.s.filter(s => s.notes || s.lesson).map(s => `<div class="hmdnotes">${s.notes ? `<p><small><span>${typeN(s.type)}</span> · <span>Lo que hiciste</span></small> <span class="nolang">${esc(s.notes)}</span></p>` : ''}${s.lesson ? `<p><small>Lo que te llevas</small> <span class="nolang">${esc(s.lesson)}</span></p>` : ''}</div>`).join('')}
@@ -395,11 +421,11 @@ const Home = (() => {
   function tempHTML(d0) {
     const regs = d0.plan.regs.slice().sort((a, b) => String(b.start).localeCompare(String(a.start)));
     const cur = Season.regOf(d0.plan, Season.today());
-    if (!H.reg || (!PERIODS.some(([k]) => k === H.reg) && !regs.some(r => r.id === H.reg))) H.reg = cur ? cur.id : regs[0] ? regs[0].id : 'w4';
+    if (!H.reg || (H.reg !== 'allregs' && !PERIODS.some(([k]) => k === H.reg) && !regs.some(r => r.id === H.reg))) H.reg = cur ? cur.id : regs[0] ? regs[0].id : 'w4';
     // Filtros: tipo de sesión y equipo (cuentan para los números y la lista).
     const f = H.tf;
     const d = { ...d0, sess: d0.sess.filter(x => (!f.type || (x.type || 'play') === f.type) && (!f.team || x.teamId === f.team || (Array.isArray(x.teams) && x.teams.includes(f.team)))) };
-    const R = regs.find(r => r.id === H.reg) || periodOf(H.reg, d0);
+    const isReg = regs.some(r => r.id === H.reg), R = regs.find(r => r.id === H.reg) || (H.reg === 'allregs' ? { ...allReg(d0), id: 'allregs' } : periodOf(H.reg, d0));
     const st = R && Season.reg(R, d.sess, d.plan, M, d.openId);
     const endDay = Season.isDay(R.end) ? R.end : Season.today();
     const inR = x => { const day = Season.dayCount(x, d.openId) || x.day; return Season.isDay(day) && day >= R.start && day <= endDay; };
@@ -411,22 +437,27 @@ const Home = (() => {
     const chart = st ? weeksChart(st.weeks, d) : '';
     const fo = focusData(d0);
     const STF = [['all', 'Todas'], ['done', 'Hechas'], ['plan', 'Previstas'], ['skip', 'Saltadas'], ['ko', '✘ Sin cumplir']];
-    const filt = `<div class="hmfilters"><label class="field">Ver<select id="hmRegSel">${regs.length ? `<optgroup label="Regulaciones">${regs.map(r => `<option value="${esc(r.id)}"${H.reg === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>` : ''}<optgroup label="Periodo">${PERIODS.map(([k, l]) => `<option value="${k}"${H.reg === k ? ' selected' : ''}>${l}</option>`).join('')}</optgroup></select></label>
+    const verSel = `<label class="field hmversel">Ver<select id="hmRegSel">${regs.length ? `<optgroup label="Regulaciones"><option value="allregs"${H.reg === 'allregs' ? ' selected' : ''}>Todas las regulaciones</option>${regs.map(r => `<option value="${esc(r.id)}"${H.reg === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>` : ''}<optgroup label="Periodo">${PERIODS.map(([k, l]) => `<option value="${k}"${H.reg === k ? ' selected' : ''}>${l}</option>`).join('')}</optgroup></select></label>`;
+    // Arriba del todo: la regulación (lo más importante), todas en breve o el periodo elegido.
+    const top = isReg ? regHero(R, d0, fo, verSel)
+      : H.reg === 'allregs' ? `<div class="card hmcard hmregall"><div class="hmrhtop"><h2>Todas las regulaciones <span class="note">· ${regs.length}</span></h2><span style="flex:1"></span>${verSel}<button class="btn sm primary" data-hm="regnew">+ <span>Nueva regulación</span></button></div><div class="hmregminis">${regs.map(r => regMini(r, d0)).join('')}</div></div>`
+      : `<div class="card hmcard hmregall"><div class="hmrhtop"><h2>${esc(R.name)}</h2><span class="note">${esc(fd(R.start, { day: 'numeric', month: 'short', year: 'numeric' }))} – ${esc(fd(endDay, { day: 'numeric', month: 'short', year: 'numeric' }))}</span><span style="flex:1"></span>${verSel}<button class="btn sm primary" data-hm="regnew">+ <span>Nueva regulación</span></button></div></div>`;
+    const filt = `<div class="hmfilters"><span class="hmfh2">Datos</span>
       <label class="field">Tipo<select id="hmTType"><option value="">Todos</option>${Season.TYPES.map(x => `<option value="${x.k}"${f.type === x.k ? ' selected' : ''}>${x.n}</option>`).join('')}</select></label>
       <label class="field">Equipo<select id="hmTTeam"><option value="">Todos</option>${d0.teams.map(x => `<option value="${esc(x.id)}"${f.team === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
       ${f.type || f.team ? '<button class="btn sm" data-hm="tfclear">Quitar filtros</button>' : ''}
-      <span class="note">${esc(fd(R.start, { day: 'numeric', month: 'short', year: 'numeric' }))} – ${esc(fd(endDay, { day: 'numeric', month: 'short', year: 'numeric' }))}</span><span style="flex:1"></span><button class="btn sm primary" data-hm="regnew">+ <span>Nueva regulación</span></button></div>`;
+      <span class="note">${esc(fd(R.start, { day: 'numeric', month: 'short', year: 'numeric' }))} – ${esc(fd(endDay, { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div>`;
     const sessCard = `<div class="card hmcard"><h2>Sesiones <span class="note">· ${list.length}</span></h2>
       <div class="seg hmstseg">${STF.map(([k, l]) => `<button data-hmtst="${k}" aria-pressed="${f.state === k}">${l}</button>`).join('')}</div>
       ${shown.length ? `<div class="hmlist">${shown.slice(0, f.more ? 400 : 12).map(x => sessRow(x, d)).join('')}</div>${shown.length > 12 && !f.more ? `<button class="btn sm" data-hm="tfmore">Mostrar todas (${shown.length})</button>` : ''}` : '<p class="note">Ninguna sesión con estos filtros.</p>'}</div>`;
-    return `${filt}
+    return `${top}${filt}
     ${st ? `<div class="hmkpis">${kpi(hrs(st.doneH), 'Horas hechas')}${kpi(st.avg == null ? '—' : hrs(st.avg), 'Media por semana', 'semanas cerradas')}${kpi(gl.length ? `${gl.filter(x => x.ok).length} / ${gl.length}` : '—', 'Objetivos cumplidos', 'sesiones cerradas')}${kpi(pctS(st.planOk), 'Plan cumplido')}${kpi(pctS(st.study), 'Estudio', 'TB + Análisis', Season.light(st.study, d.plan))}${kpi(lp.days == null ? '—' : lp.days, 'Días sin jugar', '', lp.days > cfg.gap ? 'bad' : '')}${kpi(nx ? esc(dShort(nx.day)) : '—', 'Próxima sesión', nx ? typeN(nx.type) : '')}</div>
       <div class="hmgrid hmtemp"><div class="card hmcard"><h2>Reparto por pilar</h2>${pillBar(st.split)}${legend()}
         <div class="hmpils">${Season.PILLARS.map(([p, n]) => `<div class="hmpil"><span>${n}</span><b>${hrs(st.split[p] / 60)}</b><small>${pctS(Season.sum(st.split) ? st.split[p] / Season.sum(st.split) : null)}</small></div>`).join('')}</div>
         ${typesHTML(list, d)}</div>
         <div class="card hmcard"><h2>Horas por semana</h2>${chart}</div></div>` : ''}
     ${sessCard}
-    <div class="card hmcard"><h2>Regulaciones</h2>${regs.length ? regs.map(r => regRow(r, d0, fo)).join('') : '<p class="note">Ninguna todavía. Crea una con sus fechas y tu objetivo: las semanas se asignan solas.</p>'}</div>
+    ${regs.length ? '' : '<div class="card hmcard"><h2>Regulaciones</h2><p class="note">Ninguna todavía. Crea una con sus fechas y tus objetivos: las semanas se asignan solas.</p></div>'}
     <div class="hmgrid hmtemp">
       <div class="card hmcard"><h2>Reglas del plan</h2>
         <div class="hmrules">
@@ -461,15 +492,49 @@ const Home = (() => {
     return `<div class="hmchart">${ws.map(w => `<div class="hmcol" title="${esc(fd(w.k, { day: 'numeric', month: 'short' }))}: ${hrs(w.doneH)}${w.target ? ` / ${hrs(w.target)}` : ''}"><div class="hmcolbar">${w.target ? `<i class="tgt" style="bottom:${(w.target / max) * 100}%"></i>` : ''}<i class="bar${w.target && w.doneH >= w.target ? ' ok' : ''}" style="height:${(w.doneH / max) * 100}%"></i></div><small>${esc(fd(w.k, { day: 'numeric', month: 'numeric' }))}</small></div>`).join('')}</div><p class="note">Barra: horas hechas · raya: tu objetivo de esa semana (si pusiste uno).</p>`;
   }
   const EVAL = [['', '—'], ['short', 'Corto'], ['ok', 'Bien'], ['long', 'Largo']];
-  function regRow(r, d, fo) {
-    const st = Season.reg(r, d.sess, d.plan, M, d.openId);
-    const ev = r.eval || {};
-    return `<div class="hmreg">
-      <div class="hmreghead"><b class="nolang">${esc(r.name)}</b><span class="note">${esc(fd(r.start, { day: 'numeric', month: 'short', year: 'numeric' }))}${r.end ? ` – ${esc(fd(r.end, { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}</span>${r.ok === true ? '<span class="pill win">Objetivo cumplido</span>' : r.ok === false ? '<span class="pill loss">No cumplido</span>' : ''}<span style="flex:1"></span><button class="btn sm" data-hm="regedit" data-id="${esc(r.id)}">✎ <span>Editar</span></button><button class="btn sm ibtn danger" data-hm="regdel" data-id="${esc(r.id)}" title="Borrar la regulación">✕</button></div>
-      ${r.goal ? `<p class="hmgoal"><small>Objetivo</small> <span class="nolang">${esc(r.goal)}</span></p>` : ''}
-      ${st && st.future ? `<p class="note hmregsoon">${(n => (n === 1 ? 'Empieza mañana' : `Empieza dentro de ${n} días`))(Season.diffDays(Season.today(), r.start))}</p>` : st ? `<p class="hmregnums"><span><b>${hrs(st.doneH)}</b> hechas</span><span><b>${st.avg == null ? '—' : hrs(st.avg)}</b> por semana</span><span><b>${pctS(st.study)}</b> estudio</span><span><b>${pctS(st.planOk)}</b> plan</span></p>${pillBar(st.split)}` : ''}
+  /** Estado de una regulación por fechas: future (aún no), now (en curso) o past (terminada), con días y cuánto lleva. */
+  function regTime(r) {
+    const t = Season.today(), end = Season.isDay(r.end) ? r.end : '';
+    if (r.start > t) return { k: 'future', left: Season.diffDays(t, r.start) };
+    if (end && end < t) return { k: 'past', total: Season.diffDays(r.start, end) + 1 };
+    const gone = Season.diffDays(r.start, t) + 1, total = end ? Season.diffDays(r.start, end) + 1 : 0;
+    return { k: 'now', gone, total, left: total ? total - gone : null, pct: total ? Math.min(1, gone / total) : 0 };
+  }
+  const REGST = { future: 'Próxima', now: 'En curso', past: 'Terminada' };
+  /** Los objetivos de una regulación con ✔ / ✘ para marcarlos ahí mismo. */
+  function goalsBox(r, small) {
+    const g = Season.goalsSum(r);
+    if (!g.n) return small ? '' : `<p class="note">Sin objetivos. <button class="clink" data-hm="regedit" data-id="${esc(r.id)}">Ponle los tuyos</button></p>`;
+    return `<div class="hmrgoals${small ? ' sm' : ''}">${g.G.map((x, i) => `<div class="hmrg ${x.ok === true ? 'ok' : x.ok === false ? 'ko' : ''}"><i>${x.ok === true ? '✔' : x.ok === false ? '✘' : '○'}</i><span class="nolang">${esc(x.t)}</span>${small ? '' : `<span class="seg"><button data-hmgok="${esc(r.id)}|${i}|1" aria-pressed="${x.ok === true}" title="Cumplido">✔</button><button data-hmgok="${esc(r.id)}|${i}|0" aria-pressed="${x.ok === false}" title="No cumplido">✘</button></span>`}</div>`).join('')}</div>`;
+  }
+  const goalsCount = (r, short) => { const g = Season.goalsSum(r); return g.n ? `<b class="hmrgc ${g.all === true ? 'ok' : g.ko ? 'ko' : ''}">${g.ok} / ${g.n}</b> <span class="note">${short ? 'cumplidos' : 'objetivos cumplidos'}</span>` : ''; };
+  /** Partidas tuyas entre las fechas de la regulación. */
+  function regGames(r) {
+    const end = Season.isDay(r.end) ? r.end : Season.today();
+    const L = mine().filter(x => { const dd = Season.dayOf(x.endedAt); return dd >= r.start && dd <= end; });
+    return { n: L.length, w: L.filter(x => x.result === 'win').length, l: L.filter(x => x.result === 'loss').length };
+  }
+  /** La regulación elegida, arriba y grande: fechas y tiempo que queda, objetivos marcados, tiempos y cómo acabó. */
+  function regHero(r, d, fo, verSel) {
+    const st = Season.reg(r, d.sess, d.plan, M, d.openId), ev = r.eval || {}, tm = regTime(r), gm = regGames(r);
+    const big = (v, l, cls = '') => `<div class="hmrbig ${cls}"><b>${v}</b><span>${l}</span></div>`;
+    return `<div class="card hmreghero st-${tm.k}">
+      <div class="hmrhtop"><div class="hmrhname"><small>Regulación</small><h2 class="nolang">${esc(r.name)}</h2><span class="note">${esc(fd(r.start, { day: 'numeric', month: 'short', year: 'numeric' }))}${r.end ? ` – ${esc(fd(r.end, { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}${P.fmtOfPlan(r) ? ` · <span class="nolang">${esc(P.fmtOfPlan(r))}</span>` : ''}</span></div>
+        <i class="hmrst ${tm.k}">${REGST[tm.k]}</i><span style="flex:1"></span>${verSel}<button class="btn sm" data-hm="regedit" data-id="${esc(r.id)}">✎ <span>Editar</span></button><button class="btn sm ibtn danger" data-hm="regdel" data-id="${esc(r.id)}" title="Borrar la regulación">✕</button><button class="btn sm primary" data-hm="regnew">+ <span>Nueva regulación</span></button></div>
+      ${tm.k === 'now' && tm.total ? `<div class="hmrtime"><div class="hmprogbar"><i style="width:${Math.round(tm.pct * 100)}%"></i></div><span class="note"><span>${tm.left === 0 ? 'Último día' : tm.left === 1 ? 'Queda 1 día' : `Quedan ${tm.left} días`}</span> · <span class="nolang">${typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'day' : 'día'}</span> ${tm.gone} / ${tm.total}</span></div>` : tm.k === 'future' ? `<p class="note hmregsoon">${tm.left === 1 ? 'Empieza mañana' : `Empieza dentro de ${tm.left} días`}</p>` : ''}
+      <div class="hmrhgrid"><div class="hmrhgoals"><h3>Objetivos ${goalsCount(r, true)}</h3>${goalsBox(r, false)}</div>
+        ${st && !st.future ? `<div class="hmrhtimes"><h3>Tiempos</h3><div class="hmrbigs">${big(hrs(st.doneH), 'horas hechas')}${big(st.avg == null ? '—' : hrs(st.avg), 'por semana')}${big(pctS(st.study), 'estudio', Season.light(st.study, d.plan))}${big(pctS(st.planOk), 'plan cumplido')}${big(gm.n ? `${gm.w}-${gm.l}` : '—', gm.n === 1 ? '1 partida' : `${gm.n} partidas`)}</div>${pillBar(st.split)}</div>` : ''}</div>
       ${r.result || r.impr || r.change || r.error || Object.values(ev).some(Boolean) ? `<dl class="kv hmkv">${r.result ? `<dt>Resultado</dt><dd class="nolang">${esc(r.result)}</dd>` : ''}${Object.values(ev).some(Boolean) ? `<dt>Cada pilar</dt><dd>${Season.PILLARS.filter(([p]) => ev[p]).map(([p, n]) => `<span>${n}</span> <b>${(EVAL.find(e => e[0] === ev[p]) || ['', ev[p]])[1]}</b>`).join(' · ')}</dd>` : ''}${r.error ? `<dt>Error más repetido</dt><dd class="nolang">${esc(r.error)}</dd>` : ''}${r.impr ? `<dt>Impresiones</dt><dd class="nolang">${esc(r.impr)}</dd>` : ''}${r.change ? `<dt>Qué cambiarías</dt><dd class="nolang">${esc(r.change)}</dd>` : ''}</dl>` : ''}
-      ${!r.error && fo.err && r.id === (Season.regOf(d.plan, Season.today()) || {}).id ? `<p class="note"><span>Error más repetido ahora:</span> <b class="nolang">${esc(fo.err.label)}</b></p>` : ''}</div>`;
+      ${!r.error && fo.err && tm.k === 'now' ? `<p class="note"><span>Error más repetido ahora:</span> <b class="nolang">${esc(fo.err.label)}</b></p>` : ''}</div>`;
+  }
+  /** Una regulación en breve (Todas las regulaciones): pulsarla la abre arriba. */
+  function regMini(r, d) {
+    const st = Season.reg(r, d.sess, d.plan, M, d.openId), tm = regTime(r), gm = regGames(r);
+    return `<button class="hmregmini2 st-${tm.k}" data-hmregpick="${esc(r.id)}" title="Ver esta regulación">
+      <span class="hmrmhead"><b class="nolang">${esc(r.name)}</b><i class="hmrst ${tm.k}">${REGST[tm.k]}</i></span>
+      <span class="note">${esc(fd(r.start, { day: 'numeric', month: 'short', year: '2-digit' }))}${r.end ? ` – ${esc(fd(r.end, { day: 'numeric', month: 'short', year: '2-digit' }))}` : ''}</span>
+      ${goalsBox(r, true)}${Season.goalsSum(r).n ? `<span>${goalsCount(r)}</span>` : ''}
+      ${st && !st.future ? `<span class="hmrmnums"><span><b>${hrs(st.doneH)}</b> hechas</span><span><b>${st.avg == null ? '—' : hrs(st.avg)}</b> por semana</span><span><b>${pctS(st.study)}</b> estudio</span>${gm.n ? `<span><b>${gm.w}-${gm.l}</b></span>` : ''}</span>` : ''}</button>`;
   }
 
   /* ---------- Torneos ---------- */
@@ -577,6 +642,16 @@ const Home = (() => {
     // Ver la replay de una partida (lo que te has llevado, partidas de un día del Calendario).
     const vw = e.target.closest('[data-view]');
     if (vw && vw.dataset.view) { if (typeof Viewer !== 'undefined') Viewer.open(vw.dataset.view); return; }
+    const gk = e.target.closest('[data-hmgok]');
+    if (gk) {
+      const [rid, gi, v] = gk.dataset.hmgok.split('|');
+      await savePlan(p => { const r = p.regs.find(x => x.id === rid); if (!r) return; const G = Season.goalsOf(r), g = G[+gi]; if (!g) return; const ok = v === '1'; g.ok = g.ok === ok ? null : ok; r.goals = G; r.goal = G.map(x => x.t).join('\n'); r.ok = Season.goalsSum(r).all; });
+      paint(); return;
+    }
+    const ws = e.target.closest('[data-hmwksum]');
+    if (ws) { H.calWk = H.calWk === ws.dataset.hmwksum ? '' : ws.dataset.hmwksum; paint(); if (H.calWk) setTimeout(() => { const c = $('.hmwksum'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 0); return; }
+    const rp = e.target.closest('[data-hmregpick]');
+    if (rp) { H.reg = rp.dataset.hmregpick; paint(); return; }
     const wg = e.target.closest('[data-hmweekgo]');
     if (wg) { H.week = wg.dataset.hmweekgo; H.tab = 'semana'; ls('msHomeTab', H.tab); H.msg = ''; paint(); return; }
     const rt = e.target.closest('[data-hmrate]');
@@ -794,6 +869,11 @@ const Home = (() => {
     if (diff) { const big = keys.slice().sort((a, b) => tr[b] - tr[a])[0]; out[big] = Math.max(0, out[big] + diff); }
     return out;
   }
+  /** Filas de objetivos del diálogo de la regulación: texto, ✔ / ✘ y quitar. Siempre al menos una vacía. */
+  function goalRows(G) {
+    const L = G.length ? G : [{ t: '', ok: null }];
+    return L.map((g, i) => `<div class="rfgoal" data-ok="${g.ok === true ? '1' : g.ok === false ? '0' : ''}"><input type="text" maxlength="300" value="${esc(g.t)}" placeholder="Ej.: llegar a 1500 en el ladder"><span class="seg"><button data-gok="1" aria-pressed="${g.ok === true}" title="Cumplido">✔</button><button data-gok="0" aria-pressed="${g.ok === false}" title="No cumplido">✘</button></span><button class="btn sm ibtn" data-gdel="${i}" title="Quitar el objetivo">✕</button></div>`).join('');
+  }
   async function regDialog(id) {
     const p = normPlan(await DB.get('plan')), r = p.regs.find(x => x.id === id) || { id: '', name: SET.reg && SET.reg.name ? SET.reg.name.replace(/^Reg\s+/i, '') : '', start: Season.weekOf(Season.today()), end: '', goal: '', ok: null, result: '', eval: {}, error: '', impr: '', change: '' };
     const ev = r.eval || {};
@@ -801,27 +881,36 @@ const Home = (() => {
       <div class="hmform">
         <div class="hmline"><label class="field hmgrow">Nombre<input type="text" id="rfName" maxlength="60" value="${esc(r.name)}" placeholder="M-C"></label><label class="field">Inicio<input type="date" id="rfStart" value="${esc(r.start)}"></label><label class="field">Fin<input type="date" id="rfEnd" value="${esc(r.end || '')}"></label></div>
         <label class="field">Formato de Showdown <span class="note">(sus equipos, Mi PC y partidas van con él)</span><input type="text" id="rfFormat" list="dlRegFmt" maxlength="80" value="${esc(P.fmtOfPlan(r) || (id ? '' : P.regId(SET.reg && SET.reg.id)))}" placeholder="gen9championsvgc2026regmc"><datalist id="dlRegFmt">${[...new Set([...(SET.regs || []).map(x => P.regId(x.id)), ...P.regs()])].map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
-        <label class="field">Objetivo<textarea id="rfGoal" rows="2" maxlength="500">${esc(r.goal || '')}</textarea></label>
+        <div class="field"><span>Objetivos <span class="note">(los que quieras; marca ✔ o ✘ cuando sepas si lo has cumplido)</span></span><div id="rfGoals">${goalRows(Season.goalsOf(r))}</div><button class="btn sm" data-gadd="1">+ <span>Añadir objetivo</span></button></div>
         <h3 class="hmfh">Al terminar</h3>
-        <div class="hmline"><span class="field">¿Objetivo cumplido?<span class="seg" id="rfOk"><button data-ok="1" aria-pressed="${r.ok === true}">✔ Sí</button><button data-ok="0" aria-pressed="${r.ok === false}">✘ No</button></span></span><label class="field hmgrow">Resultado final<input type="text" id="rfResult" maxlength="300" value="${esc(r.result || '')}" placeholder="ELO, rango, torneo…"></label></div>
+        <div class="hmline"><label class="field hmgrow">Resultado final<input type="text" id="rfResult" maxlength="300" value="${esc(r.result || '')}" placeholder="ELO, rango, torneo…"></label></div>
         <div class="hmline">${Season.PILLARS.map(([pk, n]) => `<label class="field">${n}<select data-rfev="${pk}">${EVAL.map(([v, l]) => `<option value="${v}"${(ev[pk] || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
         <label class="field">Error más repetido<input type="text" id="rfError" maxlength="300" value="${esc(r.error || '')}"></label>
         <label class="field">Impresiones finales<textarea id="rfImpr" rows="2" maxlength="2000">${esc(r.impr || '')}</textarea></label>
         <label class="field">Qué cambiarías la próxima regulación<textarea id="rfChange" rows="2" maxlength="2000">${esc(r.change || '')}</textarea></label>
         <div class="row-btns"><span class="note" id="rfMsg"></span><span style="flex:1"></span><button class="btn primary" data-rf="save">Guardar</button></div></div>`);
     const box = $('#modalBox');
-    let ok = r.ok;
+    // Los objetivos que hay escritos ahora en la ventana (texto y ✔ / ✘ de cada fila).
+    const readGoals = () => [...box.querySelectorAll('.rfgoal')].map(x => ({ t: x.querySelector('input').value.trim().slice(0, 300), ok: x.dataset.ok === '1' ? true : x.dataset.ok === '0' ? false : null }));
+    const putGoals = G => { $('#rfGoals').innerHTML = goalRows(G); };
     box.oninput = box.onchange = null;
     box.onclick = async e => {
-      const o = e.target.closest('[data-ok]');
-      if (o) { ok = ok === (o.dataset.ok === '1') ? null : o.dataset.ok === '1'; $$('#rfOk button').forEach(x => x.setAttribute('aria-pressed', String(ok === (x.dataset.ok === '1')))); return; }
+      const o = e.target.closest('[data-gok]');
+      if (o) { const row = o.closest('.rfgoal'); row.dataset.ok = row.dataset.ok === o.dataset.gok ? '' : o.dataset.gok; row.querySelectorAll('[data-gok]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.gok === row.dataset.ok))); return; }
+      if (e.target.closest('[data-gadd]')) { const G = readGoals(); G.push({ t: '', ok: null }); putGoals(G); const L = box.querySelectorAll('.rfgoal input'); if (L.length) L[L.length - 1].focus(); return; }
+      const dg = e.target.closest('[data-gdel]');
+      if (dg) { const G = readGoals(); G.splice(+dg.dataset.gdel, 1); putGoals(G.length ? G : [{ t: '', ok: null }]); return; }
       if (!e.target.closest('[data-rf]')) return;
       const name = $('#rfName').value.trim(), start = $('#rfStart').value, end = $('#rfEnd').value;
       if (!name || !Season.isDay(start)) { $('#rfMsg').textContent = 'Ponle un nombre y la fecha de inicio.'; $('#rfMsg').className = 'errmsg'; return; }
       if (Season.isDay(end) && end < start) { $('#rfMsg').textContent = 'El fin va después del inicio.'; $('#rfMsg').className = 'errmsg'; return; }
       const ev2 = {}; for (const s of box.querySelectorAll('[data-rfev]')) ev2[s.dataset.rfev] = s.value;
-      const x = { ...r, id: r.id || `r${Date.now().toString(36)}`, name: name.slice(0, 60), start, end: Season.isDay(end) ? end : '', goal: $('#rfGoal').value.trim().slice(0, 500), ok, result: $('#rfResult').value.trim().slice(0, 300), eval: ev2, error: $('#rfError').value.trim().slice(0, 300), impr: $('#rfImpr').value.trim().slice(0, 2000), change: $('#rfChange').value.trim().slice(0, 2000) };
+      const x = { ...r, id: r.id || `r${Date.now().toString(36)}`, name: name.slice(0, 60), start, end: Season.isDay(end) ? end : '', result: $('#rfResult').value.trim().slice(0, 300), eval: ev2, error: $('#rfError').value.trim().slice(0, 300), impr: $('#rfImpr').value.trim().slice(0, 2000), change: $('#rfChange').value.trim().slice(0, 2000) };
       x.format = P.regId($('#rfFormat').value) || undefined;
+      // Varios objetivos (goals); goal y ok se siguen guardando para lo antiguo: el texto de todos y si están todos cumplidos.
+      x.goals = readGoals().filter(g => g.t).slice(0, 20);
+      x.goal = x.goals.map(g => g.t).join('\n').slice(0, 2000);
+      x.ok = Season.goalsSum(x).all;
       await savePlan(pp => { const i = pp.regs.findIndex(y => y.id === x.id); if (i >= 0) pp.regs[i] = x; else pp.regs.push(x); });
       // Si es la de hoy, Ajustes, equipos, Mi PC y el Dashboard pasan a ella.
       if (typeof syncRegFromPlan === 'function' && await syncRegFromPlan()) { if (typeof Calc !== 'undefined' && Calc.reloadTeams) Calc.reloadTeams(); }

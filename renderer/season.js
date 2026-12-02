@@ -199,6 +199,20 @@ const Season = (() => {
     const last = endDay < t ? endDay : t, days = r.start <= last ? diffDays(r.start, last) + 1 : 0;
     return { weeks: ks, doneH, avg: days >= 7 ? doneH / (days / 7) : null, closed, met, planOk: prevH ? doneH / prevH : null, study: all ? (tot.tb + tot.an) / all : null, split: tot, future: r.start > t, days };
   }
+  /**
+   * Objetivos de una regulación: varios, cada uno con su «cumplido» (ok = true / false / null = sin decidir).
+   * Las antiguas solo tenían un texto (goal) y un ok: cada línea pasa a ser un objetivo (el ok, si había una sola).
+   */
+  function goalsOf(r) {
+    if (r && Array.isArray(r.goals)) return r.goals.map(g => ({ t: String((g && g.t) || '').trim(), ok: g && (g.ok === true || g.ok === false) ? g.ok : null })).filter(g => g.t);
+    const L = String((r && r.goal) || '').split('\n').map(x => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+    return L.map(t => ({ t, ok: L.length === 1 && r && (r.ok === true || r.ok === false) ? r.ok : null }));
+  }
+  /** Cuántos objetivos, cuántos cumplidos y sin cumplir; ok = todos decididos y cumplidos (true), alguno no (false), o null. */
+  function goalsSum(r) {
+    const G = goalsOf(r), ok = G.filter(g => g.ok === true).length, ko = G.filter(g => g.ok === false).length;
+    return { G, n: G.length, ok, ko, all: !G.length ? null : ko ? false : ok === G.length ? true : null };
+  }
   /** Regulación de un día (por fechas). */
   const regOf = (plan, d) => ((plan && plan.regs) || []).find(r => isDay(r.start) && d >= r.start && (!isDay(r.end) || d <= r.end)) || null;
 
@@ -322,6 +336,6 @@ const Season = (() => {
     return 0;
   }
 
-  return { OFFICIAL, OFFICIAL_SRC, officialOn, ratio, ratioLight, ratioAdvice, ratioTxt, PILLARS, PK, TYPES, TYPE, FOCUS, DURS, CFG, CP_TABLE, TIERS, TIER, GROUPS, dayOf, isDay, parseDay, addDays, weekOf, diffDays, today, cfgOf, zero, sum, split, round5, stateOf, dayCount, tracked, realMin, planMin, estimate, week, light, lastPlay, next, pendingPast, reg, regOf, cpFor, seasonOf, tour, seasonSum, dur, parseDur };
+  return { OFFICIAL, OFFICIAL_SRC, officialOn, ratio, ratioLight, ratioAdvice, ratioTxt, PILLARS, PK, TYPES, TYPE, FOCUS, DURS, CFG, CP_TABLE, TIERS, TIER, GROUPS, dayOf, isDay, parseDay, addDays, weekOf, diffDays, today, cfgOf, zero, sum, split, round5, stateOf, dayCount, tracked, realMin, planMin, estimate, week, light, lastPlay, next, pendingPast, reg, regOf, goalsOf, goalsSum, cpFor, seasonOf, tour, seasonSum, dur, parseDur };
 })();
 if (typeof module !== 'undefined') module.exports = Season;
