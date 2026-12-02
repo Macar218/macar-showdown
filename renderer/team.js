@@ -130,6 +130,9 @@ const Team = (() => {
     const def = defense(S), off = offense(S);
     const spd = S.map(m => ({ m, v: (P.stats(m) || {}).spe || 0 })).sort((a, b) => b.v - a.v);
     const scroll = el.scrollTop;
+    // La caja de cálculos se rellena después (fillCalcs): mientras, se queda la que había para que la página no encoja y suba.
+    const oldCalcs = $('#tbCalcs'), prevCalcs = oldCalcs && team && calcSlot === `${team.id}|${T.slot}` ? oldCalcs.innerHTML : '';
+    const pasted = prevCalcs && oldCalcs.querySelector('#mtcPaste') ? oldCalcs.querySelector('#mtcPaste').value : '';
     el.innerHTML = `<div class="head"><div><h1>Team<span>builder</span></h1><p class="note" style="margin-top:4px">Elige un Pokémon arriba y cambia sus puntos, objeto, habilidad y movimientos. Se guarda solo.</p></div>
       <div class="row-btns"><button class="btn" id="tbNew">Nuevo equipo</button><button class="btn primary" id="tbImp">Importar equipo</button></div></div>
       <div class="tblayout">
@@ -142,7 +145,7 @@ const Team = (() => {
           ${tabs(S)}
           ${editor(S)}
           ${S.length ? `<div class="card tbnotes"><h2>Notas del equipo</h2><textarea id="tbNotes" rows="3" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea></div>` : ''}
-          <div id="tbCalcs"></div>
+          <div id="tbCalcs">${prevCalcs}</div>
           ${S.length ? `
           <details class="tbanal"${T.anOpen ? ' open' : ''}><summary>Análisis del equipo <span class="note">· revisión, debilidades, cobertura y velocidades</span></summary>
             <ul class="tchk sm">${checks(S).map(([k, t]) => `<li class="${k}">${esc(t)}</li>`).join('')}</ul>
@@ -153,6 +156,7 @@ const Team = (() => {
             </div></details>
           ` : ''}` : '<div class="card"><p class="note">Elige un equipo o crea uno nuevo.</p></div>'}
         </div></div>`;
+    if (pasted) { const t = $('#mtcPaste'); if (t) t.value = pasted; } // lo que estabas pegando no se pierde
     el.scrollTop = scroll;
     fillCalcs();
     T.live = null; // tras repintar, el siguiente arrastre relee el equipo guardado

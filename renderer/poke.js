@@ -670,14 +670,19 @@ const P = (() => {
    * Ofensivo o defensivo según dónde sale tu Pokémon (atacante o defensor). Si sale en los dos (espejo), el lado cuyo
    * reparto se parece más al de tu `set`; si no se puede saber, `fallback`.
    */
+  /** Su nombre en cualquier forma dentro de un texto: «Floette-Mega» (base del motor «Floette-Eternal»), «Mega Floette», «Charizard-Mega-Y»… */
+  function nameRe(species) {
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const names = [...new Set([species, baseSpecies(species), String(species).split('-')[0], String(baseSpecies(species)).split('-')[0]].map(x => String(x || '').trim().toLowerCase()).filter(x => x.length >= 3))];
+    return names.length ? new RegExp(`(^|[^a-z0-9])(${names.map(esc).join('|')})(?![a-z0-9])`, 'i') : null;
+  }
+  /** ¿Sale este Pokémon (en cualquier forma) en el texto? */
+  const calcHas = (t, species) => { const re = species && nameRe(species); return !!re && re.test(String(t || '')); };
   function calcSide(t, species, fallback = 'off', set) {
     const m = String(t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
     if (!species || !m) return fallback;
-    // Su nombre en cualquier forma: «Floette-Mega» (base del motor «Floette-Eternal»), «Mega Floette», «Charizard-Mega-Y»…
-    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const names = [...new Set([species, baseSpecies(species), String(species).split('-')[0], String(baseSpecies(species)).split('-')[0]].map(x => String(x || '').trim().toLowerCase()).filter(x => x.length >= 3))];
-    const re = new RegExp(`(^|[^a-z0-9])(${names.map(esc).join('|')})(?![a-z0-9])`, 'i');
-    if (!names.length) return fallback;
+    const re = nameRe(species);
+    if (!re) return fallback;
     const at = re.test(m[1]), df = re.test(m[2]);
     if (at !== df) return at ? 'off' : 'def';
     if (at && set && set.sp) { const a = spreadScore(spreadOf(m[1]), set), d = spreadScore(spreadOf(m[2]), set); if (a !== d) return a > d ? 'off' : 'def'; }
@@ -1191,7 +1196,7 @@ const P = (() => {
   }
 
   return {
-    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
+    pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, calcHas, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,

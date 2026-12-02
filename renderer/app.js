@@ -144,6 +144,7 @@ async function load() {
   if (F.reg == null) F.reg = P.regCur();
   if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel();
   await loadTeams();
+  if (!W2 && typeof MyTeam !== 'undefined') MyTeam.fixForms().catch(() => {}); // cálculos de Floette-Mega… mal colocados (0.34.15)
   loadLadder();
   try { DASH.teamSets = await P.myTeam(); } catch (e) { DASH.teamSets = { sets: [] }; }
   if (F.sid && !SESS.some(x => x.id === F.sid)) F.sid = '';
@@ -735,7 +736,31 @@ async function renderSettings() {
 }
 
 /* ---------- arranque ---------- */
+/**
+ * Repintados que no pides tú (volver a la ventana, cambios de la otra ventana, partida guardada): la pantalla se queda
+ * donde estaba. Al repintarse, la página es más corta un momento y el navegador la subía arriba; se vuelve a poner en
+ * su sitio mientras llega lo que falta (hasta 1,5 s), salvo si mueves tú la página (rueda, teclas, clic o arrastrar).
+ */
+let HOLD = 0;
+function holdScroll() {
+  const v = document.querySelector('.view.on');
+  if (!v) return;
+  const scs = [v, ...v.querySelectorAll('*')].filter(x => x.scrollTop > 10).map(x => [x, x.scrollTop]);
+  if (!scs.length) return;
+  const gen = ++HOLD, evs = ['wheel', 'keydown', 'pointerdown', 'touchstart'];
+  let mine = false;
+  const stop = () => { mine = true; };
+  evs.forEach(e => window.addEventListener(e, stop, { capture: true, passive: true }));
+  const put = () => {
+    if (mine || gen !== HOLD || !v.classList.contains('on')) return;
+    for (const [x, top] of scs) if (x.isConnected && x.scrollTop < top - 4) x.scrollTop = top;
+  };
+  [0, 50, 150, 300, 600, 1000, 1500].forEach(ms => setTimeout(put, ms));
+  requestAnimationFrame(put);
+  setTimeout(() => evs.forEach(e => window.removeEventListener(e, stop, { capture: true })), 1600);
+}
 api.onChanged(d => {
+  holdScroll();
   // Al volver a la ventana (o si otro ordenador cambió algo) se relee todo.
   if (d && d.focus) { DB.clear(); Calc.reloadTeams(); if (VIEWS[VIEW]) VIEWS[VIEW](); }
   // Lo ha cambiado la otra ventana: se relee eso y se repinta (salvo si estás escribiendo aquí).

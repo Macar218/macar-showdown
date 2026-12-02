@@ -39,6 +39,39 @@ const MyTeam = (() => {
     await DB.set('pc', [v, ...L]);
     return v.id;
   }
+  /**
+   * Arreglo (0.34.15): hasta ahora, al pegar cálculos, un Pokémon cuyo nombre en el cálculo no es el de su base en el
+   * motor (Floette-Mega → «Floette-Eternal») no se reconocía y el cálculo iba a otro de tu equipo que salía en él (su
+   * Kingambit, Basculegion…). Los que atacan con ese Pokémon de tu equipo y no con el suyo se pasan a él. Sin marca:
+   * después de pasarlos ya no queda nada que mover.
+   */
+  let fixed = false;
+  async function fixForms(force) {
+    if (fixed && !force) return 0;
+    fixed = true;
+    const teams = await P.teams(), L = (await P.pcList()).slice(), moves = [];
+    let changed = false;
+    L.forEach((x, j) => {
+      const [tid] = String(x.auto || '').split('|'), team = tid && teams.find(t => t && t.id === tid);
+      if (!team || !(x.calcs || []).length) return;
+      const own = P.parseSet(x.text);
+      if (!own || own.bad) return;
+      const sets = P.parseTeam(team.text).sets, ob = P.toID(P.baseSpecies(own.species)), keep = [];
+      for (const c of x.calcs) {
+        const mm = String(c.t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
+        const y = mm && !P.calcHas(mm[1], own.species) && sets.find(s => P.toID(P.baseSpecies(s.species)) !== ob && P.calcHas(mm[1], s.species) && !mm[1].toLowerCase().includes(P.baseSpecies(s.species).toLowerCase()));
+        if (y) moves.push({ team, y, c }); else keep.push(c);
+      }
+      if (keep.length !== x.calcs.length) { L[j] = { ...x, calcs: keep, up: Date.now() }; changed = true; }
+    });
+    if (!changed) return 0;
+    await DB.set('pc', L);
+    for (const { team, y, c } of moves) {
+      const id = await pcFor(team, y);
+      await editCalcs(id, C => (C.some(z => z.t === c.t) ? C : [...C, { ...c, k: 'off' }]));
+    }
+    return moves.length;
+  }
 
   /** La sesión abierta y el equipo con el que juegas (el mismo en todas partes: Jugar, Calculadora, Dashboard). */
   async function teamOfSession() {
@@ -131,8 +164,7 @@ const MyTeam = (() => {
     for (const o of T) {
       const t = o.t, mm = t.match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i), hits = [];
       if (mm) sets.forEach((x, i) => {
-        const b = P.baseSpecies(x.species).toLowerCase();
-        if (!b || !(mm[1].toLowerCase().includes(b) || mm[2].toLowerCase().includes(b))) return;
+        if (!P.calcHas(mm[1], x.species) && !P.calcHas(mm[2], x.species)) return;
         const k = P.calcSide(t, x.species, 'def', x), seg = k === 'off' ? mm[1] : mm[2];
         let sc = P.spreadScore(P.spreadOf(seg), x);
         if (x.item && seg.toLowerCase().includes(x.item.toLowerCase())) sc += 3;
@@ -481,5 +513,5 @@ const MyTeam = (() => {
   VIEWS.miequipo = () => { V.msg = ''; render(); };
   // Lo que escribes en «Grupo» se queda aunque la caja se repinte (hasta que cambias de Pokémon).
   $('#v-equipo').addEventListener('input', e => { if (e.target.id === 'mtcPN') V.cbg = e.target.value; });
-  return { render, side, calcBox, speedBox, spdView, spdDoc, spdMe, assignCalcs, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
+  return { render, side, calcBox, speedBox, spdView, spdDoc, spdMe, assignCalcs, fixForms, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
 })();
