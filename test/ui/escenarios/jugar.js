@@ -28,6 +28,7 @@ module.exports = {
     c.J(`Play.fake({ player: true, opp: 'Rival de prueba', mid: 'fake-1', turn: 0, foeMons: ['Incineroar', 'Rillaboom', 'Kingambit', 'Sneasler', 'Farigiraf', 'Pelipper'] }); 1`, 1500),
     c.A(`(() => { if (!SET.teamId) return 'OK (sin equipo)'; const b = document.querySelector('#muPrep'); const t = b ? b.innerText : ''; return !b.classList.contains('hide') && /Prueba TR/.test(t) && b.querySelectorAll('.mpplan').length === 2 ? 'OK matchup preparado con Plan A y B' : 'FALLO matchup: ' + t.slice(0, 120); })()`),
     c.A(`(() => document.querySelector('#preTips').classList.contains('hide') ? 'OK la franja se esconde en el combate' : 'FALLO la franja sigue en el combate')()`),
+    c.A(`(() => { if (!SET.teamId) return 'OK (sin equipo)'; const s = document.querySelectorAll('#muPrep .mpsix .spr').length, off = document.querySelectorAll('#muPrep .mpsix .off').length; return s >= 5 && off === s - 5 ? 'OK los 6 del matchup (' + s + ', ' + off + ' apagado)' : 'FALLO sprites del matchup: ' + s + '/' + off; })()`),
     c.C('team_preview'),
     // Marcas en directo: en el turno 3, las tres marcas apuntan su línea en las notas sin abrirlas.
     c.J(`Play.fake({ player: true, opp: 'Rival de prueba', mid: 'fake-1', turn: 3, foeMons: window.__six }); document.querySelector('#nbText').value = ''; 1`, 800),

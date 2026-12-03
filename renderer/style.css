@@ -3192,3 +3192,7 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .muarchown{display:inline-flex;gap:4px;margin-left:6px}
 .muarchown input{font:inherit;font-size:12px;color:var(--gold);background:#081639;border:1px solid rgba(255,196,64,.35);border-radius:999px;padding:3px 10px;width:150px}
 .muhead [data-mufold]{font-size:14px;min-width:30px}
+/* 0.35.3 · Jugar: los 6 del matchup preparado (apagados los que no trae el rival) y su arquetipo */
+.mpsix{display:inline-flex;gap:1px;align-items:center;padding:1px 6px;border-radius:10px;background:rgba(6,18,52,.7);border:1px solid var(--line)}
+.mpsix .off{opacity:.3;filter:grayscale(1)}
+.mparch{font-size:12px;font-weight:700;color:var(--gold);background:rgba(255,196,64,.08);border:1px solid rgba(255,196,64,.35);border-radius:999px;padding:2px 9px}
