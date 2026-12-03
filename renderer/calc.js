@@ -203,6 +203,8 @@ ${x.desc}` : head;
       if (sp && !foes.some(f => toID(P.baseSpecies(f.species)) === toID(P.baseSpecies(sp)))) { const m = P.sheetSet(x, U); if (m) foes.push(Object.assign(m, { hp: 100, boosts: {}, live: true, revealed: { item: true, ability: true } })); }
     }
     S.foe = withEdits('foe', foes);
+    // Debilitados de cada lado: Last Respects (+50 de potencia por cada uno) y Supreme Overlord.
+    for (const L of [S.me, S.foe]) { const n = L.filter(x => x.fainted).length; for (const x of L) x.allyKO = n; }
     const act = (side, list) => (side ? side.active : []).filter(i => i >= 0 && list[i]);
     S.meActive = act(b.me, S.me);
     S.foeActive = act(b.foe, S.foe);

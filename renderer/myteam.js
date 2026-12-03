@@ -511,7 +511,7 @@ const MyTeam = (() => {
    * Velocidades en la hoja: la de cada rival (su naturaleza de la hoja y el reparto más común con ella; su objeto, p. ej.
    * Scarf) y, debajo, tus 6: ▲ te mueves antes, ▼ después, = empate. Con Tailwind (tuyo o suyo) o Trick Room (`SH.c`).
    */
-  const SH = { c: 'n' };
+  const SH = { c: 'n', d: (() => { try { return localStorage.getItem('msShDesc') !== '0'; } catch (e) { return true; } })() };
   const SH_C = [['n', 'Normal'], ['tw', 'Tu Tailwind'], ['ftw', 'Su Tailwind'], ['tr', 'Trick Room']];
   let shWait = false;
   function sheetSpeeds(mine) {
@@ -542,11 +542,14 @@ const MyTeam = (() => {
     let h;
     if (!st.live) h = '<div class="card mtempty"><b>Sin combate ahora.</b><span class="note">Cuando empiece un combate, aquí sale la hoja de equipo del rival: sus 6 con objeto, habilidad, naturaleza y movimientos.</span></div>';
     else if (!raw.length) h = `<div class="card mtempty"><b>Este combate no tiene hoja de equipo.</b><span class="note">Lo que se sabe del rival está en la Calculadora.</span></div>${seen.length ? `<div class="tsdpicks">${seen.map(s => spr(s, 'sm')).join('')}</div>` : ''}`;
-    else h = `<div class="tsdhead"><b>Hoja de equipo del rival</b><span style="flex:1"></span><span class="note">${seen.length ? `<span>Han salido</span> ${raw.filter(m => seen.some(s => base(s) === base(m.species))).length} / ${raw.length}` : ''}</span></div>${segC}<div class="shgrid">${raw.map(m => P.sheetCard(m, { abbr: true, played: seen.some(s => base(s) === base(m.species)) ? true : undefined, btn: spdOf(m) })).join('')}</div>`;
+    else h = `<div class="tsdhead"><b>Hoja de equipo del rival</b><button class="btn sm${SH.d ? ' primary' : ''}" data-shd="1" title="${SH.d ? 'Ocultar lo que hacen sus ataques y su habilidad' : 'Ver lo que hacen sus ataques y su habilidad'}">📖 Qué hacen</button><span style="flex:1"></span><span class="note">${seen.length ? `<span>Han salido</span> ${raw.filter(m => seen.some(s => base(s) === base(m.species))).length} / ${raw.length}` : ''}</span></div>${segC}<div class="shgrid${SH.d ? ' shdesc' : ''}">${raw.map(m => P.sheetCard(m, { abbr: true, desc: SH.d, played: seen.some(s => base(s) === base(m.species)) ? true : undefined, btn: spdOf(m) })).join('')}</div>`;
     if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
   }
   document.addEventListener('ms:livefoe', sheetPane);
-  document.addEventListener('click', e => { const b = e.target.closest('#sheetSide [data-shc]'); if (b) { SH.c = b.dataset.shc; sheetPane(); } });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#sheetSide [data-shc]'); if (b) { SH.c = b.dataset.shc; sheetPane(); }
+    if (e.target.closest('#sheetSide [data-shd]')) { SH.d = !SH.d; try { localStorage.setItem('msShDesc', SH.d ? '1' : '0'); } catch (err) { /* nada */ } sheetPane(); }
+  });
   (() => {
     const seg = $('#cpaneSeg'), tb = $('#teamSide'), cb = $('#calcBody'), sb = $('#sheetSide');
     if (!seg || !tb) return;

@@ -389,6 +389,7 @@ document.addEventListener('click', async e => {
 });
 /** Al acabar cada partida tuya sale su ventana (la del Bo3 con las partidas que lleva, o la de la partida suelta)
  *  para poner los datos. Una vez por partida; si ya está abierta la de ese Bo3, se rehace con la nueva. */
+let ASK_LATER = null;
 async function askMarks(saved) {
   if (W2 || !saved || !saved.id || !saved.me || !saved.result) return;
   let asked = [];
@@ -400,7 +401,7 @@ async function askMarks(saved) {
   try { localStorage.setItem('msMarkAsked', JSON.stringify(asked)); } catch (e) { /* nada */ }
   const key = g.games[0].id, ids = g.games.map(y => y.id);
   if (!$('#modal').classList.contains('hide')) {
-    if ($('#modal').dataset.mset !== key) return; // no tapar otra ventana abierta
+    if ($('#modal').dataset.mset !== key) { ASK_LATER = ids; return; } // no tapar otra ventana: sale al cerrarla
     await new Promise(r => setTimeout(r, 900)); // que se guarde lo que estabas escribiendo antes de rehacerla
   }
   openSet(ids, { ask: true });
@@ -592,7 +593,11 @@ async function openDetail(id, back) {
     await api.remove(id); closeModal(); load();
   };
 }
-function closeModal() { delete $('#modal').dataset.sticky; $('#modal').classList.add('hide'); $('#modalBox').onclick = $('#modalBox').onchange = null; if (VIEW === 'dash') Dash.render(); }
+function closeModal() {
+  delete $('#modal').dataset.sticky; delete $('#modal').dataset.mset; $('#modal').classList.add('hide'); $('#modalBox').onclick = $('#modalBox').onchange = null; if (VIEW === 'dash') Dash.render();
+  // La ventana de una partida que acabó mientras había otra abierta.
+  if (ASK_LATER) { const ids = ASK_LATER; ASK_LATER = null; setTimeout(() => { if ($('#modal').classList.contains('hide')) openSet(ids, { ask: true }); else ASK_LATER = ids; }, 50); }
+}
 // Las ventanas no se cierran con un clic fuera ni con Esc: solo con sus botones (Cerrar, ← Atrás, Guardar…).
 
 /* ---------- Macar Dex dentro de la app (se carga la primera vez que se abre) ---------- */
@@ -775,7 +780,8 @@ api.onChanged(d => {
     if (!(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) && VIEWS[VIEW]) VIEWS[VIEW]();
   }
   if (d && d.other && d.notes) { const x = M.find(y => y.id === d.notes); if (x) api.get(d.notes).then(m => { if (m) x.notes = m.notes; }); }
-  load().then(() => { if (d && d.id && d.result) askMarks(d); });
+  // Aunque falle algo al recargar, la ventana de la partida sale igual.
+  load().catch(e => console.error(e)).then(() => { if (d && d.id && d.result) askMarks(d).catch(e => console.error(e)); });
 });
 if (W2) VIEW = /^[a-z]+$/.test(QS.get('view') || '') && QS.get('view') !== 'jugar' ? QS.get('view') : 'calc';
 // En la otra ventana, su sección cuando ya están los datos y todas las pantallas (los otros archivos se cargan después).

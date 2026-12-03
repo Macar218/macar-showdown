@@ -245,7 +245,7 @@ const P = (() => {
     const megaAb = !m.noMega && megaAbility(m) !== m.ability ? megaAbility(m) : undefined;
     const pk = new calc.Pokemon(G, sp, {
       level: 50, nature: m.nature || 'Hardy', ability: megaAb || m.ability || undefined, item: m.item || undefined,
-      evs, boosts, status: m.status || '', abilityOn: !!m.abilityOn
+      evs, boosts, status: m.status || '', abilityOn: !!m.abilityOn, alliesFainted: Math.min(5, +m.allyKO || 0)
     });
     const hp = m.hp == null ? 100 : m.hp;
     if (m.curHP != null) pk.originalCurHP = Math.max(1, Math.min(pk.maxHP(), m.curHP));
@@ -300,7 +300,9 @@ const P = (() => {
     if (md && md.category === 'Status') return null;
     try {
       const A = mkPoke(att), D = mkPoke(def);
-      const mv = new calc.Move(G, moveName, { isCrit: !!(f && f.crit) || !!opts.crit, isSpread: opts.spread });
+      // Last Respects: el motor no sube su potencia; 50 + 50 por cada Pokémon debilitado de su lado (allyKO).
+      const lr = toID(moveName) === 'lastrespects' && +att.allyKO > 0 ? { overrides: { basePower: 50 + 50 * Math.min(5, +att.allyKO) } } : {};
+      const mv = new calc.Move(G, moveName, { isCrit: !!(f && f.crit) || !!opts.crit, isSpread: opts.spread, ...lr });
       const r = calc.calculate(G, A, D, mv, mkField(f, attSide));
       const dmg = r.damage;
       const flat = Array.isArray(dmg) ? (Array.isArray(dmg[0]) ? dmg[0].map((_, i) => dmg.reduce((a, d) => a + d[i], 0)) : dmg) : [dmg];
@@ -397,11 +399,18 @@ const P = (() => {
     const nat = m.nature && NAT[m.nature];
     const natTxt = nat && nat.plus && nat.plus !== nat.minus ? ` <span class="up">+${SL[nat.plus]}</span> <span class="dn">−${SL[nat.minus]}</span>` : '';
     const mv = (m.moves || []).slice(0, 4).map(x => { const n = nameOf('moves', x), d = moveOf(n); return `<span class="shmv${d ? ` t-${esc(d.type)}` : ''}${d && d.category === 'Status' ? ' st' : ''}" title="${esc(d ? `${TYPES_ES[d.type] || d.type} · ${CATS[d.category] || ''}${d.basePower ? ` · ${d.basePower}` : ''}` : n)}">${esc(n)}</span>`; });
+    if (o.desc) (m.moves || []).slice(0, 4).forEach((x, k) => {
+      // Con «qué hacen»: debajo de cada ataque, su potencia, precisión, prioridad y lo que hace.
+      const n = nameOf('moves', x), d = moveOf(n) || {}, xi = moveInfo(n);
+      const bits = [d.basePower ? `Pot. ${d.basePower}` : '', xi && xi.a ? `Prec. ${xi.a}%` : '', d.priority ? `Prio. ${d.priority > 0 ? '+' : ''}${d.priority}` : ''].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' · ');
+      const txt = xi && xi.desc && !/^No additional effect\.?$|^Sin efectos? adicional(es)?\.?$/i.test(xi.desc) ? xi.desc : '';
+      if (bits || txt) mv[k] = `<div class="shmw">${mv[k]}<small class="shd">${bits ? `<b>${bits}</b>` : ''}${bits && txt ? ' · ' : ''}<span class="nolang">${esc(txt)}</span></small></div>`;
+    });
     while (mv.length < 4) mv.push('<span class="shmv empty">—</span>');
     const badge = o.played == null ? '' : `<em class="${o.played ? 'in' : ''}">${o.played ? 'Jugó' : 'No salió'}</em>`;
     return `<div class="shc${o.played === false ? ' out' : ''}">
       <div class="shh">${spr(m.species, 'sm')}<b class="nolang">${esc(m.species)}</b><span class="shty">${(tl => tl.map(o.dots ? typeDot : o.abbr && tl.length > 1 ? typeShort : typeBadge).join(''))(typesOf(m.species))}</span>${badge}</div>
-      <div class="shi nolang" title="${esc(it || '')}">${ii && ii.img ? `<img src="${ii.img}" alt="">` : ''}<span>${esc(it || '—')}</span></div>${ab ? `<div class="sha nolang" title="${esc(ab)}">${esc(ab)}</div>` : ''}
+      <div class="shi nolang" title="${esc(it || '')}">${ii && ii.img ? `<img src="${ii.img}" alt="">` : ''}<span>${esc(it || '—')}</span></div>${ab ? `<div class="sha nolang" title="${esc(ab)}">${esc(ab)}</div>${o.desc && abilityDesc(ab) ? `<small class="shd sh-ab nolang">${esc(abilityDesc(ab))}</small>` : ''}` : ''}
       ${m.nature ? `<div class="shn"><span class="nolang">${esc(m.nature)}</span>${natTxt}</div>` : ''}
       <div class="shm nolang">${mv.join('')}</div>${o.btn || ''}</div>`;
   }
@@ -998,6 +1007,13 @@ const P = (() => {
     const es = lang() === 'es' && DEXD.es && DEXD.es.md ? DEXD.es.md[d.n] : null;
     return { ...d, desc: es || d.d };
   }
+  /** Qué hace una habilidad (Macar Dex; en español si la app está en español). */
+  function abilityDesc(name) {
+    if (!DEXD || !name) return '';
+    const n = nameOf('abilities', name);
+    const es = lang() === 'es' && DEXD.es && DEXD.es.ad ? DEXD.es.ad[n] : '';
+    return es || (DEXD.abd && DEXD.abd[n]) || '';
+  }
   /** Set de la Macar Dex: habilidad y movimientos de Smogon del mes, objeto y reparto más usados. */
   function dexSet(species) {
     const st = dexOf('sets', species), cs = dexOf('csets', species);
@@ -1272,7 +1288,7 @@ const P = (() => {
   return {
     megaAbility, pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, calcHas, calcSets, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
-    NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, typesOf, effectiveness,
+    NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
     blankSide, blankField, mkPoke, mkField, damage, speed, autoField, megaOf,
     pct, koClass, koEs, bar, cell, typeDot, typeBadge, typeShort, moveTile, sheetCard, statBlock, spLine,

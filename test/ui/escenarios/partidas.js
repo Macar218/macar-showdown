@@ -9,6 +9,10 @@ module.exports = {
     c.A(`(() => { if (!window.__last) return 'OK (sin partidas)'; const k = document.querySelector('#modalBox .mkask b'); return !$('#modal').classList.contains('hide') && k ? 'OK sale al acabar: ' + k.textContent : 'FALLO no sale la ventana al acabar'; })()`),
     c.J(`(async () => { closeModal(); if (window.__last) await askMarks(window.__last); return 1; })()`, 800),
     c.A(`(() => { if (!window.__last) return 'OK (sin partidas)'; return $('#modal').classList.contains('hide') ? 'OK solo una vez' : 'FALLO sale otra vez'; })()`),
+    // Si acaba con otra ventana abierta, no la tapa: sale al cerrarla.
+    c.J(`(async () => { if (!window.__last) return 0; localStorage.setItem('msMarkAsked', '[]'); await P.openInfo('Garchomp'); await askMarks(window.__last); window.__info = !!document.querySelector('#dxQ'); closeModal(); return 1; })()`, 1500),
+    c.A(`(() => { if (!window.__last) return 'OK (sin partidas)'; return window.__info && !$('#modal').classList.contains('hide') && document.querySelector('#modalBox .mkask') ? 'OK sale al cerrar la otra ventana' : 'FALLO no sale después: ' + window.__info; })()`),
+    c.J(`(() => { closeModal(); return 1; })()`, 300),
     // Un Bo3 tuyo (si no hay, una partida suelta) con sus motivos.
     c.J(`(async () => { const g = groupBo3(M.filter(x => x.me)).find(g => g.games.length >= 2) || groupBo3(M.filter(x => x.me))[0]; window.__ids = g ? g.games.map(x => x.id) : []; if (g) await openSet(window.__ids); return window.__ids.length; })()`, 2000),
     c.A(`(() => { if (!window.__ids.length) return 'OK (sin partidas)'; const n = document.querySelectorAll('#modalBox .rwhy').length; return n === window.__ids.length ? 'OK motivos en cada partida (' + n + ')' : 'FALLO bloques de motivos: ' + n; })()`),

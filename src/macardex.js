@@ -62,7 +62,7 @@ class MacarDex {
     const learn = {};
     for (const [k, ids] of Object.entries(w.LEARN || {})) learn[k] = ids.map(i => (list[i] ? list[i].k : null)).filter(Boolean);
     return {
-      t: this.stamp(), src: w.SRC || {}, moves, learn, abil, sets: w.SETS || {}, csets: w.CSETS || {},
+      t: this.stamp(), src: w.SRC || {}, moves, learn, abil, abd: w.ABILITY_EN || {}, sets: w.SETS || {}, csets: w.CSETS || {},
       usage: (w.USAGES && w.USAGES.showdown) || {}, online: (w.USAGES && w.USAGES.online) || {},
       es: { m: (w.ES && w.ES.m) || {}, md: (w.ES && w.ES.md) || {}, a: (w.ES && w.ES.a) || {}, ad: (w.ES && w.ES.ad) || {}, n: (w.ES && w.ES.n) || {} }
     };
