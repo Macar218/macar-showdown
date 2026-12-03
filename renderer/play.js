@@ -273,7 +273,7 @@ const Play = (() => {
 
   /* ---------- tu equipo a Showdown y buscar partida ---------- */
   let searching = false;
-  const regName = () => (typeof SET !== 'undefined' && SET && SET.reg && SET.reg.name) || 'Reg M-C';
+  const regName = () => (typeof SET !== 'undefined' && SET && SET.reg && SET.reg.name) || 'Reg M-D';
   const searchLabel = () => `Buscar partida (${regName()})`;
   const regLabel = () => { const b = $('#sdSearch'); if (b && !searching) b.textContent = searchLabel(); };
   async function myTeamText() {

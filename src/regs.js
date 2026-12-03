@@ -8,6 +8,7 @@ const toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /** Las conocidas. La primera es la de por defecto. */
 const REGS = [
+  { id: 'gen9championsvgc2026regmd', name: 'Reg M-D', limitless: 'M-D' },
   { id: 'gen9championsvgc2026regmc', name: 'Reg M-C', limitless: 'M-C' }
 ];
 

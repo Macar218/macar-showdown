@@ -623,7 +623,7 @@ function regForm() {
   if (pr) return `<div class="regform"><p class="note"><span>La regulación sale de tus regulaciones de Inicio (Temporada): hoy toca</span> <b class="nolang">${esc(P.regName(P.regCur()))}</b> <span class="nolang">(${esc(P.regCur())})</span>. <span>Cámbiala o crea la siguiente allí, con sus fechas y su formato de Showdown.</span></p><button class="btn sm" data-go="inicio" id="regToHome">Ir a Temporada</button></div>`;
   const r = SET.reg || {}, regs = SET.regs || [], known = regs.some(x => x.id === r.id);
   return `<div class="regform"><label class="field">Regulación<select id="regSel">${regs.map(x => `<option value="${esc(x.id)}"${x.id === r.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value=""${known ? '' : ' selected'}>Otra…</option></select></label>
-    <div class="regother${known ? ' hide' : ''}"><label class="field">Formato de Showdown<input type="text" id="regId" value="${esc(known ? '' : r.id || '')}" placeholder="gen9championsvgc2026regmc"></label>
+    <div class="regother${known ? ' hide' : ''}"><label class="field">Formato de Showdown<input type="text" id="regId" value="${esc(known ? '' : r.id || '')}" placeholder="gen9championsvgc2026regmd"></label>
     <label class="field">Nombre<input type="text" id="regName" value="${esc(known ? '' : r.name || '')}" placeholder="Reg M-C"></label>
     <label class="field">Código de Limitless<input type="text" id="regLim" value="${esc(known ? '' : r.limitless || '')}" placeholder="M-C"></label>
     <button class="btn primary" id="regSave">Guardar</button></div></div>`;

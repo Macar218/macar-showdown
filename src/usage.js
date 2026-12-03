@@ -9,7 +9,8 @@ const fs = require('fs');
 const path = require('path');
 
 const BASE = 'https://www.smogon.com/stats/';
-const DEFAULT_FORMAT = 'gen9championsvgc2026regmc';
+const { REGS } = require('./regs');
+const DEFAULT_FORMAT = REGS[0].id;
 const CUTOFF = 1760;
 const DAY = 24 * 3600 * 1000;
 
@@ -21,6 +22,8 @@ function formatCandidates(tier, def = DEFAULT_FORMAT) {
   const out = [];
   if (id) { out.push(id); if (id.endsWith('bo3')) out.push(id.slice(0, -3)); }
   if (def && !out.includes(def)) out.push(def);
+  // Regulación nueva sin estadísticas todavía (Smogon las publica al acabar el mes): los sets de las anteriores.
+  for (const r of REGS) if (!out.includes(r.id)) out.push(r.id);
   return out;
 }
 

@@ -1,0 +1,15 @@
+diff --git a/calc/src/data/items.ts b/calc/src/data/items.ts
+index 3fcc50f..98896f7 100644
+--- a/calc/src/data/items.ts
++++ b/calc/src/data/items.ts
+@@ -722,6 +722,10 @@ const CHAMPIONS = [
+   'Tyranitarite',
+   'Venusaurite',
+   'Victreebelite',
++  'Heatranite',
++  'Latiasite',
++  'Latiosite',
++  'Tatsugirinite',
+ ].sort();
+ 
+ const BERRIES: {[berry: string]: {t: I.TypeName; p: number}} = {

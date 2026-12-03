@@ -191,8 +191,21 @@ t('hoja de equipo abierta (showteam)', () => {
   assert.strictEqual(s.p2.sheet, null);
 });
 
+t('motor de daño Reg M-D (Pokémon, megapiedras, Choice Band, Assault Vest)', () => {
+  const c = require('../vendor/smogon-calc/dist');
+  const g = c.Generations.get(0);
+  for (const s of ['heatran', 'heatranmega', 'latiasmega', 'latiosmega', 'tatsugiridroopymega', 'dondozo', 'regieleki', 'greninjabond']) assert.ok(g.species.get(s), s);
+  assert.deepStrictEqual(g.items.get('heatranite').megaStone, { Heatran: 'Heatran-Mega' });
+  assert.strictEqual(g.items.get('tatsugirinite').megaStone['Tatsugiri-Droopy'], 'Tatsugiri-Droopy-Mega');
+  const f = new c.Field({ gameType: 'Doubles' }), eq = new c.Move(g, 'Earthquake');
+  const dmg = (it, dit) => c.calculate(g, new c.Pokemon(g, 'Garchomp', { level: 50, item: it, nature: 'Adamant', evs: { atk: 32 } }), new c.Pokemon(g, 'Dondozo', { level: 50, item: dit }), eq, f).range()[1];
+  assert.ok(dmg('Choice Band') > dmg('Life Orb') && dmg('Life Orb') > dmg());
+  const sp = it => c.calculate(g, new c.Pokemon(g, 'Latios', { level: 50, nature: 'Modest', evs: { spa: 32 } }), new c.Pokemon(g, 'Dondozo', { level: 50, item: it }), new c.Move(g, 'Draco Meteor'), f).range()[1];
+  assert.ok(sp('Assault Vest') < sp());
+});
+
 t('motor de daño Champions (nivel 50, SP)', () => {
-  const c = require('@smogon/calc');
+  const c = require('../vendor/smogon-calc/dist');
   const g = c.Generations.get(0);
   const a = new c.Pokemon(g, 'Sneasler', { level: 50, nature: 'Adamant', evs: { hp: 2, atk: 32, spe: 32 } });
   assert.deepStrictEqual([a.maxHP(), a.rawStats.atk, a.rawStats.spe], [157, 200, 172]);

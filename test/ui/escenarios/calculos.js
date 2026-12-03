@@ -32,6 +32,8 @@ module.exports = {
   desc: 'Cálculos: título, copiar/pegar y contra los rivales',
   steps: c => [
     c.start(),
+    // Reg M-D: Pokémon, megapiedras y objetos nuevos en el motor y en la app.
+    c.A(`(() => { const m = { ...P.blankMon('Heatran'), item: 'Heatranite', nature: 'Modest', evs: { hp: 0, atk: 0, def: 0, spa: 32, spd: 0, spe: 0 } }; const f = { ...P.blankMon('Latios'), item: 'Assault Vest' }; const r = P.damage(m, f, 'Flash Cannon'); const r0 = P.damage(m, { ...f, item: '' }, 'Flash Cannon'); const iv = (window.ITEMS_DATA || []).some(x => x.n === 'Assault Vest') && (window.ITEMS_DATA || []).some(x => x.n === 'Tatsugirinite'); return P.megaOf(m) === 'Heatran-Mega' && P.megaAbility(m) === 'Water Compaction' && r && r0 && r.hi < r0.hi && iv ? 'OK Reg M-D: Heatran-Mega, Assault Vest' : 'FALLO Reg M-D: ' + JSON.stringify({ mega: P.megaOf(m), ab: P.megaAbility(m), r: r && (r.hi || r.err), r0: r0 && (r0.hi || r0.err), iv }); })()`),
     // Dos sets tuyos: Charizard con 3 cálculos y Garchomp sin ninguno.
     c.J(`(async () => {
       const rg = P.regCur();

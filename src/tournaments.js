@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 
 const API = 'https://play.limitlesstcg.com/api';
-const FORMAT = 'M-C';
+const FORMAT = 'M-D';
 const DAYS = 30, MIN_PLAYERS = 16, MAX_TOURS = 30, TOP = 8, REFRESH = 12 * 3600 * 1000;
 
 const toID = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
