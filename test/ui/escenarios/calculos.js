@@ -139,6 +139,21 @@ module.exports = {
     c.J(`(() => { const b = document.querySelector('[data-muadd="blank"]'); if (b) b.click(); return !!b; })()`, 1500),
     c.J(`(() => { const t = document.querySelector('.munotes textarea[data-mf="notes"]'); if (!t) return 0; t.value = Array.from({ length: 12 }, (_, i) => 'Línea ' + (i + 1) + ': qué vigilar en este matchup y cómo jugarlo.').join('\\n'); t.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`, 800),
     c.A(`(() => { const t = document.querySelector('.munotes textarea[data-mf="notes"]'); if (!t) return 'FALLO sin matchup'; const lh = parseFloat(getComputedStyle(t).lineHeight), lines = (t.clientHeight - 16) / lh; return lines > 4.6 && lines < 5.6 && t.scrollHeight > t.clientHeight + 20 ? 'OK 5 líneas a la vista y barra desde la 6.ª (' + lines.toFixed(1) + ')' : 'FALLO cuadro: ' + lines.toFixed(1) + ' líneas, ' + t.clientHeight + ' / ' + t.scrollHeight; })()`),
+    // Matchups: reducir uno (solo sus 6, nombre y arquetipo), arquetipo propio en amarillo, reducir/expandir todos.
+    c.J(`(async () => { await new Promise(r => setTimeout(r, 600)); const row = document.querySelectorAll('.murow'); const last = row[row.length - 1]; last.querySelector('[data-mufold]').click(); return 1; })()`, 900),
+    c.A(`(() => { const rows = document.querySelectorAll('.murow'); const last = rows[rows.length - 1]; return last.classList.contains('mufold') && !last.querySelector('.mubody') && last.querySelector('.mumini') ? 'OK matchup reducido' : 'FALLO reducir: ' + last.className; })()`),
+    c.J(`(() => { const rows = document.querySelectorAll('.murow'); rows[rows.length - 1].querySelector('[data-muarch]').click(); return 1; })()`, 700),
+    c.J(`(() => { const i = document.querySelector('#muArchOwn'); if (!i) return 0; i.value = 'Sun Hard TR'; document.querySelector('[data-muarchown]').click(); return 1; })()`, 900),
+    c.A(`(() => { const rows = document.querySelectorAll('.murow'); const b = rows[rows.length - 1].querySelector('.muarch'); const col = getComputedStyle(b).color; return b.textContent.includes('Sun Hard TR') && !document.querySelector('.muarchpick') ? 'OK arquetipo propio (' + col + ')' : 'FALLO arquetipo: ' + b.textContent; })()`),
+    c.J(`(() => { const rows = document.querySelectorAll('.murow'); rows[rows.length - 1].querySelector('[data-mufold]').click(); return 1; })()`, 900),
+    c.J(`(() => { document.querySelector('[data-mufoldall]').click(); return 1; })()`, 900),
+    c.A(`(() => { const r = [...document.querySelectorAll('.murow')]; const b = document.querySelector('[data-mufoldall]'); return r.every(x => x.classList.contains('mufold')) && /Expandir|Expand/.test(b.textContent) ? 'OK todos reducidos (' + r.length + ')' : 'FALLO reducir todos'; })()`),
+    c.C('mu-reducidos'),
+    c.J(`(() => { document.querySelector('[data-mufoldall]').click(); return 1; })()`, 900),
+    c.A(`(() => { const r = [...document.querySelectorAll('.murow')]; return r.every(x => !x.classList.contains('mufold')) ? 'OK todos expandidos' : 'FALLO expandir todos'; })()`),
+    // Calculadora: al añadir un rival, primero «Todos los Pokémon».
+    c.J(`(() => { P.pickMon({ side: 'foe', title: 'Elegir rival', onPick: () => {} }); return 1; })()`, 900),
+    c.A(`(() => { const b = document.querySelector('#modalBox [data-ptab]'); const r = b && b.dataset.ptab === 'all' && b.getAttribute('aria-pressed') === 'true' ? 'OK rival: primero todos' : 'FALLO pestañas: ' + (b && b.dataset.ptab); closeModal(); return r; })()`),
     c.C('calculos_matchups'),
     // Jugar: tercera pestaña «Hoja del rival» (sin combate, un aviso; con hoja, sus 6 y los que han salido).
     c.J(`(() => { show('jugar'); if ($('#calcPanel').classList.contains('closed')) $('#calcToggle').click(); return 1; })()`, 1500),

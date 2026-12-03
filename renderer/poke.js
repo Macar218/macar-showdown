@@ -1199,7 +1199,7 @@ const P = (() => {
     const [U, T, PC] = await Promise.all([usage(), tour(), pcReg()]);
     const box = $('#modalBox');
     box.onclick = box.onchange = box.oninput = null;
-    let tab = T ? 'tour' : 'all', q = '';
+    let tab = opts.side === 'foe' || !T ? 'all' : 'tour', q = ''; // al rival, primero todos los Pokémon
     const rank = T ? tourRank(T).map(id => calcSpecies(id)).filter(Boolean) : usageRank(U).map(n => calcSpecies(n)).filter(Boolean);
     const draw = () => {
       let items;
@@ -1209,7 +1209,7 @@ const P = (() => {
       if (q) items = items.filter(i => `${i.label} ${i.species}`.toLowerCase().includes(q));
       box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>${esc(opts.title || 'Elige un Pokémon')}</h2>
         <p class="note">Elige un set: uno de los más llevados en los torneos, uno de tu PC o cualquiera (luego lo retocas en Editar).</p>
-        <div class="row-btns"><div class="seg">${[['tour', 'Más usados'], ['pc', `Mi PC (${PC.length})`], ['all', 'Todos']].map(([k, l]) => `<button data-ptab="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>
+        <div class="row-btns"><div class="seg">${[['all', 'Todos los Pokémon'], ['tour', 'Más usados'], ['pc', `Mi PC (${PC.length})`]].map(([k, l]) => `<button data-ptab="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>
           <input type="search" id="pkQ" placeholder="Buscar por nombre…" value="${esc(q)}" style="flex:1"><button class="btn" data-pkmanual="1">Pegar un set…</button></div>
         <div class="pkgrid">${items.slice(0, 240).map(i => `<button class="pkcell" data-pk="${esc(i.key)}" title="${esc(i.label)}">${spr(i.species)}<b>${esc(i.label)}</b><small>${esc(i.sub)}</small></button>`).join('') || '<p class="note">Nada coincide con esa búsqueda.</p>'}</div>`;
       $('#mClose').onclick = closeModal;

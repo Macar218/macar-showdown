@@ -3177,3 +3177,18 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .hmwsgrid .hmws.good b{color:var(--good)}.hmwsgrid .hmws.bad b{color:var(--bad)}
 .hmwksum .hmprogbar{margin:4px 0 8px}
 .hmwsgoals{margin-top:10px;display:flex;flex-direction:column;gap:6px}.hmwsgoals h3{margin:0 0 2px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
+/* 0.35.1 · Matchups: reducir/expandir y arquetipo (siempre en amarillo, auto o tuyo) */
+.muarch{cursor:pointer;color:var(--gold);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.muarch:hover{border-color:var(--gold)}
+.muarch small{font-size:10px;font-weight:600;opacity:.75;text-transform:uppercase;letter-spacing:.04em}
+.muarch.empty{opacity:.8}
+.murow.mufold .muhead{border-bottom:0}
+.mumini{display:inline-flex;gap:2px;align-items:center}
+.mumini .spr{width:36px;height:36px}
+.muarchpick{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 10px;border-bottom:1px solid var(--line);background:rgba(255,196,64,.05)}
+.muarchpick .note{margin-right:6px}
+.muarchpick .chipbtn{margin:0;color:var(--gold);border-color:rgba(255,196,64,.35)}
+.muarchpick .chipbtn.on{background:rgba(255,196,64,.18);border-color:var(--gold);color:var(--gold)}
+.muarchown{display:inline-flex;gap:4px;margin-left:6px}
+.muarchown input{font:inherit;font-size:12px;color:var(--gold);background:#081639;border:1px solid rgba(255,196,64,.35);border-radius:999px;padding:3px 10px;width:150px}
+.muhead [data-mufold]{font-size:14px;min-width:30px}

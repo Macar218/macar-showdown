@@ -9,7 +9,10 @@
 /* global $, esc, spr, api, P, DB, SET, SESS, TEAMS_ME, loadTeams, VIEWS, show, M, Stats, teamOf, Viewer, Undo, Doc, Sess, closeModal, newId */
 
 const Matchups = (() => {
-  const V = { teamId: null, q: '', pick: null, edit: null, msg: '', open: null };
+  const V = { teamId: null, q: '', pick: null, edit: null, msg: '', open: null, arch: null };
+  // Matchups reducidos (solo sus 6, nombre y arquetipo): ids guardados en msMuFold.
+  const FOLD = new Set((() => { try { return JSON.parse(localStorage.getItem('msMuFold') || '[]'); } catch (e) { return []; } })());
+  const saveFold = () => { try { localStorage.setItem('msMuFold', JSON.stringify([...FOLD])); } catch (e) { /* nada */ } };
   const ROLES = ['Lead', 'Lead', 'Atrás', 'Atrás'];
   const blankRow = () => ({ id: newId('mu'), name: '', arch: '', mons: ['', '', '', '', '', ''], sets: '', paste: '', code: '', a: ['', '', '', ''], b: ['', '', '', ''], notes: '', up: Date.now() });
 
@@ -78,20 +81,25 @@ const Matchups = (() => {
     const w = list.filter(s => s.result === 'win').length, l = list.filter(s => s.result === 'loss').length;
     const guess = r.arch ? '' : P.archetypeOf(r.mons.filter(Boolean));
     const big = V.big === r.id;
-    const open = big || V.open === r.id;
+    const fold = !big && FOLD.has(r.id);
+    const open = big || (!fold && V.open === r.id);
+    const arch = r.arch || guess;
     let sheet = '';
     if (big && r.sets) { try { const S = P.parseTeam(r.sets).sets; if (S.length) sheet = `<div class="mubigsets"><h4>Sus sets</h4><div class="shgrid shwide">${S.slice(0, 6).map(m => P.sheetCard(m)).join('')}</div></div>`; } catch (e) { sheet = ''; } }
-    return `<div class="murow${big ? ' big' : ''}" data-row="${r.id}">
+    return `<div class="murow${big ? ' big' : ''}${fold ? ' mufold' : ''}" data-row="${r.id}">
       <div class="muhead"><span class="mun">${String(i + 1).padStart(2, '0')}</span>
+        ${big ? '' : `<button class="btn sm ibtn" data-mufold="${r.id}" title="${fold ? 'Expandir: ver los planes y las notas' : 'Reducir: solo sus 6, el nombre y el arquetipo'}">${fold ? '▸' : '▾'}</button>`}
         <button class="btn sm${big ? '' : ' primary'}" data-mubig="${r.id}" title="${big ? 'Volver a la lista' : 'Abrirlo en grande para escribir y verlo con detalle'}">${big ? '← Todos' : '⤢ Abrir'}</button>
         <input class="muname" data-mf="name" value="${esc(r.name)}" placeholder="Nombre del matchup (p. ej. Sun · Chari-Floette)" maxlength="80">
-        <input class="muarch" data-mf="arch" list="dlArch" value="${esc(r.arch)}" placeholder="${esc(guess || 'Arquetipo')}" maxlength="40" title="Arquetipo: Sun, Rain, Trick Room, Tailwind…${guess ? ` Detectado: ${guess}` : ''}">
+        <button class="muarch${arch ? '' : ' empty'}" data-muarch="${r.id}" title="Arquetipo${r.arch ? '' : guess ? ' (detectado solo)' : ''}: pulsa para elegir uno más concreto o escribir el tuyo">${esc(arch || 'Arquetipo')}${r.arch || !guess ? '' : ' <small>auto</small>'} ▾</button>
+        ${fold ? `<span class="mumini">${r.mons.map(m => m ? spr(m, 'sm') : '').join('')}</span>` : ''}
         ${list.length ? `<button class="murec ${w > l ? 'win' : l > w ? 'loss' : ''}" data-murec="${r.id}" title="Tus partidas con este equipo contra él (al menos 4 de sus Pokémon)">${w}–${l}</button>` : '<span class="murec none" title="Aún no has jugado contra este equipo con el tuyo">sin partidas</span>'}
         <span style="flex:1"></span>
         ${suggest(list) ? `<button class="btn sm" data-musug="${r.id}" title="Plan A con los leads y los de atrás que más llevaste cuando ganaste">Plan de tus victorias</button>` : ''}
         <button class="btn sm ibtn" data-mumove="${r.id}:-1" title="Subir"${i ? '' : ' disabled'}>↑</button><button class="btn sm ibtn" data-mumove="${r.id}:1" title="Bajar"${i < n - 1 ? '' : ' disabled'}>↓</button>
         <button class="btn sm ibtn" data-mudup="${r.id}" title="Duplicar">⧉</button><button class="btn sm ibtn danger" data-mudel="${r.id}" title="Borrar (Ctrl+Z para deshacer)">×</button></div>
-      <div class="mubody">
+      ${V.arch === r.id ? archHTML(r, guess) : ''}
+      ${fold ? '' : `<div class="mubody">
         <div class="murival"><div class="muslots six">${r.mons.map((m, k) => (V.edit && V.edit.row === r.id && V.edit.i === k
           ? `<input class="muedit" data-muedit="${r.id}:${k}" list="dlSpecies" value="${esc(m)}" placeholder="Pokémon">`
           : slot(m, `data-mumon="${r.id}:${k}"`))).join('')}</div>
@@ -100,11 +108,21 @@ const Matchups = (() => {
         <div class="munotes"><h4>A tener en cuenta</h4><textarea data-mf="notes" placeholder="Qué vigilar, cálculos, cómo te abre, qué no puede pasar…">${esc(r.notes)}</textarea></div>
         ${planHTML(r, 'b', my)}
         <div class="munotes mubn"><h4>Cómo usar el Plan B</h4><textarea data-mf="bn" placeholder="Cuándo pasar al Plan B y cómo jugarlo en este matchup…">${esc(r.bn || '')}</textarea></div>
-      </div>
+      </div>`}
       ${sheet}
       ${big ? `<h4 class="mubigh">Tus partidas contra este equipo ${list.length ? `<span class="note">${w}–${l}</span>` : '<span class="note">ninguna aún</span>'}</h4>` : ''}
       ${open ? `<div class="mugames">${list.slice(0, big ? 40 : 12).map(s => `<button class="gbtn ${s.result || ''}" data-view="${esc(s.id)}" title="${esc(new Date(s.endedAt).toLocaleDateString())} · vs ${esc(Stats.theirs(s).name)}">▶ ${s.result === 'win' ? 'V' : s.result === 'loss' ? 'D' : 'E'} · ${esc(Stats.leadKey(Stats.mine(s).leads))}</button>`).join('')}</div>` : ''}
     </div>`;
+  }
+
+  /** Elegir el arquetipo: los de la lista, el detectado o uno tuyo. */
+  function archHTML(r, guess) {
+    const own = r.arch && !P.ARCHETYPES.includes(r.arch) ? r.arch : '';
+    return `<div class="muarchpick"><span class="note">Arquetipo</span>
+      ${guess ? `<button class="chipbtn${r.arch ? '' : ' on'}" data-muarchset="" title="El que detecta la app con sus 6">Auto: ${esc(guess)}</button>` : ''}
+      ${P.ARCHETYPES.map(a => `<button class="chipbtn${r.arch === a ? ' on' : ''}" data-muarchset="${esc(a)}">${esc(a)}</button>`).join('')}
+      <span class="muarchown"><input id="muArchOwn" value="${esc(own)}" placeholder="Personalizado…" maxlength="40"><button class="btn sm primary" data-muarchown="1">Poner</button></span>
+      <button class="btn sm" data-muarchx="1">Cerrar</button></div>`;
   }
 
   async function render() {
@@ -112,7 +130,6 @@ const Matchups = (() => {
     if (!el) return;
     await Promise.all([P.dex(), ready()]);
     P.datalists();
-    if (!$('#dlArch')) document.body.insertAdjacentHTML('beforeend', `<datalist id="dlArch">${P.ARCHETYPES.map(a => `<option value="${esc(a)}">`).join('')}</datalist>`);
     const team = await pickTeam();
     const T = await myTeams();
     const head = `<div class="head"><div><h1>Match<span>ups</span></h1><p class="note" style="margin-top:4px">Tu plan contra cada equipo: Plan A, Plan B (2 leads + 2 atrás) y qué tener en cuenta. Va al documento.</p></div>
@@ -127,6 +144,7 @@ const Matchups = (() => {
         <div class="mulinks"><input id="muMyPaste" value="${esc(D.paste)}" placeholder="Tu Pokepaste">${D.paste ? `<button class="btn sm ibtn" data-muopen="${esc(D.paste)}" title="Abrir el Pokepaste">↗</button>` : ''}<input id="muMyCode" value="${esc(D.code)}" placeholder="Código" class="mucode" maxlength="20"></div></div>
       <div class="mubar${V.big ? ' hide' : ''}"><b class="mutitle">Matchups <span class="note">${D.rows.length}</span></b>
         <input id="muQ" value="${esc(V.q)}" placeholder="Buscar: nombre, arquetipo o Pokémon…">
+        ${D.rows.length ? `<button class="btn sm" data-mufoldall="1" title="${D.rows.every(r => FOLD.has(r.id)) ? 'Ver todos con sus planes' : 'Ver solo sus 6, el nombre y el arquetipo'}">${D.rows.every(r => FOLD.has(r.id)) ? '▸ Expandir todos' : '▾ Reducir todos'}</button>` : ''}
         <button class="btn sm primary" data-muadd="blank">+ Matchup</button><button class="btn sm" data-muadd="paste" title="Desde un Pokepaste o pegando el equipo">+ Desde Pokepaste</button><button class="btn sm" data-muadd="games" title="Los equipos rivales de tus partidas con este equipo">+ De tus partidas</button><button class="btn sm" data-muadd="box" title="Los equipos rivales de tu Team Box (Mi PC)">+ De Team Box</button></div>
       ${V.msg ? `<p class="note mumsg">${esc(V.msg)}</p>` : ''}
       <div class="mulist">${rows.length ? rows.map(r => rowHTML(r, team, my, D.rows.indexOf(r), D.rows.length)).join('') : `<div class="card mtempty"><b>${D.rows.length ? 'Ningún matchup con esa búsqueda.' : 'Aún no tienes matchups.'}</b><span class="note">Añade un rival: vacío, desde su Pokepaste, de tus partidas o de tu Team Box.</span></div>`}</div>`;
@@ -140,7 +158,7 @@ const Matchups = (() => {
     delete r.setsList;
     D.rows.push(r);
     await saveTeam(team.id, D);
-    V.msg = `Matchup añadido: ${r.name || r.mons.filter(Boolean).slice(0, 2).join(' + ')}.`;
+    { const nm = r.name || r.mons.filter(Boolean).slice(0, 2).join(' + '); V.msg = nm ? `Matchup añadido: ${nm}.` : 'Matchup añadido.'; }
     closeModal();
     await render();
     const el = document.querySelector(`.murow[data-row="${r.id}"]`);
@@ -219,6 +237,16 @@ const Matchups = (() => {
       if (d.muadd) { if (d.muadd === 'blank') addRow(team, {}); else addModal(d.muadd, team); return; }
       if (d.muopen) { api.openExternal(d.muopen); return; }
       if (d.view) { Viewer.open(d.view); return; }
+      if (d.mufold) { if (FOLD.has(d.mufold)) FOLD.delete(d.mufold); else FOLD.add(d.mufold); saveFold(); await render(); const r = document.querySelector(`.murow[data-row="${CSS.escape(d.mufold)}"]`); if (r) r.scrollIntoView({ block: 'nearest' }); return; }
+      if (d.mufoldall) { const D = await ofTeam(team.id); const all = D.rows.every(r => FOLD.has(r.id)); for (const r of D.rows) { if (all) FOLD.delete(r.id); else FOLD.add(r.id); } saveFold(); render(); return; }
+      if (d.muarch) { V.arch = V.arch === d.muarch ? null : d.muarch; await render(); const i = $('#muArchOwn'); if (i && !i.value) i.focus(); return; }
+      if (d.muarchx) { V.arch = null; render(); return; }
+      if (d.muarchset != null || d.muarchown) {
+        const id = V.arch, v = d.muarchown ? ($('#muArchOwn').value || '').trim().slice(0, 40) : d.muarchset;
+        V.arch = null;
+        if (id) await patchRow(id, r => { r.arch = v; });
+        render(); return;
+      }
       if (d.murec) { V.open = V.open === d.murec ? null : d.murec; render(); return; }
       if (d.mubig) { V.big = V.big === d.mubig ? null : d.mubig; V.pick = null; V.edit = null; await render(); const r = document.querySelector(`.murow[data-row="${CSS.escape(d.mubig)}"]`); if (r) r.scrollIntoView({ block: 'start' }); return; }
       if (d.mumon) { const [row, i] = d.mumon.split(':'); V.edit = { row, i: +i }; await render(); const inp = $('.muedit'); if (inp) { inp.focus(); inp.select(); } return; }
@@ -278,6 +306,7 @@ const Matchups = (() => {
       render();
     };
     el.addEventListener('keydown', e => {
+      if (e.target.id === 'muArchOwn' && e.key === 'Enter') { e.preventDefault(); const b = el.querySelector('[data-muarchown]'); if (b) b.click(); return; }
       const inp = e.target.closest('.muedit');
       if (!inp) return;
       if (e.key === 'Enter') { e.preventDefault(); commit(inp); } else if (e.key === 'Escape') { e.stopPropagation(); V.edit = null; render(); }
@@ -288,7 +317,7 @@ const Matchups = (() => {
   /** Lo que el documento necesita: tus datos y los matchups de un equipo. */
   async function forDoc(teamId) {
     const D = await ofTeam(teamId);
-    return { ...D, rows: D.rows.map(r => ({ ...r, games: games(teamId, r.mons) })) };
+    return { ...D, rows: D.rows.map(r => ({ ...r, arch: r.arch || P.archetypeOf(r.mons.filter(Boolean)), games: games(teamId, r.mons) })) };
   }
 
   bind();
