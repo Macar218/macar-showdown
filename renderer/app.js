@@ -387,21 +387,23 @@ document.addEventListener('click', async e => {
   row.outerHTML = markHTML({ id, mark: x.mark });
   await api.setMark(id, x.mark);
 });
-/** Al acabar un Bo3 tuyo (o una partida suelta fuera de Bo3), sale para marcar sus partidas. Una vez por serie. */
+/** Al acabar cada partida tuya sale su ventana (la del Bo3 con las partidas que lleva, o la de la partida suelta)
+ *  para poner los datos. Una vez por partida; si ya está abierta la de ese Bo3, se rehace con la nueva. */
 async function askMarks(saved) {
-  if (!saved || !saved.id || !saved.me || !saved.result) return;
+  if (W2 || !saved || !saved.id || !saved.me || !saved.result) return;
   let asked = [];
   try { asked = JSON.parse(localStorage.getItem('msMarkAsked') || '[]'); } catch (e) { asked = []; }
+  if (asked.includes(saved.id)) return;
   const g = groupBo3(M.filter(s => s.me)).find(x => x.games.some(y => y.id === saved.id));
-  if (!g || !g.bo3) return;
-  const w = g.games.filter(y => y.result === 'win').length, l = g.games.filter(y => y.result === 'loss').length;
-  if (w < 2 && l < 2 && g.games.length < 3) return;
-  const key = g.games[0].id;
-  if (asked.includes(key)) return;
-  asked = [...asked, key].slice(-200);
+  if (!g) return;
+  asked = [...asked, saved.id].slice(-300);
   try { localStorage.setItem('msMarkAsked', JSON.stringify(asked)); } catch (e) { /* nada */ }
-  if (!$('#modal').classList.contains('hide')) return;
-  openSet(g.games.map(y => y.id), { ask: true });
+  const key = g.games[0].id, ids = g.games.map(y => y.id);
+  if (!$('#modal').classList.contains('hide')) {
+    if ($('#modal').dataset.mset !== key) return; // no tapar otra ventana abierta
+    await new Promise(r => setTimeout(r, 900)); // que se guarde lo que estabas escribiendo antes de rehacerla
+  }
+  openSet(ids, { ask: true });
 }
 
 /** Una partida o un match Bo3: rondas, leads, reservas, megas, las notas de cada partida y las notas finales. */
@@ -416,7 +418,9 @@ async function openSet(ids, opts) {
   const back = (sd, s) => s[sd].brought.filter(x => !s[sd].leads.includes(x));
   const sheet = games.map(g => g.summary[opSd].sheet).find(Boolean);
   const bo3 = games.length > 1 || /bo3/.test(s0.formatId || '');
-  $('#modalBox').innerHTML = `${opts && opts.ask ? `<div class="mkask"><b>${bo3 ? 'Bo3 terminado' : 'Partida terminada'}</b><span>Marca qué decidió cada partida y si quieres analizarla. Luego puedes filtrarlas en Dashboard → Partidas.</span></div>` : ''}<div class="head"><div><h1 style="font-size:22px">${bo3 ? 'Bo3 ' : ''}vs <span class="nolang">${esc(s0[opSd].name)}</span> ${bo3 ? `<span class="pill ${w > l ? 'win' : l > w ? 'loss' : 'tie'}">${w}–${l}</span>` : pill(s0.result)}</h1>
+  const over = !bo3 || w >= 2 || l >= 2 || games.length >= 3;
+  $('#modal').dataset.mset = key;
+  $('#modalBox').innerHTML = `${opts && opts.ask ? `<div class="mkask"><b>${!bo3 ? 'Partida terminada' : over ? 'Bo3 terminado' : `Bo3: G${games.length} terminada`}</b><span>Marca qué decidió cada partida y si quieres analizarla. Luego puedes filtrarlas en Dashboard → Partidas.</span></div>` : ''}<div class="head"><div><h1 style="font-size:22px">${bo3 ? 'Bo3 ' : ''}vs <span class="nolang">${esc(s0[opSd].name)}</span> ${bo3 ? `<span class="pill ${w > l ? 'win' : l > w ? 'loss' : 'tie'}">${w}–${l}</span>` : pill(s0.result)}</h1>
       <p class="note">${fmtDate(s0.endedAt)} · ${esc(s0.format)}</p></div><button class="btn" id="mClose">Cerrar</button></div>
     <div class="rounds">${games.map((g, i) => { const s = g.summary; return `<div class="round">
       <div class="rhead"><b>G${i + 1}</b>${pill(s.result)}<span class="note">${s.turns} turnos</span><span style="flex:1"></span><button class="btn sm" data-open="${esc(s.id)}">Detalles</button></div>

@@ -4,6 +4,11 @@ module.exports = {
   desc: 'Bo3 con motivos y filas de Partidas alineadas',
   steps: c => [
     c.start(),
+    // Al acabar una partida tuya sale sola su ventana (la del Bo3 con las que lleva); una vez por partida.
+    c.J(`(async () => { const s = M.filter(x => x.me && x.result).sort((a, b) => b.endedAt - a.endedAt)[0]; window.__last = s || null; if (!s) return 0; localStorage.setItem('msMarkAsked', '[]'); closeModal(); await askMarks(s); return 1; })()`, 1500),
+    c.A(`(() => { if (!window.__last) return 'OK (sin partidas)'; const k = document.querySelector('#modalBox .mkask b'); return !$('#modal').classList.contains('hide') && k ? 'OK sale al acabar: ' + k.textContent : 'FALLO no sale la ventana al acabar'; })()`),
+    c.J(`(async () => { closeModal(); if (window.__last) await askMarks(window.__last); return 1; })()`, 800),
+    c.A(`(() => { if (!window.__last) return 'OK (sin partidas)'; return $('#modal').classList.contains('hide') ? 'OK solo una vez' : 'FALLO sale otra vez'; })()`),
     // Un Bo3 tuyo (si no hay, una partida suelta) con sus motivos.
     c.J(`(async () => { const g = groupBo3(M.filter(x => x.me)).find(g => g.games.length >= 2) || groupBo3(M.filter(x => x.me))[0]; window.__ids = g ? g.games.map(x => x.id) : []; if (g) await openSet(window.__ids); return window.__ids.length; })()`, 2000),
     c.A(`(() => { if (!window.__ids.length) return 'OK (sin partidas)'; const n = document.querySelectorAll('#modalBox .rwhy').length; return n === window.__ids.length ? 'OK motivos en cada partida (' + n + ')' : 'FALLO bloques de motivos: ' + n; })()`),

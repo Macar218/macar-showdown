@@ -397,7 +397,7 @@ const I18N = (() => {
   // Frases con números (# = un número).
   Object.assign(D, {
     '# partidas': '# matches', '# partida': '# match', '# partidas identificadas': '# identified matches', '# partida identificada': '# identified match', '# partidas con él': '# matches with it',
-    '# partidas guardadas': '# matches saved', '# guardadas': '# saved', 'Turno #': 'Turn #', 'turno #': 'turn #', '# turnos': '# turns', 'Página # de #': 'Page # of #', 'Caja # de #': 'Box # of #',
+    '# partidas guardadas': '# matches saved', '# guardadas': '# saved', 'Turno #': 'Turn #', 'turno #': 'turn #', '# turnos': '# turns', 'Bo3: G# terminada': 'Bo3: G# finished', 'Página # de #': 'Page # of #', 'Caja # de #': 'Box # of #',
     '# equipos': '# teams', '# sesiones': '# sessions', '# rivales': '# rivals', 'contra # rivales': 'against # rivals', '# partidas · #%': '# matches · #%', '#% de los equipos': '#% of teams', '#% de los equipos · # equipos': '#% of teams · # teams',
     '# nueva': '# new', '# nuevas': '# new', 'Importando # de #…': 'Importing # of #…', '# importada': '# imported', '# importadas': '# imported', 'Sets (#)': 'Sets (#)', 'Team Box (#)': 'Team Box (#)', 'Mi PC (#)': 'My PC (#)',
     'Calculando los repartos… #%': 'Calculating spreads… #%', '# de # tiradas lo dejan KO de un golpe.': '# of # rolls OHKO it.', '# de # tiradas lo dejan KO de un golpe (con golpe crítico).': '# of # rolls OHKO it (with a critical hit).',
