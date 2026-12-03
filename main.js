@@ -220,9 +220,12 @@ function setupUpdater() {
   updater.on('download-progress', p => send({ state: 'downloading', version: updateState.version, percent: Math.round(p.percent || 0) }));
   updater.on('update-downloaded', i => send({ state: 'ready', version: i.version }));
   updater.on('error', e => send({ state: 'error', why: String((e && e.message) || e).slice(0, 200) }));
-  const check = () => updater.checkForUpdates().catch(() => {});
+  // Al abrir, cada 30 min y al volver a la ventana (como mucho cada 10 min): una versión recién publicada llega enseguida.
+  let last = 0;
+  const check = () => { if (updateState.state === 'downloading' || updateState.state === 'ready') return; last = Date.now(); updater.checkForUpdates().catch(() => {}); };
   setTimeout(check, 8000);
-  setInterval(check, 3 * 3600 * 1000);
+  setInterval(check, 30 * 60 * 1000);
+  app.on('browser-window-focus', () => { if (Date.now() - last > 10 * 60 * 1000) check(); });
 }
 
 /* ---------- carpeta de datos ---------- */
