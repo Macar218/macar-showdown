@@ -68,7 +68,7 @@ const Sess = (() => {
   async function create(o, start) {
     const day = o.day && Season.isDay(o.day) ? o.day : Season.today();
     const s = {
-      id: newId('s'), name: String(o.name || defName(day)).slice(0, 80), goal: String(o.goal || '').trim().slice(0, 300),
+      id: newId('s'), name: String(o.name || defName(day)).slice(0, 80), goal: String(o.goal || '').trim().slice(0, 900),
       teamId: o.teamId != null ? o.teamId : SET.teamId || '', type: Season.TYPE[o.type] ? o.type : 'play',
       day: o.planned === false ? '' : day, planMin: o.planned === false ? 0 : Math.max(0, +o.planMin || 0), state: 'plan',
       realDay: '', realMin: 0, min: null, track: null, ok: null, notes: '', other: '', lesson: '', created: Date.now(), up: Date.now()

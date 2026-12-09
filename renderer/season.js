@@ -26,6 +26,11 @@ const Season = (() => {
     { k: 'serious', n: 'Juego serio + Análisis', d: 'Bo3 como en torneo. Antes: 4 elegidos, lead y forma de ganar en el objetivo.', parts: { serious: 70, an: 30 } },
     { k: 'tbplay', n: 'TB/Teoría + Jugar + Análisis', d: 'Montar o ajustar un equipo, probarlo y revisar qué ha fallado.', parts: { tb: 40, play: 30, an: 30 } },
     { k: 'tb', n: 'Solo TB/Teoría', d: 'Toda la sesión para team building o teoría (también herramientas de estudio).', parts: { tb: 100 } },
+    { k: 'tbp', n: 'TB + Jugar', d: 'Un tercio de team building o teoría y dos tercios jugando para probarlo.', parts: { tb: 33, play: 67 } },
+    { k: 'tbs', n: 'TB + Juego serio', d: 'Un tercio de team building o teoría y dos tercios de Bo3 como en torneo.', parts: { tb: 33, serious: 67 } },
+    { k: 'oplay', n: 'Solo jugar', d: 'Toda la sesión jugando (volumen), sin análisis.', parts: { play: 100 } },
+    { k: 'oserious', n: 'Solo juego serio', d: 'Toda la sesión en Bo3 como en torneo, sin análisis.', parts: { serious: 100 } },
+    { k: 'oan', n: 'Solo análisis', d: 'Toda la sesión revisando replays y lo que marcaste para analizar.', parts: { an: 100 } },
     { k: 'coach', n: 'Coaching', d: 'Mejor tras un juego serio. Lleva replays y lo que marcaste para analizar.', parts: { an: 100 } },
     { k: 'tour', n: 'Torneo', d: 'Un torneo (online o presencial). Cuenta como juego serio.', parts: { serious: 100 } },
     { k: 'free', n: 'Libre', d: 'Sin plan fijo: lo que te apetezca. El cronómetro cuenta lo que elijas.', parts: { play: 100 } }
@@ -58,7 +63,7 @@ const Season = (() => {
     const keys = PK.filter(k => parts[k] > 0);
     if (!min || !keys.length) return out;
     const tot = keys.reduce((a, k) => a + parts[k], 0);
-    for (const k of keys) { const raw = (min * parts[k]) / tot; out[k] = k === 'an' ? Math.ceil(raw / 5) * 5 : Math.floor(raw / 5) * 5; }
+    for (const k of keys) { const raw = (min * parts[k]) / tot; out[k] = k === 'an' ? Math.ceil(raw / 5) * 5 : Math.round(raw / 5) * 5; }
     const diff = min - sum(out);
     if (diff) { const big = keys.slice().sort((a, b) => parts[b] - parts[a])[0]; out[big] = Math.max(0, out[big] + diff); }
     return out;
@@ -120,7 +125,9 @@ const Season = (() => {
     // Objetivos de la semana: las sesiones con objetivo que no saltaste; cumplidos = los que marcaste al cerrarlas.
     // Cada sesión cuenta en una sola semana: la hecha (o abierta) donde se hizo, la prevista donde está prevista.
     const wg = uniq.filter(s => { const st = stateOf(s, openId); return String(s.goal || '').trim() && st !== 'skip' && inW(st === 'plan' ? s.day : dayCount(s, openId)); });
-    const goals = { n: wg.length, ok: wg.filter(s => s.ok === true).length, ko: wg.filter(s => s.ok === false).length };
+    // Cada sesión puede llevar varios objetivos (0.35.6): cuentan uno a uno.
+    const GS = wg.flatMap(s => goalsOf(s));
+    const goals = { n: GS.length, ok: GS.filter(g => g.ok === true).length, ko: GS.filter(g => g.ok === false).length };
     return {
       k, end, target, focus: w.focus || '', want: w.want || '', note: w.note || '',
       done, prev, doneH, prevH, doneN, planN, goals, rate: ['good', 'meh', 'bad'].includes(w.rate) ? w.rate : '',

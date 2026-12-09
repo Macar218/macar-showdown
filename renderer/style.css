@@ -3202,3 +3202,23 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .shd{display:block;font-size:10.5px;line-height:1.3;color:var(--muted);white-space:normal}
 .shd b{color:var(--ink);font-weight:600}
 .shd.sh-ab{margin-top:-1px;color:#cdb26a}
+.shcseg,.tsdhead{flex:none}
+/* 0.35.6 · Tipos de sesión nuevos y varios objetivos por sesión (✔ / ✘ en cada uno) */
+.hmtc.t-tbp,.hmbs.t-tbp,.hytask.t-tbp,.hywc.t-tbp{border-left-color:#5fa8ff}
+.hmtc.t-tbs,.hmbs.t-tbs,.hytask.t-tbs,.hywc.t-tbs{border-left-color:#d08bff}
+.hmtc.t-oplay,.hmbs.t-oplay,.hytask.t-oplay,.hywc.t-oplay{border-left-color:#1fb8e0}
+.hmtc.t-oserious,.hmbs.t-oserious,.hytask.t-oserious,.hywc.t-oserious{border-left-color:#ff8a1f}
+.hmtc.t-oan,.hmbs.t-oan,.hytask.t-oan,.hywc.t-oan{border-left-color:#2fc777}
+.hmgl{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hmgli{display:flex;align-items:flex-start;gap:5px;line-height:1.3;color:var(--ink)}
+.hmgli>span{min-width:0;overflow-wrap:anywhere}
+.hmgli>i,.hmglk{flex:none;width:18px;height:18px;display:inline-grid;place-items:center;border-radius:5px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);font-style:normal;font-size:11px;font-weight:800;padding:0;cursor:pointer}
+.hmgli>i{cursor:default}
+.hmglk:hover{border-color:var(--accent)}
+.hmgli.ok>i,.hmgli.ok .hmglk{color:var(--good);border-color:rgba(70,214,140,.55);background:rgba(70,214,140,.12)}
+.hmgli.ko>i,.hmgli.ko .hmglk{color:var(--bad);border-color:rgba(255,92,122,.55);background:rgba(255,92,122,.12)}
+.hmgli.ok>span{color:var(--good)}
+.hmgli.ko>span{text-decoration:line-through;text-decoration-color:rgba(255,92,122,.6);color:var(--muted)}
+.hmbs>.hmgl{margin:3px 0 1px;padding-top:4px;border-top:1px dashed var(--line);font-size:12px}
+.hmweek .hmbs>.hmgl{font-size:12.5px}
+.hmgoal .hmgl{margin-top:3px}

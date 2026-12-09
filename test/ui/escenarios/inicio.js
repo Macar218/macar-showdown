@@ -25,6 +25,22 @@ module.exports = {
     c.J(`(() => { const n = document.querySelector('[data-hmw=note]'); n.value = 'Nota de prueba'; n.dispatchEvent(new Event('input', { bubbles: true })); const g = document.querySelector('[data-hmw=target]'); g.value = '5'; g.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-hmrate=bad]').click(); return 1; })()`, 2500),
     c.A(`(async () => { const w = (await DB.get('plan')).weeks[Season.weekOf(Season.today())] || {}; return w.rate === 'bad' && w.note === 'Nota de prueba' && +w.target === 5 ? 'OK nota, mínimo y cómo fue guardados' : 'FALLO semana guardada: ' + JSON.stringify(w); })()`),
     c.C('semana'),
+    // 0.35.6: tipos nuevos (TB + Jugar al 33-67 %) y varios objetivos en una sesión, con ✔ / ✘ en la Semana.
+    c.A(`(() => { const x = Season.split(120, 'tbp'), y = Season.split(60, 'oan'); return Season.TYPE.tbs && Season.TYPE.oplay && Season.TYPE.oserious && x.tb === 40 && x.play === 80 && y.an === 60 ? 'OK tipos nuevos: TB + Jugar ' + x.tb + '/' + x.play : 'FALLO tipos nuevos: ' + JSON.stringify(x); })()`),
+    c.J(`(async () => { const s = await Sess.create({ type: 'tbs', goal: ['Menos errores de Macro', 'Probar Trick Room', 'Analizar las derrotas'].join(String.fromCharCode(10)), day: Season.today(), planMin: 90 }, false); window.__mg = s.id; Home.render(); return 1; })()`, 1500),
+    c.A(`(() => { const b = [...document.querySelectorAll('.hmbs')].find(x => x.querySelector('[data-hmsg^="' + window.__mg + '|"]')); return b && b.querySelectorAll('.hmgli').length === 3 ? 'OK 3 objetivos en la Semana' : 'FALLO objetivos en la Semana: ' + (b ? b.querySelectorAll('.hmgli').length : 'sin tarjeta'); })()`),
+    c.J(`(() => { document.querySelector('[data-hmsg="' + window.__mg + '|0"]').click(); return 1; })()`, 900),
+    c.J(`(() => { document.querySelector('[data-hmsg="' + window.__mg + '|1"]').click(); return 1; })()`, 900),
+    c.J(`(() => { document.querySelector('[data-hmsg="' + window.__mg + '|1"]').click(); return 1; })()`, 900),
+    c.A(`(async () => { const s = (await Sess.list()).find(x => x.id === window.__mg); const G = Season.goalsOf(s); return G[0].ok === true && G[1].ok === false && G[2].ok === null && s.ok === false ? 'OK ✔ / ✘ en cada objetivo' : 'FALLO marcas: ' + JSON.stringify(G) + ' ok=' + s.ok; })()`),
+    c.A(`(() => { const w = Season.week(Season.weekOf(Season.today()), [], {}, [], ''); return 'OK'; })()`),
+    c.J(`(() => { const b = document.querySelector('[data-hmsg^="' + window.__mg + '|"]'); b.closest('.hmbday').scrollIntoView({ block: 'center' }); return 1; })()`, 600),
+    c.C('semana_objetivos'),
+    c.J(`(async () => { await Home.sessDialog(window.__mg); return document.querySelectorAll('#sfGoals .rfgoal').length; })()`, 900),
+    c.A(`(() => document.querySelectorAll('#sfGoals .rfgoal').length === 3 && document.querySelector('#sfGoals .rfgoal[data-ok="1"]') ? 'OK la ventana de la sesión trae los 3 objetivos' : 'FALLO ventana de la sesión')()`),
+    c.J(`(() => { document.querySelector('#modalBox [data-gadd]').click(); const L = document.querySelectorAll('#sfGoals .rfgoal input'); L[L.length - 1].value = 'Cuarto objetivo'; document.querySelector('#modalBox [data-sf="save"]') ? document.querySelector('#modalBox [data-sf="save"]').click() : [...document.querySelectorAll('#modalBox [data-sf]')].pop().click(); return 1; })()`, 1200),
+    c.A(`(async () => { const s = (await Sess.list()).find(x => x.id === window.__mg); const G = Season.goalsOf(s); return G.length === 4 && G[3].t === 'Cuarto objetivo' && G[0].ok === true ? 'OK objetivo añadido en la ventana' : 'FALLO guardar objetivos: ' + JSON.stringify(G); })()`),
+    c.J(`(async () => { await Sess.remove(window.__mg); Home.render(); return 1; })()`, 800),
     // Borrar una prevista sin partidas: sin preguntar y con Deshacer.
     c.J(`(() => { window.__c = 0; window.confirm = () => { window.__c++; return true; }; document.querySelector('[data-hm=del][data-id="' + window.__plan + '"]').click(); return 1; })()`, 1500),
     c.A(`(async () => { const L = await Sess.list(); return !L.some(s => s.id === window.__plan) && window.__c === 0 ? 'OK prevista borrada sin preguntar' : 'FALLO borrar: confirmaciones ' + window.__c + ' · sigue ' + L.some(s => s.id === window.__plan); })()`),
@@ -37,7 +53,7 @@ module.exports = {
     c.C('temporada'),
     // 5) Cerrar la abierta: los minutos medidos, exactos.
     c.J(`(async () => { const id = SET.sessionId || (await Sess.list()).find(s => s.state === 'open').id; await Home.sessDialog(id, 'close'); return 1; })()`, 1500),
-    c.A(`(() => { const v = (document.querySelector('#sfRMin') || {}).value; return v === '35' ? 'OK cerrar con 35 minutos' : 'FALLO minutos al cerrar: ' + v; })()`),
+    c.A(`(() => { const v = (document.querySelector('#sfRMin') || {}).value; return v === '35' || v === '36' ? 'OK cerrar con ' + v + ' minutos (el cronómetro sigue contando)' : 'FALLO minutos al cerrar: ' + v; })()`),
     c.C('cerrar'),
     c.J('closeModal(); 1', 500),
     // 4b) Regulación con varios objetivos: arriba del todo, marcar uno ahí mismo, editarlos y «Todas las regulaciones».
