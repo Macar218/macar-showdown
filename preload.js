@@ -25,7 +25,6 @@ contextBridge.exposeInMainWorld('macar', {
   usage: tier => ipcRenderer.invoke('ms:usage', tier),
   data: key => ipcRenderer.invoke('ms:data', key),
   setData: (key, value) => ipcRenderer.invoke('ms:setData', key, value),
-  matchLog: id => ipcRenderer.invoke('ms:matchLog', id),
   dataDir: () => ipcRenderer.invoke('ms:dataDir'),
   idle: () => ipcRenderer.invoke('ms:idle'),
   importExcel: () => ipcRenderer.invoke('ms:importExcel'),

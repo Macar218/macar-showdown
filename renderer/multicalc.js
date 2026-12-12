@@ -423,5 +423,5 @@ const Multi = (() => {
     return false;
   }
 
-  return { render, renderTree, click, change, _sim: simulate };
+  return { render, renderTree, click, change };
 })();

@@ -79,7 +79,6 @@ const Dash = (() => {
   /** Línea pequeña con la evolución del ELO. */
   const spark = pts => { if (pts.length < 2) return ''; const rs = pts.map(x => x.r), lo = Math.min(...rs), hi = Math.max(...rs), sp = Math.max(1, hi - lo); return `<svg class="dspark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((x, i) => `${(i / (pts.length - 1)) * 100},${26 - ((x.r - lo) / sp) * 24}`).join(' ')}"/></svg>`; };
   /** Barra horizontal pequeña con un %. */
-  const minibar = (x, label) => `<div class="dminib"><span>${label}</span><i><b class="${cls(x)}" style="width:${x && x.n ? wrp(x) : 0}%"></b></i><em>${pc(x)}</em></div>`;
   /** Columnas verticales (hora, día…): alto = % de victorias; encima, las partidas. */
   const vbars = (list, lab) => `<div class="dvbars">${list.map((h, i) => `<div class="dvb${h.n ? '' : ' none'}" title="${h.n ? `${wrp(h)}% · ${h.n} partida${h.n === 1 ? '' : 's'}` : '—'}"><small>${h.n || ''}</small><i><b class="${cls(h) || 'mid'}" style="height:${h.n ? Math.max(4, wrp(h)) : 0}%"></b></i><span>${esc(lab ? lab(h, i) : h.key)}</span></div>`).join('')}</div>`;
 
@@ -263,7 +262,6 @@ const Dash = (() => {
     const species = sets.length ? sets.map(m => m.species) : r.myMons.slice(0, 6).map(x => x.key);
     if (!species.length) return '<div class="card"><p class="note">Elige tu equipo al empezar la sesión y aquí verás cómo rinde cada Pokémon.</p></div>';
     const cards = Stats.teamCards(ms, species);
-    const pctBar = (v, c = '') => `<span class="dpb ${c}"><i style="width:${Math.round(v * 100)}%"></i><em>${Math.round(v * 100)}%</em></span>`;
     const bar2 = (label, v, sub = '', c = '') => `<div class="dtbar"><span>${label}</span><i><b class="${c}" style="width:${Math.max(0, Math.min(100, v))}%"></b></i><em>${Math.round(v)}%</em>${sub ? `<small>${sub}</small>` : ''}</div>`;
     return `<h3 class="dsec">Cómo rinde cada Pokémon</h3><div class="dtcards3">${cards.map((c, i) => {
           const set = sets[i];

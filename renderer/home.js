@@ -284,10 +284,10 @@ const Home = (() => {
   const planOf = s => (s && (s.planMin > 0 || s.planSplit) ? Season.planOfS(s) : null);
   /** Ancho de la barra de un pilar: lo hecho sobre lo previsto. */
   const barW = (done, p) => (p > 0 ? Math.min(100, Math.round((done / p) * 100)) : 0);
-  function actBtns(s, big) {
+  function actBtns(s, big, idle) {
     const t = Sess.trackOf(s), a = Sess.act(), pl = planOf(s);
     // Cada actividad: lo hecho / lo previsto según el tipo de sesión, con su barra. Las que no tocan, más apagadas.
-    return `<div class="sbacts${big ? ' big' : ''}${pl ? ' wplan' : ''}">${['tb', 'play', 'serious', 'an'].map(k => { const p = pl ? pl[k] : 0; return `<button class="sbact p-${k}${a === k ? ' on' : ''}${pl && !p ? ' noplan' : ''}" data-sbact="${k}" aria-pressed="${a === k}" title="${PIL[k]}${p ? ` · ${Season.dur(p)}` : ''}"><span class="sbl">${PIL[k]}</span><span class="sbs">${SHORT[k]}</span><span class="sbv"><b data-sbmin="${k}">${Season.dur(t[k])}</b>${p ? `<small>/ ${Season.dur(p)}</small>` : ''}</span>${p ? `<i class="sbbar"><i data-sbbar="${k}" data-plan="${p}" style="width:${barW(t[k], p)}%"></i></i>` : ''}</button>`; }).join('')}<button class="sbact pause${a === 'pause' ? ' on' : ''}" data-sbact="pause" aria-pressed="${a === 'pause'}" title="Para el cronómetro"><span>⏸ Pausa</span></button></div>`;
+    return `<div class="sbacts${big ? ' big' : ''}${pl ? ' wplan' : ''}">${['tb', 'play', 'serious', 'an'].map(k => { const p = pl ? pl[k] : 0; return `<button class="sbact p-${k}${a === k ? ' on' : ''}${pl && !p ? ' noplan' : ''}" data-sbact="${k}" aria-pressed="${a === k}" title="${PIL[k]}${p ? ` · ${Season.dur(p)}` : ''}"><span class="sbl">${PIL[k]}</span><span class="sbs">${SHORT[k]}</span><span class="sbv"><b data-sbmin="${k}">${Season.dur(t[k])}</b>${p ? `<small>/ ${Season.dur(p)}</small>` : ''}</span>${p ? `<i class="sbbar"><i data-sbbar="${k}" data-plan="${p}" style="width:${barW(t[k], p)}%"></i></i>` : ''}</button>`; }).join('')}<button class="sbact pause${a === 'pause' ? ' on' : ''}${idle ? ' idle' : ''}" data-sbact="pause" aria-pressed="${a === 'pause'}" title="${idle ? 'Pausado: 20 minutos sin tocar el ordenador.' : 'Para el cronómetro'}"><span>${idle ? '⏸ Pausado (20 min sin uso)' : '⏸ Pausa'}</span></button></div>`;
   }
   /** La semana en 7 columnas: cada sesión con su tipo, objetivo, tiempo (previsto → hecho), si la cumpliste y lo que te llevas. */
   function boardHTML(wk, d) {
@@ -1064,7 +1064,7 @@ const Home = (() => {
       .sort((a, b) => String(Season.dayCount(b, s.id)).localeCompare(String(Season.dayCount(a, s.id))) || (b.up || 0) - (a.up || 0))[0];
     el.innerHTML = `<div class="sttop2"><span class="sbtime" title="Tiempo de la sesión">⏱ <b id="sbTimer">${Season.dur(r.total)}</b>${s.planMin > 0 ? `<small> / ${Season.dur(s.planMin)}</small>` : ''}</span><button class="btn sm" data-sbclose="1">Cerrar sesión</button></div>
       <div class="sbinfo"><b class="sbtype">${typeN(s.type)}</b>${s.goal ? `<p class="sbgoal" title="${esc(s.goal)}"><small>Objetivo</small> <span class="nolang">${esc(s.goal.split('\n').join(' · '))}</span></p>` : `<button class="clink sbgoal" data-sbedit="1">Sin objetivo: ponle uno</button>`}</div>
-      ${actBtns(s)}${idle ? '<p class="hmwarn sbidle">Pausado: 20 minutos sin tocar el ordenador.</p>' : ''}
+      ${actBtns(s, false, idle)}
       ${prev ? `<p class="sbles" title="${esc(prev.lesson)}"><small>💡 De la última sesión</small> <span class="nolang">${esc(prev.lesson)}</span></p>` : ''}`;
   }
   document.addEventListener('click', e => {

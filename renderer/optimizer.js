@@ -29,17 +29,6 @@ const Opt = (() => {
     return out;
   }
 
-  /** Mejor ataque (el que más quita) de a contra d. */
-  function bestHit(a, d, f, side) {
-    let best = null;
-    for (const mv of a.moves) {
-      const md = P.moveOf(mv);
-      if (!md || md.category === 'Status') continue;
-      const r = P.damage(a, d, mv, f, side);
-      if (r && !r.err && r.hi > 0 && (!best || r.hi > best.r.hi)) best = { mv, r, cat: md.category };
-    }
-    return best;
-  }
 
   async function run() {
     const { team } = await Team.current();

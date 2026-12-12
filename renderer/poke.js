@@ -138,7 +138,21 @@ const P = (() => {
   const cleanSet = m => ({ species: m.species, item: m.item || '', ability: m.ability || '', nature: m.nature || 'Hardy', sp: (m.sp || []).slice(0, 6).map(x => +x || 0), moves: [...(m.moves || []), '', '', '', ''].slice(0, 4), nick: m.nick || '' });
 
   /* ---------- formato Showdown ---------- */
+  /*
+   * Caché de lecturas (0.35.9): Mi PC, los equipos y los cálculos vuelven a leer los mismos textos en cada repintado.
+   * Se guarda la lectura buena y se devuelve una copia (quien la recibe puede cambiarla sin tocar la caché).
+   */
+  const SET_CACHE = new Map();
+  const cloneSet = m => (typeof structuredClone === 'function' ? structuredClone(m) : JSON.parse(JSON.stringify(m)));
   function parseSet(block) {
+    const key = String(block || '');
+    const hit = SET_CACHE.get(key);
+    if (hit) return cloneSet(hit);
+    const r = parseSetRaw(key);
+    if (r && !r.bad) { if (SET_CACHE.size > 3000) SET_CACHE.clear(); SET_CACHE.set(key, cloneSet(r)); }
+    return r;
+  }
+  function parseSetRaw(block) {
     const lines = String(block || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (!lines.length) return null;
     let first = lines[0], item = '';
@@ -367,12 +381,6 @@ const P = (() => {
     const lo = Math.min(cur, r.pLo), hi = Math.min(cur, r.pHi);
     return `<div class="dbar" title="Le quedan ${pct(cur)}% de PS"><i class="left" style="width:${Math.max(0, cur - hi)}%"></i><i class="maybe" style="width:${hi - lo}%"></i><i class="sure" style="width:${lo}%"></i></div>`;
   }
-  function cell(r) {
-    if (!r) return '<td class="dm none">—</td>';
-    if (r.err) return `<td class="dm none" title="${esc(r.err)}">no calcula</td>`;
-    if (r.hi <= 0) return `<td class="dm none" title="${esc(r.desc)}">0%</td>`;
-    return `<td class="dm ${koClass(r.ko)}" title="${esc(r.desc)}"><b>${pct(r.pLo)}–${pct(r.pHi)}%</b>${bar(r)}<small>${esc(koEs(r.ko)) || '&nbsp;'}</small></td>`;
-  }
   const typeDot = t => `<span class="ty t-${esc(t || '')}" title="${esc(TYPES_ES[t] || t || '')}"></span>`;
   const typeBadge = t => `<span class="tyb t-${esc(t)}">${esc(TYPES_ES[t] || t)}</span>`;
   /** Tipo abreviado (3 letras) en el idioma de la app, para cuando son dos y hay poco sitio. */
@@ -537,22 +545,6 @@ const P = (() => {
     m.src = 'hoja';
     return m;
   }
-  /** Un equipo de torneo (hoja de equipo) a sets de la calculadora. */
-  function tourTeamSets(team, U) {
-    return team.map(d => {
-      const species = calcSpecies(d.id) || calcSpecies(d.name);
-      if (!species) return null;
-      const m = blankMon(species);
-      m.item = d.item ? nameOf('items', d.item) : '';
-      m.ability = d.ability ? nameOf('abilities', d.ability) : m.ability;
-      m.nature = NAT[d.nature] ? d.nature : 'Hardy';
-      m.moves = [...d.moves.map(x => nameOf('moves', x)), '', '', '', ''].slice(0, 4);
-      const sp = spreadFor(U, species, m.nature);
-      if (sp) m.sp = sp;
-      m.src = 'torneo';
-      return m;
-    }).filter(Boolean);
-  }
   const tourRank = T => (T && T.sets ? Object.entries(T.sets).sort((a, b) => b[1].n - a[1].n).map(([id]) => id) : []);
 
   /** Lista ordenada por uso de los Pokémon del formato. */
@@ -702,15 +694,6 @@ const P = (() => {
     return sc;
   }
   /**
-   * Un bloque pegado con varios cálculos (uno por línea, con viñetas «*», «-», «•» o números, y líneas en blanco entre medias)
-   * → la lista de cálculos. Con varias líneas, solo las que son un cálculo (llevan «vs»).
-   */
-  function splitCalcs(text) {
-    const L = String(text || '').split(/\r?\n/).map(x => x.replace(/^\s*(?:[*\-•·]+|\d+[.)])\s*/, '').trim()).filter(Boolean);
-    if (L.length <= 1) return L.map(x => x.slice(0, 400));
-    return L.filter(x => /\svs\.?\s/i.test(x)).map(x => x.slice(0, 400));
-  }
-  /**
    * Ofensivo o defensivo según dónde sale tu Pokémon (atacante o defensor). Si sale en los dos (espejo), el lado cuyo
    * reparto se parece más al de tu `set`; si no se puede saber, `fallback`.
    */
@@ -820,7 +803,6 @@ const P = (() => {
     const dir = k === 'off' ? -1 : 1, d = x => (Number.isFinite(x.d) ? x.d * dir : Infinity);
     return ['good2', 'good', 'mid', 'bad', 'bad2', ''].map(b => ({ b, label: b ? BAND_TXT[k][b] : 'Otros', L: L.filter(o => calcBand(tOf(o), k) === b).map((o, i) => ({ o, i, d: calcDmg(tOf(o)) })).sort((x, y) => d(x) - d(y) || x.i - y.i).map(x => x.o) })).filter(g => g.L.length);
   }
-  const P_toFoe = (t, k) => baseSpecies(calcFoe(t, k) || '') || '';
   /** El ataque de un cálculo («… Basculegion Aqua Jet vs. …» → «Aqua Jet»; sin «(120 BP)»). '' si no se reconoce. */
   function calcMove(t) {
     const m = String(t || '').match(/^(.*?)\svs\.?\s/i);
@@ -1079,7 +1061,7 @@ const P = (() => {
   /* ---------- Macar Dex (se renueva cada día; la Dex se actualiza los lunes) ---------- */
   let dexP = null, DEXD = null;
   function dex(force) {
-    if (!dexP || force) dexP = api.dex(!!force).then(r => { DEXD = r && r.ok ? r : null; return DEXD; }).catch(() => null);
+    if (!dexP || force) dexP = api.dex(!!force).then(r => { DEXD = r && r.ok ? r : null; SET_CACHE.clear(); return DEXD; }).catch(() => null);
     return dexP;
   }
   dex();
@@ -1373,13 +1355,13 @@ const P = (() => {
   }
 
   return {
-    megaAbility, pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, splitCalcs, calcSide, calcHas, calcSets, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
+    megaAbility, pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, calcSide, calcHas, calcSets, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
     blankSide, blankField, mkPoke, mkField, damage, speed, autoField, megaOf,
-    pct, koClass, koEs, bar, cell, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sharedCalcs, calcWhere, sheetCard, statBlock, spLine,
-    usage, usageOf, usageSet, usageRank, tour, tourOf, tourSet, tourTeamSets, tourRank, spreadFor, unpackSheet, spreadGuess, sheetSet,
+    pct, koClass, koEs, bar, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sharedCalcs, calcWhere, sheetCard, statBlock, spLine,
+    usage, usageOf, usageSet, usageRank, tour, tourOf, tourSet, tourRank, spreadFor, unpackSheet, spreadGuess, sheetSet,
     teams, teamById, saveTeam, removeTeam, myTeam, pcList, pcAdd,
     REG_OLD, regId, regOf, regCur, planRegNow, planRegFor, fmtOfPlan, regView, setRegView, inReg, regTarget, regName, regs, regSel, teamsReg, pcReg, copyTeamToReg, copyBoxToReg,
     openEditor, datalists, itemPanel, movePanel, dex, dexSet, moveInfo, learnOf

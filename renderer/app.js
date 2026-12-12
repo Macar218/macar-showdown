@@ -85,10 +85,6 @@ function wrRow(x, label) {
   const p = pct(x.w, x.n), cls = x.n >= 3 ? (p >= 55 ? 'hi' : p <= 45 ? 'lo' : '') : '';
   return `<div class="row" title="Ganas el ${p}% de ${x.n} partida${x.n === 1 ? '' : 's'}"><div class="who">${label}</div><div class="bar"><i class="${cls}" style="width:${Math.max(2, p)}%"></i></div><div class="num"><b>${p}%</b> <small>de ${x.n}</small></div></div>`;
 }
-function wrCard(title, list, labelFn, empty, limit = 8) {
-  if (!list.length) return `<div class="card"><h2>${title}</h2><p class="note">${empty}</p></div>`;
-  return `<div class="card"><h2>${title}</h2><div class="rows">${list.slice(0, limit).map(x => wrRow(x, labelFn(x))).join('')}</div>${list.length > limit ? `<p class="note more">y ${list.length - limit} más</p>` : ''}</div>`;
-}
 const monLabel = x => `${spr(x.key, 'sm')}<span>${esc(x.key)}</span>`;
 const pairLabel = x => `${x.key.split(' + ').map(n => spr(n, 'sm')).join('')}<span>${esc(x.key)}</span>`;
 

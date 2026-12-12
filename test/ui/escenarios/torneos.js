@@ -4,10 +4,10 @@ module.exports = {
   desc: 'Torneo previsto → cómo fue',
   steps: c => [
     c.start(),
-    // 1) Desde la Semana, un torneo el sábado 12 de diciembre: solo lo básico.
-    c.J(`show('inicio'); Home.state.tab = 'semana'; Home.state.week = '2026-12-07'; Home.state.add.day = '2026-12-12'; Home.render(); 1`, 1500),
+    // 1) Desde la Semana, un torneo dentro de una semana: solo lo básico.
+    c.J(`show('inicio'); Home.state.tab = 'semana'; Home.state.week = Season.weekOf(Season.addDays(Season.today(), 7)); Home.state.add.day = Season.addDays(Season.today(), 7); Home.render(); 1`, 1500),
     c.J(`(() => { const b = document.querySelector('[data-hm=tnewday]'); if (b) b.click(); return !!b; })()`, 1200),
-    c.A(`(() => { const r = document.querySelector('#modalBox .tfres'); return r && r.classList.contains('hide') && document.querySelector('#tfDate').value === '2026-12-12' ? 'OK solo lo básico, con el día de la Semana' : 'FALLO la ventana no está en modo básico'; })()`),
+    c.A(`(() => { const r = document.querySelector('#modalBox .tfres'); return r && r.classList.contains('hide') && document.querySelector('#tfDate').value === Season.addDays(Season.today(), 7) ? 'OK solo lo básico, con el día de la Semana' : 'FALLO la ventana no está en modo básico'; })()`),
     c.J(`(() => { document.querySelector('#tfName').value = 'Regional de prueba'; document.querySelector('#tfVenue').value = 'Madrid'; document.querySelector('#tfFormat').value = 'Reg M-D · Bo3'; const t = document.querySelector('#tfTier'); t.value = 'regional'; t.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`, 500),
     c.C('torneo_basico'),
     c.J(`(() => { window.__t0 = Date.now(); document.querySelector('[data-tf=save]').click(); return 1; })()`, 2000),
@@ -16,7 +16,7 @@ module.exports = {
     c.C('torneo_semana'),
     // Arrastrar: una etiqueta suelta no se arrastra (colgaba la ventana); las sesiones previstas, sí.
     c.A(`(() => { const ev = () => new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }); const chip = document.querySelector('#v-inicio .hmbtour'), e1 = ev(); chip.dispatchEvent(e1); const card = document.querySelector('#v-inicio [draggable=true]'), e2 = ev(); if (card) card.dispatchEvent(e2); return e1.defaultPrevented && (!card || !e2.defaultPrevented) ? 'OK solo se arrastran las sesiones' : 'FALLO arrastre: etiqueta ' + e1.defaultPrevented + ', sesión ' + (card && e2.defaultPrevented); })()`),
-    c.J(`Home.state.tab = 'cal'; Home.state.month = '2026-12'; Home.state.day = '2026-12-12'; Home.render(); 1`, 1200),
+    c.J(`Home.state.tab = 'cal'; Home.state.month = Season.addDays(Season.today(), 7).slice(0, 7); Home.state.day = Season.addDays(Season.today(), 7); Home.render(); 1`, 1200),
     c.A(`(() => [...document.querySelectorAll('#v-inicio .hmchip.hmtourc')].some(x => /Regional de prueba/.test(x.textContent)) && document.querySelector('#v-inicio .hmdtour [data-hm=tedit]') ? 'OK sale en el Calendario' : 'FALLO no sale en el Calendario')()`),
     // 2) Ya ha pasado: en Hoy pide cómo fue y se rellena entero.
     c.J(`(async () => { const L = ((await DB.get('misTorneos')) || []).map(x => (x.id === window.__tid ? { ...x, date: Season.addDays(Season.today(), -1) } : x)); await DB.set('misTorneos', L); Home.state.tab = 'hoy'; Home.render(); return 1; })()`, 1500),

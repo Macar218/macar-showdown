@@ -434,7 +434,6 @@ function registerIpc() {
   ipcMain.handle('ms:setData', (e, key, value) => { const r = store.setData(String(key), value); notify({ data: String(key) }, e.sender); return r; });
   ipcMain.handle('ms:newWindow', (e, view) => { const from = BrowserWindow.fromWebContents(e.sender); return from ? openExtra(from, view) : false; });
   ipcMain.handle('ms:replayReader', (_e, mine) => REPLAY(String(mine || 'p1')));
-  ipcMain.handle('ms:matchLog', (_e, id) => { const m = store.get(String(id)); return m ? m.log : null; });
 
   // Carpeta de datos (para tenerlo todo igual en todos tus ordenadores, por ejemplo en OneDrive).
   ipcMain.handle('ms:dataDir', () => ({ dir: store.dir, def: defaultDataDir(), onedrive: oneDriveDir(), fixed: !!(!app.isPackaged && process.env.MACAR_DATOS) }));
