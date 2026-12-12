@@ -381,12 +381,18 @@ const P = (() => {
   const typeShort = t => { const en = typeof I18N !== 'undefined' && I18N.lang === 'en'; return `<span class="tyb t-${esc(t)} nolang" title="${esc(en ? t : TYPES_ES[t] || t)}">${esc((en ? TY_EN3 : TY_ES3)[t] || t)}</span>`; };
   /** Un movimiento como ficha: nombre, tipo (color y etiqueta), categoría y potencia. Con attrs es un botón. */
   const CATS = { Physical: 'Físico', Special: 'Especial', Status: 'Estado' };
+  /** Símbolo de la categoría (0.35.7): ✸ físico, ◎ especial, ◇ estado. Acepta el nombre del movimiento o la categoría. */
+  const CAT_SYM = { Physical: '✸', Special: '◎', Status: '◇' };
+  function catIcon(x) {
+    const c = CAT_SYM[x] ? x : ((x && moveOf(x)) || {}).category;
+    return CAT_SYM[c] ? `<i class="mvci ${c.toLowerCase()}" title="${CATS[c]}">${CAT_SYM[c]}</i>` : '';
+  }
   function moveTile(name, attrs = '', cls = '', empty = '—') {
     const tag = attrs ? 'button' : 'span';
     const d = name && moveOf(name);
     if (!name) return `<${tag} class="tbmv mvt empty${cls ? ` ${cls}` : ''}" ${attrs}><span>${esc(empty)}</span></${tag}>`;
     const meta = d ? `${d.category === 'Status' ? CATS.Status : `${CATS[d.category] || ''}${d.basePower ? ` · ${d.basePower}` : ''}`}` : '';
-    return `<${tag} class="tbmv mvt${d ? ` t-${esc(d.type)}` : ''}${cls ? ` ${cls}` : ''}" ${attrs}><b class="nolang">${esc(name)}</b><span class="mvtm">${d ? typeBadge(d.type) : ''}<small>${esc(meta)}</small></span></${tag}>`;
+    return `<${tag} class="tbmv mvt${d ? ` t-${esc(d.type)}` : ''}${cls ? ` ${cls}` : ''}" ${attrs}><b class="nolang">${d ? catIcon(d.category) : ''}${esc(name)}</b><span class="mvtm">${d ? typeBadge(d.type) : ''}<small>${esc(meta)}</small></span></${tag}>`;
   }
   /**
    * Hoja de equipo compacta (3 + 3): sprite, nombre y tipos; objeto y habilidad; naturaleza; los 4 ataques
@@ -398,7 +404,7 @@ const P = (() => {
     const it = m.item ? nameOf('items', m.item) : '', ii = it && itemInfo(it);
     const nat = m.nature && NAT[m.nature];
     const natTxt = nat && nat.plus && nat.plus !== nat.minus ? ` <span class="up">+${SL[nat.plus]}</span> <span class="dn">−${SL[nat.minus]}</span>` : '';
-    const mv = (m.moves || []).slice(0, 4).map(x => { const n = nameOf('moves', x), d = moveOf(n); return `<span class="shmv${d ? ` t-${esc(d.type)}` : ''}${d && d.category === 'Status' ? ' st' : ''}" title="${esc(d ? `${TYPES_ES[d.type] || d.type} · ${CATS[d.category] || ''}${d.basePower ? ` · ${d.basePower}` : ''}` : n)}">${esc(n)}</span>`; });
+    const mv = (m.moves || []).slice(0, 4).map(x => { const n = nameOf('moves', x), d = moveOf(n); return `<span class="shmv${d ? ` t-${esc(d.type)}` : ''}${d && d.category === 'Status' ? ' st' : ''}" title="${esc(d ? `${TYPES_ES[d.type] || d.type} · ${CATS[d.category] || ''}${d.basePower ? ` · ${d.basePower}` : ''}` : n)}">${d ? catIcon(d.category) : ''}${esc(n)}</span>`; });
     if (o.desc) (m.moves || []).slice(0, 4).forEach((x, k) => {
       // Con «qué hacen»: debajo de cada ataque, su potencia, precisión, prioridad y lo que hace.
       const n = nameOf('moves', x), d = moveOf(n) || {}, xi = moveInfo(n);
@@ -427,6 +433,8 @@ const P = (() => {
     return `<div class="stblock${guess ? ' guess' : ''}"><div class="stbh"><span>Stat</span><span>Valor</span><span></span><span>Base</span><span>SP</span></div>${rows}
       <div class="stbf"><span>${guess ? 'Reparto estimado (el más común)' : 'Puntos usados'}</span><b>${tot}/${SP_TOTAL}</b></div></div>`;
   }
+  /** Notas de un Pokémon en un equipo (0.35.7): team.mnotes[id de la especie]. */
+  const monNote = (team, species) => String(((team && team.mnotes) || {})[toID(species)] || '').trim();
   const spLine = m => STATS.map((s, i) => (m.sp[i] ? `${m.sp[i]} ${SL[s]}` : '')).filter(Boolean).join(' · ') || 'sin puntos';
 
   /* ---------- sets más usados (Smogon) ---------- */
@@ -450,6 +458,25 @@ const P = (() => {
     m.ability = u.abilities[0] ? nameOf('abilities', u.abilities[0][0]) : m.ability;
     m.moves = [...u.moves.slice(0, 4).map(x => nameOf('moves', x[0])), '', '', '', ''].slice(0, 4);
     return m;
+  }
+  /**
+   * Repartos para elegir en el Teambuilder (0.35.7): los más usados en Smogon (hasta 6) o, si ese Pokémon no tiene datos,
+   * plantillas según sus stats base (rápido, fuerte y aguante o Trick Room). [{ nature, sp, pc, lbl }]
+   */
+  function spreadChoices(U, species) {
+    const u = usageOf(U, species);
+    if (u && u.spreads && u.spreads.length) return u.spreads.slice(0, 6).filter(s => NAT[s.nature]).map(s => ({ nature: s.nature, sp: s.sp.map(x => Math.min(SP_MAX, x || 0)), pc: s.pc, lbl: '' }));
+    const d = spOf(species);
+    if (!d) return [];
+    const b = d.baseStats, phys = b.atk >= b.spa, A = phys ? 1 : 3;
+    const mk = (lbl, nature, pairs) => { const sp = [0, 0, 0, 0, 0, 0]; for (const [i, v] of pairs) sp[i] = v; return { nature, sp, pc: null, lbl }; };
+    const out = [
+      mk('Rápido', phys ? 'Jolly' : 'Timid', [[0, 2], [A, 32], [5, 32]]),
+      mk('Fuerte', phys ? 'Adamant' : 'Modest', [[0, 2], [A, 32], [5, 32]])
+    ];
+    out.push(b.spe <= 60 ? mk('Trick Room', phys ? 'Brave' : 'Quiet', [[0, 32], [A, 32], [2, 2]]) : mk('Aguante', phys ? 'Adamant' : 'Modest', [[0, 32], [A, 32], [phys ? 4 : 2, 2]]));
+    out.push(mk('Defensivo', phys ? 'Impish' : 'Bold', [[0, 32], [2, 17], [4, 17]]));
+    return out;
   }
   /* ---------- sets de torneo (Limitless) ---------- */
   let tourP = null;
@@ -602,7 +629,7 @@ const P = (() => {
     const i = list.findIndex(x => x.id === t.id);
     // Regulación: la que traiga; si ya existía, la suya; si es nuevo, la que ves.
     const reg = regId(t.reg) || (i >= 0 ? regOf(list[i]) : regTarget());
-    const v = { id: t.id || newId('t'), name: String(t.name || 'Equipo').slice(0, 100), notes: String(t.notes || '').slice(0, 5000), side: t.side === 'foe' ? 'foe' : 'me', text: String(t.text || '').slice(0, 20000), reg, up: Date.now() };
+    const v = { id: t.id || newId('t'), name: String(t.name || 'Equipo').slice(0, 100), notes: String(t.notes || '').slice(0, 5000), side: t.side === 'foe' ? 'foe' : 'me', text: String(t.text || '').slice(0, 20000), reg, up: Date.now(), ...(t.mnotes && typeof t.mnotes === 'object' ? { mnotes: t.mnotes } : {}) };
     if (i >= 0) list[i] = { ...list[i], ...v }; else list.unshift(v);
     await DB.set('equipos', list);
     return v;
@@ -808,6 +835,50 @@ const P = (() => {
    * hay datos de uso, sus ataques más usados. `k` = off/def (si no se sabe, lo decide el texto). Nada se inventa: lo
    * que el texto no dice se queda como en un Pokémon nuevo. null si no es un cálculo.
    */
+  /** Un lado del texto de un cálculo: subida, reparto y lo que va delante del nombre (objeto y habilidad). */
+  function calcSideOf(seg, species) {
+      const bo = seg.match(/^\s*([+-]\d)\s/);
+      const sp = spreadOf(seg);
+      let s = seg.replace(/^\s*[+-]\d\s/, '').replace(/\([^)]*\)/g, ' ').replace(/(?:^|\s|\/)\d+[+-]?\s+(?:HP|Atk|Def|SpA|SpD|Spe)\b/g, ' ').replace(/\s\/\s/g, ' ');
+      const re = nameRe(species), at = re ? s.search(re) : -1;
+      const words = (at >= 0 ? s.slice(0, at) : s).trim().split(/\s+/).filter(Boolean);
+      let item = '', ability = '';
+      for (let i = 0; i < words.length;) {
+        let hit = 0;
+        for (let n = Math.min(3, words.length - i); n >= 1 && !hit; n--) {
+          const ph = words.slice(i, i + n).join(' '), id = toID(ph);
+          if (!item && G.items.get(id)) { item = G.items.get(id).name; hit = n; } else if (!ability && G.abilities.get(id)) { ability = G.abilities.get(id).name; hit = n; }
+        }
+        i += hit || 1;
+      }
+      return { boost: bo ? +bo[1] : 0, sp, item, ability };
+  }
+  /** Objetos que cambian el daño al atacar o al recibir (si tu set lleva uno y el cálculo no lo nombra, no cuadra). */
+  const DMG_ITEMS = {
+    off: new Set(['choiceband', 'choicespecs', 'lifeorb', 'expertbelt', 'muscleband', 'wiseglasses', 'metronome', 'punchingglove', 'loadeddice']),
+    def: new Set(['assaultvest', 'eviolite'])
+  };
+  /**
+   * ¿Este cálculo vale para este set (0.35.7)? Lo que el texto dice de tu lado (puntos, naturaleza, objeto y habilidad)
+   * tiene que ser lo que lleva tu Pokémon. Lo que el texto no pone no cuenta (salvo un objeto que cambia el daño).
+   */
+  function calcFits(c, m) {
+    const t = String((c && c.t) || c || ''), mm = t.match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
+    if (!mm || !m || !m.species) return true;
+    const k = calcRole(c && c.t ? c : { t }, m.species, m);
+    const seg = k === 'off' ? mm[1] : mm[2].replace(/\s(in|through|with|on|after|behind)\s.*$/i, '');
+    const me = calcSideOf(seg, m.species);
+    const nat = NAT[m.nature] || {}, neutral = !nat.plus || nat.plus === nat.minus;
+    for (const [key, x] of Object.entries(me.sp)) {
+      const i = STATS.indexOf(SKEY[key]);
+      if (((m.sp || [])[i] || 0) !== x.v) return false;
+      if (key !== 'HP') { const want = neutral ? '' : nat.plus === SKEY[key] ? '+' : nat.minus === SKEY[key] ? '-' : ''; if (want !== x.s) return false; }
+    }
+    const it = toID(m.item || '');
+    if (me.item ? toID(me.item) !== it : DMG_ITEMS[k === 'def' ? 'def' : 'off'].has(it)) return false;
+    if (me.ability) { const ab = toID(megaAbility(m) || m.ability || ''); if (ab && toID(me.ability) !== ab && toID(m.ability || '') !== toID(me.ability)) return false; }
+    return true;
+  }
   function calcSets(t, k, mine, U) {
     const mm = String(t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
     if (!mm || !mine || !mine.species) return null;
@@ -826,24 +897,7 @@ const P = (() => {
     if (/Helping Hand/i.test(t)) field[att].hh = true;
     const aSeg = mm[1], dSeg = rest.replace(/\s(in|through|with|on|after|behind)\s.*$/i, '');
     const move = calcMove(t);
-    /** Un lado del texto: subida, reparto y lo que va delante del nombre (objeto y habilidad). */
-    const sideOf = (seg, species) => {
-      const bo = seg.match(/^\s*([+-]\d)\s/);
-      const sp = spreadOf(seg);
-      let s = seg.replace(/^\s*[+-]\d\s/, '').replace(/\([^)]*\)/g, ' ').replace(/(?:^|\s|\/)\d+[+-]?\s+(?:HP|Atk|Def|SpA|SpD|Spe)\b/g, ' ').replace(/\s\/\s/g, ' ');
-      const re = nameRe(species), at = re ? s.search(re) : -1;
-      const words = (at >= 0 ? s.slice(0, at) : s).trim().split(/\s+/).filter(Boolean);
-      let item = '', ability = '';
-      for (let i = 0; i < words.length;) {
-        let hit = 0;
-        for (let n = Math.min(3, words.length - i); n >= 1 && !hit; n--) {
-          const ph = words.slice(i, i + n).join(' '), id = toID(ph);
-          if (!item && G.items.get(id)) { item = G.items.get(id).name; hit = n; } else if (!ability && G.abilities.get(id)) { ability = G.abilities.get(id).name; hit = n; }
-        }
-        i += hit || 1;
-      }
-      return { boost: bo ? +bo[1] : 0, sp, item, ability };
-    };
+    const sideOf = calcSideOf;
     const foeSp = calcFoe(t, k);
     if (!foeSp) return null;
     const me = clone(mine), mySide = sideOf(att === 'me' ? aSeg : dSeg, mine.species);
@@ -917,14 +971,15 @@ const P = (() => {
     return `<span class="${a}">${esc(pre)}</span>${mvs ? `<b class="cmvn">${esc(mvs)}</b>` : ''}${esc(m[2])}<span class="${d}">${esc(m[3])}</span>${m[4] ? `<span class="cres">${esc(m[4])}</span>` : ''}`;
   }
   /** Los cálculos que guardaste en Mi PC para un Pokémon tuyo, en ofensivos y defensivos (sin repetir), y sus notas. */
-  function myCalcs(PC, species) {
-    const id = toID(baseSpecies(species)), out = { off: [], def: [], notes: [], g: {} };
+  function myCalcs(PC, species, m) {
+    // Con el set (m), solo los cálculos que cuadran con él (0.35.7); hid = cuántos no.
+    const id = toID(baseSpecies(species)), out = { off: [], def: [], notes: [], g: {}, hid: 0 };
     for (const x of PC) {
       if ((x.side || 'me') !== 'me') continue;
       const s = parseSet(x.text);
       if (!s || s.bad || toID(baseSpecies(s.species)) !== id) continue;
       if (x.notes && String(x.notes).trim()) out.notes.push(String(x.notes).trim());
-      for (const c of x.calcs || []) { const k = calcRole(c, s.species, s), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); if (c.g) out.g[t] = c.g; }
+      for (const c of x.calcs || []) { if (m && !calcFits(c, m)) { out.hid++; continue; } const k = calcRole(c, s.species, s), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); if (c.g) out.g[t] = c.g; }
     }
     return out;
   }
@@ -932,7 +987,7 @@ const P = (() => {
    * Los cálculos guardados de un Pokémon tuyo (en una regulación) que nombran a alguno de los rivales (`foes`, especies base),
    * sin repetir: [{ c, foe, k }] en el orden de los rivales y primero los ofensivos. Para la calculadora de Jugar.
    */
-  function calcsVs(PC, species, foes, reg) {
+  function calcsVs(PC, species, foes, reg, m) {
     const id = toID(baseSpecies(species)), seen = new Set(), out = [];
     const rx = foes.map(f => [f, new RegExp(`(^|[^A-Za-z])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z]|$)`, 'i')]);
     for (const x of PC || []) {
@@ -940,7 +995,7 @@ const P = (() => {
       const s = parseSet(x.text);
       if (!s || s.bad || toID(baseSpecies(s.species)) !== id) continue;
       for (const c of x.calcs || []) {
-        if (seen.has(c.t)) continue;
+        if (seen.has(c.t) || (m && !calcFits(c, m))) continue;
         const hit = rx.find(([, r]) => r.test(c.t));
         if (!hit) continue;
         seen.add(c.t);
@@ -1036,7 +1091,7 @@ const P = (() => {
     const row = (name, pc) => {
       const d = moveOf(name) || {}, x = moveInfo(name);
       const acc = x ? (x.a ? `${x.a}%` : '—') : '';
-      return `<button class="mvrow${current.includes(name) ? ' has' : ''}" data-pickmove="${esc(name)}" title="${esc(x ? x.desc : '')}">${d.type ? typeBadge(d.type) : '<span></span>'}<b>${esc(name)}</b><span class="mvcat ${toID(d.category || '')}">${esc(CAT[d.category] || '')}</span><span class="mvbp">${d.basePower || '—'}</span><span class="mvbp">${acc}</span><span class="mvpr">${d.priority ? `${d.priority > 0 ? '+' : ''}${d.priority}` : ''}</span><em>${pc != null ? `${String(pc).replace('.', DEC())}%` : ''}</em><small class="mvdesc nolang">${esc(x ? x.desc : '')}</small></button>`;
+      return `<button class="mvrow${current.includes(name) ? ' has' : ''}" data-pickmove="${esc(name)}" title="${esc(x ? x.desc : '')}">${d.type ? typeBadge(d.type) : '<span></span>'}<b>${catIcon(d.category)}${esc(name)}</b><span class="mvcat ${toID(d.category || '')}">${esc(CAT[d.category] || '')}</span><span class="mvbp">${d.basePower || '—'}</span><span class="mvbp">${acc}</span><span class="mvpr">${d.priority ? `${d.priority > 0 ? '+' : ''}${d.priority}` : ''}</span><em>${pc != null ? `${String(pc).replace('.', DEC())}%` : ''}</em><small class="mvdesc nolang">${esc(x ? x.desc : '')}</small></button>`;
     };
     const seen = new Set(), top = [];
     const add = (k, pc) => { const n = nameOf('moves', k); if (n && !seen.has(n)) { seen.add(n); top.push([n, pc]); } };
@@ -1291,7 +1346,7 @@ const P = (() => {
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
     blankSide, blankField, mkPoke, mkField, damage, speed, autoField, megaOf,
-    pct, koClass, koEs, bar, cell, typeDot, typeBadge, typeShort, moveTile, sheetCard, statBlock, spLine,
+    pct, koClass, koEs, bar, cell, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sheetCard, statBlock, spLine,
     usage, usageOf, usageSet, usageRank, tour, tourOf, tourSet, tourTeamSets, tourRank, spreadFor, unpackSheet, spreadGuess, sheetSet,
     teams, teamById, saveTeam, removeTeam, myTeam, pcList, pcAdd,
     REG_OLD, regId, regOf, regCur, planRegNow, planRegFor, fmtOfPlan, regView, setRegView, inReg, regTarget, regName, regs, regSel, teamsReg, pcReg, copyTeamToReg, copyBoxToReg,

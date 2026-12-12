@@ -62,7 +62,7 @@ const Doc = (() => {
     if (auto && sets.some(m => m.moves.some(x => P.toID(x) === 'tailwind'))) speedNote.push('Tu equipo lleva Tailwind: la Velocidad cuenta la mitad con él puesto.');
     if (auto && sets.some(m => m.moves.some(x => P.toID(x) === 'trickroom'))) speedNote.push('Tu equipo lleva Trick Room: los lentos no gastan en Velocidad.');
     sets.forEach((m, i) => {
-      const mine = P.myCalcs(PC, m.species), au = auto ? autoCalcs(m, foes) : { off: [], def: [] };
+      const mine = P.myCalcs(PC, m.species, m), au = auto ? autoCalcs(m, foes) : { off: [], def: [] };
       const items = [...[...mine.off, ...au.off.filter(t => !mine.off.includes(t))].map(t => ({ k: 'off', t, g: mine.g[t] || '' })), ...[...mine.def, ...au.def.filter(t => !mine.def.includes(t))].map(t => ({ k: 'def', t, g: mine.g[t] || '' }))];
       const chunks = [items.slice(0, FIRST_CALCS)];
       for (let k = FIRST_CALCS; k < items.length; k += MORE_CALCS) chunks.push(items.slice(k, k + MORE_CALCS));

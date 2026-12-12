@@ -397,7 +397,7 @@ ${x.desc}` : head;
           <td>${i ? `<div class="cstep cboost"><button data-cbo="${side}:${k}:-1" title="Bajar un nivel"${b <= -6 ? ' disabled' : ''}>▼</button><span class="${b > 0 ? 'up' : b < 0 ? 'dn' : ''}">${b > 0 ? `+${b}` : b}</span><button data-cbo="${side}:${k}:1" title="Subir un nivel"${b >= 6 ? ' disabled' : ''}>▲</button></div>` : ''}</td></tr>`; }).join('')}
       </tbody><tfoot><tr><td colspan="5"><div class="cspsum">Puntos: ${sum}<span class="note"> · máximo ${P.SP_MAX} por stat</span>${tot ? `<button class="btn sm" data-csp0="${side}" title="Todos los puntos a 0">A 0</button>` : ''}</div></td></tr></tfoot></table>
       <div class="sdhp"><span>PS</span><div class="hpline"><i style="width:${Math.max(0, Math.min(100, m.hp))}%" class="${hpCls(m.hp)}"></i></div><label><input type="number" min="0" max="100" step="1" value="${Math.round(m.hp)}" data-hp="${side}">%</label><span class="note">${st.hp ? `${Math.round((st.hp * m.hp) / 100)}/${st.hp}` : ''}</span></div>
-      <div class="c2moves">${[0, 1, 2, 3].map(i => { const x = m.moves[i] || '', d = x && P.moveOf(x), on = mvOpen && S.mvPick[1] === i; return `<button class="c2mv${d ? ` t-${esc(d.type)}` : ' empty'}${on ? ' on' : ''}" data-cmv="${side}:${i}" title="${x ? esc(mvTip(x)) : 'Cambiar el movimiento'}">${x ? `<b class="nolang">${esc(x)}</b>${d ? P.typeBadge(d.type) : ''}<span class="c2cat">${d ? (d.category === 'Status' ? 'Estado' : d.category === 'Physical' ? 'Físico' : 'Especial') : ''}</span><span class="c2bp">${d && d.basePower ? d.basePower : '—'}</span>` : `<span class="note">Movimiento ${i + 1}</span>`}</button>`; }).join('')}</div>
+      <div class="c2moves">${[0, 1, 2, 3].map(i => { const x = m.moves[i] || '', d = x && P.moveOf(x), on = mvOpen && S.mvPick[1] === i; return `<button class="c2mv${d ? ` t-${esc(d.type)}` : ' empty'}${on ? ' on' : ''}" data-cmv="${side}:${i}" title="${x ? esc(mvTip(x)) : 'Cambiar el movimiento'}">${x ? `<b class="nolang">${d ? P.catIcon(d.category) : ''}${esc(x)}</b>${d ? P.typeBadge(d.type) : ''}<span class="c2cat">${d ? (d.category === 'Status' ? 'Estado' : d.category === 'Physical' ? 'Físico' : 'Especial') : ''}</span><span class="c2bp">${d && d.basePower ? d.basePower : '—'}</span>` : `<span class="note">Movimiento ${i + 1}</span>`}</button>`; }).join('')}</div>
       ${mvOpen ? P.movePanel(m.species, U, TT, S.mvQ || '', m.moves, m.moves[S.mvPick[1]] || '') : ''}
       ${changed ? `<div class="cresetrow"><span>Cambiado respecto a tu equipo</span><button class="clink" data-creset="${side}" title="Vuelve a dejarlo como está en tu equipo (${esc(orig.team)}): objeto, habilidad, naturaleza, puntos y ataques">↺ Como en tu equipo</button></div>` : ''}
     </div>`;
@@ -492,7 +492,7 @@ ${x.desc}` : head;
     const me = S.me[S.selMe];
     const foes = [...new Set(S.foe.map(f => P.baseSpecies(f.species)).filter(Boolean))];
     if (!me || !foes.length) return '';
-    const out = P.calcsVs(PCL, me.species, foes, P.regCur());
+    const out = P.calcsVs(PCL, me.species, foes, P.regCur(), (me.sp || []).some(v => v > 0) ? me : null);
     const name = P.baseSpecies(me.species);
     const head = `<h4>${spr(me.species, 'xs')}<span>Tus cálculos de Mi PC</span> <span class="note">· <span class="nolang">${esc(name)}</span> <span>contra estos rivales</span></span></h4>`;
     if (!out.length) return `<div class="lvcalcs">${head}<p class="note">Ninguno guardado contra estos rivales. En la página Calculadora, «Cálculo a Mi PC» los guarda y luego salen aquí.</p></div>`;

@@ -69,19 +69,22 @@ const Team = (() => {
 
   /* ---------- pintar ---------- */
   // El Pokémon que estás editando (pestaña) y lo que tarda en guardarse.
-  Object.assign(T, { slot: 0, draft: null, itOpen: false, itTab: 'top', itQ: '', mvOpen: null, mvQ: '', U: null, TT: null, saveT: null });
+  Object.assign(T, { slot: -1, draft: null, itOpen: false, itTab: 'top', itQ: '', mvOpen: null, mvQ: '', U: null, TT: null, saveT: null });
   const natOf = n => P.NAT[n] || P.NAT.Hardy;
   const spTotal = m => m.sp.reduce((a, b) => a + (+b || 0), 0);
   /** Pestañas de los 6 Pokémon. */
   function tabs(S) {
-    return `<div class="tbtabs">${S.map((m, i) => `<button class="tbtab${i === T.slot && !T.draft ? ' on' : ''}" data-tslot="${i}">${spr(m.species, 'sm')}<span><b class="nolang">${esc(m.nick && m.nick !== m.species ? m.nick : m.species)}</b><small class="nolang">${esc(m.item || '—')}</small></span></button>`).join('')}
+    return `<div class="tbtabs"><button class="tbtab tbovt${T.slot < 0 && !T.draft ? ' on' : ''}" data-tslot="-1" title="El equipo de un vistazo"><span class="tbovi">▦</span><span><b>Resumen</b><small>los 6</small></span></button>${S.map((m, i) => `<button class="tbtab${i === T.slot && !T.draft ? ' on' : ''}" data-tslot="${i}">${spr(m.species, 'sm')}<span><b class="nolang">${esc(m.nick && m.nick !== m.species ? m.nick : m.species)}</b><small class="nolang">${esc(m.item || '—')}</small></span></button>`).join('')}
       ${S.length < 6 ? `<button class="tbtab add${T.draft ? ' on' : ''}" data-tadd="1"><span>+</span>Añadir Pokémon</button>` : ''}</div>`;
   }
   /** Tabla de puntos como en Showdown: base, deslizador, puntos, stat final y + / − de naturaleza. */
   function statsTable(m) {
     const sp = P.spOf(m.species), st = P.stats(m) || {};
     const nat = natOf(m.nature), left = P.SP_TOTAL - spTotal(m);
-    return `<div class="tbsp"><div class="tbsph"><h3>Puntos (SP)</h3><span class="tbleft ${left < 0 ? 'over' : left === 0 ? 'full' : ''}" id="tbLeft">Quedan ${left} de ${P.SP_TOTAL}</span></div>
+    // Repartos más usados (Smogon) o, sin datos, plantillas: pulsar uno lo pone (naturaleza y puntos).
+    const ch = m.species ? P.spreadChoices(T.U, m.species) : [];
+    const chips = ch.length ? `<div class="tbspr"><small>${ch[0].lbl ? 'Repartos tipo <span class="note">(sin datos de uso)</span>' : 'Repartos más usados'}</small>${ch.map((s, i) => { const on = s.nature === m.nature && s.sp.every((v, j) => v === m.sp[j]); return `<button class="chipbtn${on ? ' on' : ''}" data-tbspr="${i}" title="Pulsa para ponerlo">${s.lbl ? `<b>${esc(s.lbl)}</b> ` : ''}<span class="nolang">${esc(P.natLabel(s.nature))} ${s.sp.map((v, j) => (v ? `${v} ${P.SL[P.STATS[j]]}` : '')).filter(Boolean).join(' / ')}</span>${s.pc != null ? ` <em>${String(s.pc).replace('.', typeof I18N !== 'undefined' && I18N.lang === 'en' ? '.' : ',')}%</em>` : ''}</button>`; }).join('')}</div>` : (m.species && !T.U ? '<div class="tbspr"><small>Repartos más usados</small><span class="note">Cargando…</span></div>' : '');
+    return `<div class="tbsp"><div class="tbsph"><h3>Puntos (SP)</h3><span class="tbleft ${left < 0 ? 'over' : left === 0 ? 'full' : ''}" id="tbLeft">Quedan ${left} de ${P.SP_TOTAL}</span></div>${chips}
       <div class="srow shead"><span></span><span>Base</span><span>Puntos</span><span></span><span>Total</span><span title="Naturaleza: + sube esta estadística, − la baja">Nat.</span></div>
       <div class="srows">${P.STATS.map((k, i) => {
         const base = sp ? sp.baseStats[k] : 0;
@@ -102,9 +105,27 @@ const Team = (() => {
     return `<div class="tbinfo"><h3>Objeto, habilidad y movimientos</h3>
       <label class="field">Objeto<span class="itfield">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<input list="dlItems" id="tbIt" value="${esc(m.item)}" autocomplete="off" placeholder="Sin objeto"><button class="btn sm" id="tbItPick">${T.itOpen ? 'Cerrar' : 'Elegir'}</button></span></label>
       <label class="field">Habilidad<select id="tbAb">${[...new Set([m.ability, ...P.abilitiesOf(m.species)].filter(Boolean))].map(a => `<option${a === m.ability ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
-      <div class="field">Movimientos <span class="note">· pulsa uno para cambiarlo</span><div class="tbmoves">${m.moves.map((x, i) => { const d = x && P.moveOf(x); const info = x && P.moveInfo(x); return `<button class="tbmv tbmvd${T.mvOpen === i ? ' on' : ''}${d ? ` t-${esc(d.type)}` : ''}" data-tmvpick="${i}">${x ? `<span class="tbmvt"><b class="nolang">${esc(x)}</b><small>${d && d.basePower ? d.basePower : ''}${info && info.a ? ` · ${info.a}%` : ''}</small></span>${info ? `<span class="tbmvx nolang">${esc(info.desc)}</span>` : ''}` : `<span>Movimiento ${i + 1}</span>`}</button>`; }).join('')}</div></div></div>`;
+      <div class="field">Movimientos <span class="note">· pulsa uno para cambiarlo</span><div class="tbmoves">${m.moves.map((x, i) => { const d = x && P.moveOf(x); const info = x && P.moveInfo(x); return `<button class="tbmv tbmvd${T.mvOpen === i ? ' on' : ''}${d ? ` t-${esc(d.type)}` : ''}" data-tmvpick="${i}">${x ? `<span class="tbmvt"><b class="nolang">${d ? P.catIcon(d.category) : ''}${esc(x)}</b><small>${d && d.basePower ? d.basePower : ''}${info && info.a ? ` · ${info.a}%` : ''}</small></span>${info ? `<span class="tbmvx nolang">${esc(info.desc)}</span>` : ''}` : `<span>Movimiento ${i + 1}</span>`}</button>`; }).join('')}</div></div></div>`;
   }
-  function editor(S) {
+  /**
+   * Resumen del equipo (0.35.7, la primera pestaña al abrir un equipo): los 6 a grandes rasgos, con sus notas de este
+   * equipo; pulsar uno lo abre para editarlo. Debajo, las notas del equipo entero.
+   */
+  function overview(S, team) {
+    const card = (m, i) => {
+      const it = m.item && P.itemInfo(m.item), note = P.monNote(team, m.species);
+      return `<button class="tbovc" data-tslot="${i}" title="${typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'Edit' : 'Editar'} ${esc(m.species)}"><span class="tbovh">${spr(m.species)}<span><b class="nolang">${esc(m.nick && m.nick !== m.species ? m.nick : m.species)}</b><span class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</span></span></span>
+        <span class="tbovk nolang">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<b>${esc(m.item || '—')}</b> · ${esc(m.ability || '—')}</span>
+        <span class="tbovk"><span>${esc(P.natLabel(m.nature))}</span> · <span class="nolang">${esc(P.spLine(m))}</span></span>
+        <span class="tbovm">${m.moves.filter(Boolean).map(x => { const d = P.moveOf(x); return `<span class="tbovmv${d ? ` t-${esc(d.type)}` : ''}">${d ? P.catIcon(d.category) : ''}<span class="nolang">${esc(x)}</span></span>`; }).join('')}</span>
+        ${note ? `<span class="tbovn nolang">📝 ${esc(note).split('\n').join('<br>')}</span>` : ''}</button>`;
+    };
+    return `<div class="tbed tbov"><div class="tbovg">${S.map(card).join('')}</div>
+      <div class="card tbnotes"><h2>Notas del equipo</h2><textarea id="tbNotes" rows="4" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea></div></div>`;
+  }
+  function editor(S, team) {
+    T.curTeam = team;
+    if (T.slot < 0 && !T.draft && S.length) return overview(S, team);
     const m = T.draft || S[T.slot];
     if (!m) return `<div class="card"><p class="note">Este equipo está vacío: pulsa «Añadir Pokémon».</p></div>`;
     const draft = !!T.draft;
@@ -115,6 +136,7 @@ const Team = (() => {
           <div class="tytags">${m.species ? P.typesOf(m.species).map(P.typeBadge).join('') : ''}</div></div>
         ${draft ? '<span class="note">Escribe el Pokémon para añadirlo.</span>' : `<div class="row-btns tbedbtns"><button class="btn sm" data-tleft="${T.slot}" title="Mover a la izquierda">◀</button><button class="btn sm" data-tright="${T.slot}" title="Mover a la derecha">▶</button><button class="btn sm" id="tbMore" title="Sets más usados, Mi PC y pegar el set">Más opciones</button><button class="btn sm" id="tbSetPC" title="Guarda solo este Pokémon en Mi PC, en la caja del equipo">Set a Mi PC</button><button class="btn sm danger" id="tbRm">Quitar</button></div>`}</div>
       ${m.species ? `<div class="tbedgrid">${statsTable(m)}${infoBox(m)}</div>${T.mvOpen != null ? `<div class="tbmvhead">Movimiento ${T.mvOpen + 1}</div>${P.movePanel(m.species, T.U, T.TT, T.mvQ, m.moves)}` : ''}${T.itOpen ? P.itemPanel(m.species, T.U, T.TT, T.itTab, T.itQ) : ''}` : ''}
+      ${m.species && !draft ? `<div class="card tbnotes tbmnotes"><h2>Notas de <span class="nolang">${esc(m.nick && m.nick !== m.species ? m.nick : m.species)}</span> en este equipo</h2><textarea id="tbMNotes" data-mn="${esc(P.toID(m.species))}" rows="3" placeholder="Qué hace en este equipo, con quién sale, a qué tener cuidado…">${esc(P.monNote(T.curTeam, m.species))}</textarea></div>` : ''}
     </div>`;
   }
   async function render() {
@@ -123,7 +145,7 @@ const Team = (() => {
     const S = sets(team);
     if (!T.dexLoad) T.dexLoad = P.dex().then(() => { if ($('#v-equipo').classList.contains('on')) refresh(); });
     // Los datos de uso y de torneos se cargan por detrás (pueden tardar o no llegar sin conexión).
-    if (!T.uLoad) { T.uLoad = Promise.all([P.usage(), P.tour()]).then(([u, t]) => { T.U = u; T.TT = t; if ($('#v-equipo').classList.contains('on') && (T.mvOpen != null || T.itOpen)) render(); }).catch(() => {}); }
+    if (!T.uLoad) { T.uLoad = Promise.all([P.usage(), P.tour()]).then(([u, t]) => { T.U = u; T.TT = t; if ($('#v-equipo').classList.contains('on')) refresh(); }).catch(() => {}); }
     P.datalists();
     if (T.slot >= S.length) T.slot = Math.max(0, S.length - 1);
     const isMine = team && SET.teamId === team.id;
@@ -138,13 +160,12 @@ const Team = (() => {
       <div class="tblayout">
         <aside class="tblist">${list.length ? list.map(t => `<button class="tbitem${t.id === T.id ? ' on' : ''}" data-tsel="${esc(t.id)}"><b>${esc(t.name)}${SET.teamId === t.id ? ' <span class="pill win">mi equipo</span>' : ''}</b><span>${sets(t).map(m => spr(m.species, 'xs')).join('')}</span></button>`).join('') : (P.regView() === 'all' ? '<p class="note">Aún no tienes equipos. Crea uno o impórtalo.</p>' : `<p class="note"><span>No tienes equipos en esta regulación</span> (<b class="nolang">${esc(P.regName(P.regView()))}</b>). <span>Crea uno, impórtalo o trae uno de otra regulación: elige «Todas» arriba y pulsa «⇢ Otra regulación» en el equipo.</span></p>`)}</aside>
         <div class="tbmain">${team ? `
-          <div class="tbtitle"><input type="text" id="tbName" value="${esc(team.name)}" aria-label="Nombre del equipo">
+          <div class="tbtitle"><input type="text" id="tbName" value="${esc(team.name)}" aria-label="Nombre del equipo" style="flex-basis:calc(${Math.min(60, String(team.name).length + 2)}ch + 40px)">
             ${isMine ? '<span class="pill win">Mi equipo</span>' : '<button class="btn primary sm" id="tbMine">Usar como mi equipo</button>'}
-            <span style="flex:1"></span><button class="btn sm" id="tbCopy">Copiar</button><button class="btn sm" id="tbSd" title="Lo añade a tu teambuilder de Showdown (pestaña Jugar)">Enviar a Showdown</button><button class="btn sm" id="tbPC" title="Guarda cada Pokémon como un set en Mi PC">Sets a Mi PC</button><button class="btn sm" id="tbCalc" title="Abrirlo en la Calculadora como tu equipo">A la calculadora</button><button class="btn sm" id="tbReg" title="Una copia del equipo (y de su caja de Mi PC) en otra regulación">⇢ <span>Otra regulación</span></button><button class="btn sm danger" id="tbDel">Borrar</button></div>
+            <span style="flex:1"></span><button class="btn sm" id="tbCopy" title="Ver, copiar o cambiar el equipo como texto de Showdown">Formato Showdown</button><button class="btn sm" id="tbSd" title="Lo añade a tu teambuilder de Showdown (pestaña Jugar)">Enviar a Showdown</button><button class="btn sm" id="tbPC" title="Guarda cada Pokémon como un set en Mi PC">Sets a Mi PC</button><button class="btn sm" id="tbCalc" title="Abrirlo en la Calculadora como tu equipo">A la calculadora</button><button class="btn sm" id="tbReg" title="Una copia del equipo (y de su caja de Mi PC) en otra regulación">⇢ <span>Otra regulación</span></button><button class="btn sm danger" id="tbDel">Borrar</button></div>
           <p class="note" id="tbMsg">${esc(T.msg)}</p>
           ${tabs(S)}
-          ${editor(S)}
-          ${S.length ? `<div class="card tbnotes"><h2>Notas del equipo</h2><textarea id="tbNotes" rows="3" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea></div>` : ''}
+          ${editor(S, team)}
           <div id="tbCalcs">${prevCalcs}</div>
           ${S.length ? `
           <details class="tbanal"${T.anOpen ? ' open' : ''}><summary>Análisis del equipo <span class="note">· revisión, debilidades, cobertura y velocidades</span></summary>
@@ -169,8 +190,11 @@ const Team = (() => {
     const { team } = await current();
     const S = sets(team);
     const tmp = document.createElement('div');
-    tmp.innerHTML = tabs(S) + editor(S);
+    tmp.innerHTML = tabs(S) + editor(S, team);
+    // Lo que estabas escribiendo en las notas (se guarda al salir del cuadro) no se pierde al repintar.
+    const keep = ['#tbMNotes', '#tbNotes'].map(q => { const x = ed.querySelector(q); return x && [q, x.dataset.mn || '', x.value]; }).filter(Boolean);
     keepScroll(ed, () => { tb.replaceWith(tmp.children[0]); ed.replaceWith(tmp.children[0]); });
+    for (const [q, mn, v] of keep) { const x = $('#v-equipo ' + q); if (x && (x.dataset.mn || '') === mn) x.value = v; }
     fillCalcs();
     T.live = null;
   }
@@ -232,6 +256,30 @@ const Team = (() => {
     const nat = p !== n ? P.NATURES.find(x => x.plus === p && x.minus === n) : null;
     m.nature = nat ? nat.name : 'Hardy';
   }
+  /** El equipo en formato Showdown (0.35.7): se lee, se copia y se cambia a mano; «Guardar» lo pone en el equipo. */
+  async function sdModal(id, after) {
+    const team = await P.teamById(id || T.id);
+    if (!team) return;
+    const box = $('#modalBox');
+    box.onclick = box.onchange = null;
+    box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>Formato Showdown <span class="note nolang">· ${esc(team.name)}</span></h2>
+      <p class="note">Puedes cambiar el texto (puntos, objetos, movimientos…) y guardarlo: el equipo queda como lo escribas.</p>
+      <textarea id="sdTxt" rows="18" class="nolang" spellcheck="false">${esc(team.text || '')}</textarea>
+      <div class="row-btns"><button class="btn" id="sdCopy">Copiar</button><span class="note" id="sdMsg"></span><span style="flex:1"></span><button class="btn primary" id="sdSave">Guardar cambios</button></div>`;
+    $('#mClose').onclick = closeModal;
+    $('#sdCopy').onclick = () => { navigator.clipboard.writeText($('#sdTxt').value); $('#sdMsg').textContent = 'Copiado.'; };
+    $('#sdSave').onclick = async () => {
+      const r = P.parseTeam($('#sdTxt').value);
+      if (!r.sets.length) { $('#sdMsg').textContent = `No se ha encontrado ningún Pokémon de Champions.${r.bad.length ? ` Desconocidos: ${r.bad.join(', ')}` : ''}`; return; }
+      await Undo.snap('equipos', typeof I18N !== 'undefined' && I18N.lang === 'en' ? `Team «${team.name}» changed in Showdown format` : `Equipo «${team.name}» cambiado en formato Showdown`);
+      const t = await P.teamById(team.id);
+      await saveSets(t, r.sets.slice(0, 6).map(P.cleanSet));
+      T.msg = r.bad.length ? `Guardado. No reconocidos (fuera): ${r.bad.join(', ')}` : 'Equipo guardado desde el formato Showdown.';
+      if (T.slot >= r.sets.length) T.slot = 0;
+      closeModal(); if (after) after(); else render();
+    };
+    $('#modal').classList.remove('hide');
+  }
   async function importModal() {
     const box = $('#modalBox');
     box.onclick = box.onchange = null;
@@ -279,7 +327,7 @@ const Team = (() => {
     const d = t.dataset;
     const m = T.draft || S[T.slot];
     T.live = null;
-    if (d.tsel) { T.id = d.tsel; T.msg = ''; T.slot = 0; T.draft = null; T.itOpen = false; T.mvOpen = null; render(); }
+    if (d.tsel) { T.id = d.tsel; T.msg = ''; T.slot = -1; T.draft = null; T.itOpen = false; T.mvOpen = null; render(); }
     else if (t.id === 'tbReg') { if (T.id) PC.regCopy('team', T.id); }
     else if (t.id === 'tbNew') { const v = await P.saveTeam({ name: `Equipo ${(await myTeams()).length + 1}`, side: 'me', text: '' }); T.id = v.id; T.slot = 0; T.draft = P.blankMon(''); render(); }
     else if (t.id === 'tbImp') importModal();
@@ -287,7 +335,7 @@ const Team = (() => {
     else if (d.tslot != null) { T.slot = +d.tslot; T.draft = null; T.itOpen = false; T.mvOpen = null; render(); }
     else if (d.tadd) { T.draft = P.blankMon(''); T.itOpen = false; render(); setTimeout(() => $('#tbSpc') && $('#tbSpc').focus(), 30); }
     else if (t.id === 'tbMine') { await setMine(team.id); render(); }
-    else if (t.id === 'tbCopy') { navigator.clipboard.writeText(team.text); T.msg = 'Equipo copiado (formato Showdown).'; render(); }
+    else if (t.id === 'tbCopy') sdModal(team.id);
     else if (t.id === 'tbSd') toShowdown(team);
     else if (t.id === 'tbPC') { let n = 0; for (const x of S) { const r = await P.pcAdd(P.cleanSet(x), { name: `${x.species} · ${team.name}`, side: 'me', box: team.name }); if (r.ok) n++; } T.msg = n ? `${n} set${n > 1 ? 's' : ''} guardados en Mi PC.` : 'Esos sets ya están en tu PC.'; render(); }
     else if (t.id === 'tbSetPC') { const x = S[T.slot]; if (!x) return; const r = await P.pcAdd(P.cleanSet(x), { name: `${x.species} · ${team.name}`, side: 'me', box: team.name }); T.msg = r.ok ? `${x.species} guardado en Mi PC (caja «${team.name}»).` : 'Ese set ya está en tu PC.'; render(); }
@@ -301,6 +349,7 @@ const Team = (() => {
     else if (t.id === 'tbMore') P.openEditor({ set: S[T.slot], side: 'me', onSave: async x => { S[T.slot] = P.cleanSet(x); await saveSets(team, S); render(); }, onDelete: async () => { await Undo.snap('equipos', `${S[T.slot].species} quitado del equipo`); S.splice(T.slot, 1); await saveSets(team, S); render(); }, deleteLabel: 'Quitar del equipo' });
     else if (!m || !m.species) return;
     else if (t.id === 'tbSp0') { m.sp = [0, 0, 0, 0, 0, 0]; await saveSets(team, S); refresh(); }
+    else if (d.tbspr != null) { const s = P.spreadChoices(T.U, m.species)[+d.tbspr]; if (!s) return; readEditor(m); m.nature = s.nature; m.sp = s.sp.slice(); await saveSets(team, S); refresh(); }
     else if (d.natp || d.natm) { readEditor(m); setNature(m, d.natp, d.natm); await saveSets(team, S); refresh(); }
     else if (t.id === 'tbItPick') { readEditor(m); T.itOpen = !T.itOpen; T.itQ = ''; T.mvOpen = null; refresh(); }
     else if (d.spdec != null || d.spinc != null) {
@@ -346,6 +395,7 @@ const Team = (() => {
     if (!team) return;
     if (x.id === 'tbName') { team.name = x.value.trim() || team.name; await P.saveTeam(team); Calc.reloadTeams(); render(); return; }
     if (x.id === 'tbNotes') { team.notes = x.value; await P.saveTeam(team); return; }
+    if (x.id === 'tbMNotes') { team.mnotes = { ...(team.mnotes || {}), [x.dataset.mn]: x.value.slice(0, 3000) }; if (!x.value.trim()) delete team.mnotes[x.dataset.mn]; await P.saveTeam(team); return; }
     if (x.dataset.sprange != null || x.dataset.spnum != null) { clearTimeout(T.saveT); if (T.live) await saveSets(T.live.team, T.live.S); T.live = null; refresh(); return; }
     if (x.id === 'itQ' || x.id === 'mvQ') return;
     const S = sets(team);
@@ -380,12 +430,12 @@ const Team = (() => {
     const box = $('#tbCalcs');
     if (!box || typeof MyTeam === 'undefined') return;
     const { team } = await current();
-    if (!team || T.draft) { box.innerHTML = ''; return; }
+    if (!team || T.draft || T.slot < 0) { box.innerHTML = ''; return; }
     if (calcSlot !== `${team.id}|${T.slot}`) { calcSlot = `${team.id}|${T.slot}`; MyTeam.clearCalcMsg(); }
     const h = (await MyTeam.calcBox(team, T.slot)) + MyTeam.speedBox(team, T.slot);
     const keep = box.querySelector('#mtcPaste'), v = keep ? keep.value : '';
     keepScroll(box, () => { box.innerHTML = h; });
     const t = box.querySelector('#mtcPaste'); if (t && v && !/okmsg/.test(h)) t.value = v;
   }
-  return { render, defense, offense, checks, current, sets, select, fillCalcs, teamId: () => T.id };
+  return { render, defense, offense, checks, current, sets, select, fillCalcs, sdModal, teamId: () => T.id };
 })();

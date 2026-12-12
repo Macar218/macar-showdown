@@ -545,6 +545,15 @@ t('plan de temporada: reparto, semanas, estudio, días sin jugar y regulación',
   assert.deepStrictEqual(S.split(90, 'tbplay'), { tb: 35, play: 25, serious: 0, an: 30 });
   for (const t of S.TYPES) for (const m of [30, 45, 60, 95, 120, 150]) assert.strictEqual(S.sum(S.split(m, t.k)), m);
   assert.ok(S.TYPE.free, 'tipo Libre');
+  // 0.35.7: tipos 33/67, reparto propio, 80 % = cuenta lo previsto, orden del día.
+  assert.deepStrictEqual(S.split(90, 'tbp'), { tb: 30, play: 60, serious: 0, an: 0 });
+  assert.deepStrictEqual(S.planOfS({ planMin: 90, type: 'tbp', planSplit: { tb: 45, play: 45, serious: 0, an: 0 } }), { tb: 45, play: 45, serious: 0, an: 0 });
+  assert.strictEqual(S.credit({ planMin: 60 }, { play: 50, total: 50 }, 'done').total, 60);
+  assert.strictEqual(S.credit({ planMin: 60 }, { play: 47, total: 47 }, 'done').full, false);
+  assert.strictEqual(S.credit({ planMin: 60 }, { play: 50, total: 50 }, 'open').full, false);
+  const wk = S.week('2026-12-07', [{ id: 'a', state: 'done', type: 'oplay', day: '2026-12-08', planMin: 60, min: { tb: 0, play: 50, serious: 0, an: 0 } }], {}, [], '');
+  assert.deepStrictEqual([Math.round(wk.doneH * 60), Math.round(wk.effH * 60), wk.fullN], [60, 50, 1]);
+  assert.deepStrictEqual([{ id: 'x', created: 2 }, { id: 'y', created: 1, ord: 0 }, { id: 'z', created: 3 }].sort(S.ordCmp).map(x => x.id), ['y', 'x', 'z']);
   // Abierta (también si se cerró y se volvió a abrir): manda el cronómetro, y el total es la suma de lo que se ve.
   const re = S.realMin({ id: 'x', state: 'open', type: 'tb', min: { tb: 5, play: 0, serious: 0, an: 0 }, realMin: 5, track: { tb: 2.6, play: 0.4, serious: 0, an: 0 } }, [], 'x');
   assert.deepStrictEqual([re.tb, re.play, re.total], [3, 0, 3]);

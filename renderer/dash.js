@@ -444,7 +444,7 @@ const Dash = (() => {
     const body = D.tab === 'games' ? partidas(games, Stats.filter(M, { ...F, ids, mark: '' })) : D.tab === 'riv' ? rivales(ms) : D.tab === 'team' ? equipo(ms) : D.tab === 'hab' ? habitos(ms) : resumen(ms);
     el.innerHTML = `<div class="head"><div><h1>Dash<span>board</span></h1><p class="note" style="margin-top:4px">${sub}</p></div><div class="row-btns" style="margin:0">${rsel}${seg}${tsel}<button class="btn sm" data-go="doc" title="Documento de preparación">PDF</button></div></div>
       <div class="seg dtabs">${TABS.map(([k, l]) => `<button data-dtab="${k}" aria-pressed="${D.tab === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>${l}</button>`).join('')}</div>
-      ${unknown ? `<div class="warnbox"><span>${unknown} partida${unknown === 1 ? '' : 's'} sin identificar: no sé qué jugador eras. Pon tu usuario de Showdown en Tu equipo.</span><button class="btn" data-go="miequipo">Ir a Tu equipo</button></div>` : ''}
+      ${unknown ? `<div class="warnbox"><span>${unknown} partida${unknown === 1 ? '' : 's'} sin identificar: no sé qué jugador eras. Pon tu usuario de Showdown en Ajustes.</span><button class="btn" data-go="ajustes">Ir a Ajustes</button></div>` : ''}
       ${filtersHTML(base)}
       ${!ms.length && D.tab !== 'games' ? `<div class="card"><p class="note">${!base.length && info.session && F.scope === 'session' ? 'Esta sesión aún no tiene partidas: juega en Jugar o mira «Todas».' : 'Aún no hay partidas con estos filtros.'}</p></div>` : body}`;
     el.scrollTop = top;

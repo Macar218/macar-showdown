@@ -126,7 +126,7 @@ const Home = (() => {
   /** Varios objetivos escritos en un campo: separados por «;». */
   const goalsIn = v => String(v || '').split(/[;\n]/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 900);
   /** Las sesiones de un día: las que cuentan ese día y las previstas para ese día. */
-  const sessOfDay = (d, day) => d.sess.filter(s => Season.dayCount(s, d.openId) === day || (Season.stateOf(s, d.openId) === 'plan' && s.day === day));
+  const sessOfDay = (d, day) => d.sess.filter(s => Season.dayCount(s, d.openId) === day || (Season.stateOf(s, d.openId) === 'plan' && s.day === day)).sort(Season.ordCmp);
   /** Formulario de Hoy: tipo, duración y objetivo, con «Empezar ahora» y «Planear para hoy». */
   function todayForm(fo, title, closable) {
     return `<div class="hyform"><span class="hyformh"><b class="hyformt">${title}</b>${closable ? '<button class="btn sm ibtn" data-hm="lesstoday" title="Cerrar: no quiero otra sesión">✕</button>' : ''}</span>
@@ -243,27 +243,30 @@ const Home = (() => {
   }
   /** Horas hechas de la semana (y su objetivo si le pusiste uno). */
   function progHTML(wk) {
-    if (!wk.target) return `<div class="hmbig"><b>${hrs(wk.doneH)}</b><span class="note">${wk.doneN === 1 ? '1 sesión hecha' : `${wk.doneN} sesiones hechas`}</span></div>`;
-    return `<div class="hmprog"><div class="hmprogbar"><i class="${wk.doneH >= wk.target ? 'ok' : ''}" style="width:${Math.round(wk.progress * 100)}%"></i></div><span><b>${hrs(wk.doneH)}</b> / ${hrs(wk.target)}</span></div>`;
+    // Lo que cuenta (las sesiones al 80 % o más, enteras) y, si es distinto, lo efectivo.
+    const ef = Math.round(wk.effH * 60) !== Math.round(wk.doneH * 60) ? `<span class="note hmeff" title="Las sesiones hechas al 80 % o más de lo previsto cuentan lo previsto">efectivo <b>${hrs(wk.effH)}</b></span>` : '';
+    if (!wk.target) return `<div class="hmbig"><b>${hrs(wk.doneH)}</b><span class="note">${wk.doneN === 1 ? '1 sesión hecha' : `${wk.doneN} sesiones hechas`}</span>${ef}</div>`;
+    return `<div class="hmprog"><div class="hmprogbar"><i class="${wk.doneH >= wk.target ? 'ok' : ''}" style="width:${Math.round(wk.progress * 100)}%"></i></div><span><b>${hrs(wk.doneH)}</b> / ${hrs(wk.target)}</span>${ef}</div>`;
   }
   const SHORT = { tb: 'TB', play: 'Vol.', serious: 'Serio', an: 'Anál.' };
   /** El reparto aproximado de una sesión según su tipo (TB 25' · Jugar 20' · Análisis 15'): la teoría; luego, lo que se dé. */
   function splitHTML(s, short) {
     if (!(s.planMin > 0)) return '';
-    const m = Season.split(s.planMin, s.type);
+    const m = Season.planOfS(s);
     const ks = Season.PK.filter(k => m[k] > 0);
-    return ks.length ? `<span class="hmsplit" title="Reparto aproximado según el tipo de sesión">${ks.map(k => `<i class="p-${k}" title="${PIL[k]}"><span>${short ? SHORT[k] : PIL[k]}</span> <b>${Season.dur(m[k])}</b></i>`).join('')}</span>` : '';
+    return ks.length ? `<span class="hmsplit" title="${s.planSplit ? 'Tu reparto para esta sesión' : 'Reparto según el tipo de sesión'}">${ks.map(k => `<i class="p-${k}" title="${PIL[k]}"><span>${short ? SHORT[k] : PIL[k]}</span> <b>${Season.dur(m[k])}</b></i>`).join('')}</span>` : '';
   }
   /** Subir una sesión en su día (cuando hay varias el mismo día): cambia el orden de la lista. */
   async function moveUp(id, d) {
     const all = await Sess.list(), s = all.find(x => x.id === id);
     if (!s) return;
     const day = Season.dayCount(s, d.openId) || s.day;
-    const same = all.filter(x => (Season.dayCount(x, d.openId) || x.day) === day);
+    // El orden del día va en «ord» (la Semana y Hoy ordenan por él): se numeran las del día y se cambia con la de antes.
+    const same = all.filter(x => (Season.dayCount(x, d.openId) || x.day) === day).sort(Season.ordCmp);
     const i = same.findIndex(x => x.id === id);
     if (i <= 0) return;
-    const a = all.indexOf(same[i - 1]), b = all.indexOf(s);
-    [all[a], all[b]] = [all[b], all[a]];
+    [same[i - 1], same[i]] = [same[i], same[i - 1]];
+    same.forEach((x, k) => { x.ord = k + 1; x.up = Date.now(); });
     await Sess.save(all);
   }
   /** Tus torneos: 'plan' (previsto, aún no ha llegado), 'pending' (ya ha pasado: falta cómo fue) o 'done' (jugado). Los de antes, jugados. */
@@ -278,7 +281,7 @@ const Home = (() => {
   const offShort = o => (o.tier === 'intl' ? (o.name.match(/\(([A-Z]+)\)/) || [, o.name])[1] : o.tier === 'worlds' ? 'Worlds' : o.place.split(',')[0]);
   /** Los botones del cronómetro (Hoy y el menú lateral). */
   /** Lo previsto de cada pilar en una sesión (el reparto de su tipo), o null si no tiene duración. */
-  const planOf = s => (s && s.planMin > 0 ? Season.split(s.planMin, s.type) : null);
+  const planOf = s => (s && (s.planMin > 0 || s.planSplit) ? Season.planOfS(s) : null);
   /** Ancho de la barra de un pilar: lo hecho sobre lo previsto. */
   const barW = (done, p) => (p > 0 ? Math.min(100, Math.round((done / p) * 100)) : 0);
   function actBtns(s, big) {
@@ -298,7 +301,7 @@ const Home = (() => {
       const tours = [...myT.map(x => tChip(x, 'hmbtour')),
         ...offT.map(o => `<span class="hmbtour t-${o.tier}" title="${esc(`${o.name} · ${o.place}`)}">${OFF_ICO[o.tier]} <span class="nolang">${esc(offShort(o))}</span></span>`)].join('');
       return `<div class="hmbday${day === t ? ' today' : ''}${day < t ? ' past' : ''}" data-drop="${day}"><div class="hmbdh"><b>${esc(fd(day, { weekday: 'short' }))}</b><span>${+day.slice(8)}</span><button class="btn sm ibtn" data-hm="addday" data-day="${day}" title="Planear una sesión este día">+</button></div>${tours ? `<div class="hmbtours">${tours}</div>` : ''}
-        ${ss.map((s, i) => { const st = stateX(s, d), r = Season.realMin(s, M, d.openId), id = esc(s.id); return `<div class="hmbs st-${st} t-${esc(s.type || 'play')}"${st === 'plan' ? ` draggable="true" data-drag="${id}"` : ''}><button class="hmbsmain" data-hm="edit" data-id="${id}" title="${st === 'plan' ? 'Ver o cambiar la sesión (arrástrala para cambiarla de día)' : 'Ver o cambiar la sesión'}"><span class="hmbt">${typeN(s.type)}</span><span class="hmbm">${s.planMin > 0 ? Season.dur(s.planMin) : ''}${(st === 'done' || st === 'open' || st === 'extra') && r.total ? `${s.planMin > 0 ? ' → ' : ''}<b>${Season.dur(r.total)}</b>` : ''} <i>${ST[st]}</i></span>${st === 'plan' ? splitHTML(s, true) : ''}${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</button>${goalList(s)}
+        ${ss.map((s, i) => { const st = stateX(s, d), r = Season.realMin(s, M, d.openId), id = esc(s.id); return `<div class="hmbs st-${st} t-${esc(s.type || 'play')}"${st === 'plan' ? ` draggable="true" data-drag="${id}"` : ''}><button class="hmbsmain" data-hm="edit" data-id="${id}" title="${st === 'plan' ? 'Ver o cambiar la sesión (arrástrala para cambiarla de día)' : 'Ver o cambiar la sesión'}"><span class="hmbt">${typeN(s.type)}</span><span class="hmbm">${s.planMin > 0 ? Season.dur(s.planMin) : ''}${(st === 'done' || st === 'open' || st === 'extra') && r.total ? `${s.planMin > 0 ? ' → ' : ''}<b>${Season.dur(r.total)}</b>${Season.credit(s, r, st).full ? `<em class="hmfull" title="${typeof I18N !== 'undefined' && I18N.lang === 'en' ? `80 % or more of the plan done: counts as ${esc(Season.dur(s.planMin))}` : `Has hecho el 80 % o más de lo previsto: cuenta como ${esc(Season.dur(s.planMin))}`}">✔ ${Season.dur(s.planMin)}</em>` : ''}` : ''} <i>${ST[st]}</i></span>${st === 'plan' ? splitHTML(s, true) : ''}${s.lesson ? `<small class="hmbl">💡 <span class="nolang">${esc(s.lesson)}</span></small>` : ''}</button>${goalList(s)}
           <span class="hmbsact">${i > 0 ? `<button class="hmbsb" data-hm="up" data-id="${id}" title="Hacerla antes (cambiar el orden del día)">↑</button>` : ''}${st === 'plan' ? `<button class="hmbsb go" data-hm="start" data-id="${id}" title="Empezar">▶</button>${s.day && s.day <= t ? `<button class="hmbsb" data-hm="skip" data-id="${id}" title="No la hiciste: queda como saltada">⤼</button>` : ''}` : st === 'open' ? `<button class="hmbsb go" data-hm="close" data-id="${id}" title="Cerrar sesión">■</button>` : ''}<button class="hmbsb" data-hm="dup" data-id="${id}" title="Duplicar: otra igual al día siguiente">⧉</button><button class="hmbsb danger" data-hm="del" data-id="${id}" title="Borrar la sesión (sus partidas se quedan)">✕</button></span></div>`; }).join('')}
         ${ms.length ? `<button class="hmbmx" data-hm="dgames" data-day="${day}" title="Tus partidas de ese día en el Dashboard">${ms.length} · ${w}-${ms.length - w}</button>` : ''}</div>`;
     }).join('')}</div>`;
@@ -829,6 +832,7 @@ const Home = (() => {
         <div class="hmline"><label class="field hmgrow">Nombre<input type="text" id="sfName" maxlength="80" value="${esc(s.name)}"></label><label class="field">Tipo<select id="sfType">${typeOpts(s.type)}</select></label></div>
         <div class="field"><span>Objetivos <span class="note">(uno o varios; marca ✔ o ✘ cuando sepas si lo has cumplido)</span></span><div id="sfGoals">${goalRows(Season.goalsOf(s), 'Tu error más repetido o lo que toque probar')}</div><button class="btn sm" data-gadd="1">+ <span>Añadir objetivo</span></button></div>
         <div class="hmline"><label class="field">Día previsto<input type="date" id="sfDay" value="${esc(s.day || '')}"></label><label class="field">Duración prevista<select id="sfPlan">${durOpts(s.planMin || 0, true)}</select></label></div>
+        <div class="field"><span>Reparto previsto <span class="note">(por defecto, el del tipo; cámbialo a tu gusto)</span></span><span class="hmmins">${Season.PILLARS.map(([p, n]) => `<label class="field">${n}<input type="number" min="0" max="900" step="5" data-sfpl="${p}" value="${esc(Season.planOfS(s)[p])}"></label>`).join('')}</span><span class="note" id="sfPlSum"></span></div>
         <div class="field"><span>Equipos <span class="note">(uno, varios o ninguno)</span></span><div class="sfteams" id="sfTeams">${d.teams.map(t => `<button type="button" class="sfteam" data-sfteam="${esc(t.id)}" aria-pressed="${teams.includes(t.id)}"><span class="nolang">${esc(t.name)}</span>${played.has(t.id) ? '<small>jugado</small>' : ''}</button>`).join('') || '<span class="note">Aún no tienes equipos.</span>'}</div></div>
         ${real ? `<h3 class="hmfh">Lo que hiciste</h3>
         <div class="hmline"><label class="field">Día<input type="date" id="sfRDay" value="${esc(s.realDay || (Season.isDay(s.day) && s.day < Season.today() ? s.day : Season.today()))}"></label><label class="field">Duración (min)<input type="number" id="sfRMin" min="0" max="900" step="1" value="${esc(realMin)}"></label>
@@ -849,6 +853,13 @@ const Home = (() => {
       if (el) { el.textContent = m === r ? `Los minutos suman ${Season.dur(m)}.` : `Los minutos suman ${Season.dur(m)} y la sesión dura ${Season.dur(r)}.`; el.className = m === r ? 'note' : 'errmsg'; }
     };
     sumMsg();
+    // Reparto previsto: el del tipo hasta que lo cambies; cambiar la duración o el tipo lo vuelve a poner.
+    const plRead = () => { const o = {}; for (const p of Season.PK) o[p] = Math.max(0, Math.round(+(box.querySelector(`[data-sfpl="${p}"]`) || {}).value || 0)); return o; };
+    const plPut = m => { for (const p of Season.PK) { const i = box.querySelector(`[data-sfpl="${p}"]`); if (i) i.value = m[p]; } plMsg(); };
+    const plMsg = () => { const t = Season.sum(plRead()), el = $('#sfPlSum'); if (el) el.textContent = t ? `${typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'Total' : 'Suma'} ${Season.dur(t)}` : ''; };
+    plMsg();
+    box.addEventListener('change', e => { if (e.target.id === 'sfPlan' || e.target.id === 'sfType') plPut(Season.split(+$('#sfPlan').value || 0, $('#sfType').value)); });
+    box.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.sfpl) plMsg(); });
     box.oninput = e => {
       if (e.target.id === 'sfRMin') { const r = +e.target.value || 0; min = trTot ? roundTo(tr, r) : Season.split(r, $('#sfType').value); for (const p of Season.PK) { const i = box.querySelector(`[data-sfmin="${p}"]`); if (i) i.value = min[p]; } }
       sumMsg();
@@ -858,6 +869,8 @@ const Home = (() => {
       const o = e.target.closest('[data-gok]');
       if (o) { const row = o.closest('.rfgoal'); row.dataset.ok = row.dataset.ok === o.dataset.gok ? '' : o.dataset.gok; row.querySelectorAll('[data-gok]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.gok === row.dataset.ok))); return; }
       if (e.target.closest('[data-gadd]')) { const G = readGoals(); G.push({ t: '', ok: null }); putGoals(G); const L = box.querySelectorAll('.rfgoal input'); if (L.length) L[L.length - 1].focus(); return; }
+      const gu = e.target.closest('[data-gup]');
+      if (gu) { const G = readGoals(), i = +gu.dataset.gup; [G[i - 1], G[i]] = [G[i], G[i - 1]]; putGoals(G); return; }
       const dg = e.target.closest('[data-gdel]');
       if (dg) { const G = readGoals(); G.splice(+dg.dataset.gdel, 1); putGoals(G.length ? G : [{ t: '', ok: null }]); return; }
       const tb = e.target.closest('[data-sfteam]');
@@ -868,7 +881,11 @@ const Home = (() => {
       if (b.dataset.sf === 'del') { if (await delSess(id)) { closeModal(); paint(); } return; }
       const patch = {
         name: ($('#sfName').value.trim() || s.name).slice(0, 80), type: $('#sfType').value, ...(G => ({ goals: G, goal: G.map(g => g.t).join('\n'), ok: Season.goalsSum({ goals: G }).all }))(readGoals().filter(g => g.t)),
-        day: Season.isDay($('#sfDay').value) ? $('#sfDay').value : '', planMin: +$('#sfPlan').value || 0, teamId: teams[0] || '', teams: teams.filter(x => d.teams.some(t => t.id === x))
+        day: Season.isDay($('#sfDay').value) ? $('#sfDay').value : '', ...(() => {
+          const pl = plRead(), t = Season.sum(pl), def = Season.split(+$('#sfPlan').value || 0, $('#sfType').value);
+          const same = Season.PK.every(p => pl[p] === def[p]);
+          return same || !t ? { planMin: +$('#sfPlan').value || 0, planSplit: null } : { planMin: t, planSplit: pl };
+        })(), teamId: teams[0] || '', teams: teams.filter(x => d.teams.some(t => t.id === x))
       };
       if (real) {
         const m = {}; for (const p of Season.PK) m[p] = Math.max(0, Math.round(+box.querySelector(`[data-sfmin="${p}"]`).value || 0));
@@ -898,7 +915,7 @@ const Home = (() => {
   /** Filas de objetivos del diálogo de la regulación: texto, ✔ / ✘ y quitar. Siempre al menos una vacía. */
   function goalRows(G, ph = 'Ej.: llegar a 1500 en el ladder') {
     const L = G.length ? G : [{ t: '', ok: null }];
-    return L.map((g, i) => `<div class="rfgoal" data-ok="${g.ok === true ? '1' : g.ok === false ? '0' : ''}"><input type="text" maxlength="300" value="${esc(g.t)}" placeholder="${esc(ph)}"><span class="seg"><button data-gok="1" aria-pressed="${g.ok === true}" title="Cumplido">✔</button><button data-gok="0" aria-pressed="${g.ok === false}" title="No cumplido">✘</button></span><button class="btn sm ibtn" data-gdel="${i}" title="Quitar el objetivo">✕</button></div>`).join('');
+    return L.map((g, i) => `<div class="rfgoal" data-ok="${g.ok === true ? '1' : g.ok === false ? '0' : ''}"><input type="text" maxlength="300" value="${esc(g.t)}" placeholder="${esc(ph)}"><span class="seg"><button data-gok="1" aria-pressed="${g.ok === true}" title="Cumplido">✔</button><button data-gok="0" aria-pressed="${g.ok === false}" title="No cumplido">✘</button></span>${i > 0 ? `<button class="btn sm ibtn" data-gup="${i}" title="Subir el objetivo">↑</button>` : ''}<button class="btn sm ibtn" data-gdel="${i}" title="Quitar el objetivo">✕</button></div>`).join('');
   }
   async function regDialog(id) {
     const p = normPlan(await DB.get('plan')), r = p.regs.find(x => x.id === id) || { id: '', name: SET.reg && SET.reg.name ? SET.reg.name.replace(/^Reg\s+/i, '') : '', start: Season.weekOf(Season.today()), end: '', goal: '', ok: null, result: '', eval: {}, error: '', impr: '', change: '' };
@@ -924,6 +941,8 @@ const Home = (() => {
       const o = e.target.closest('[data-gok]');
       if (o) { const row = o.closest('.rfgoal'); row.dataset.ok = row.dataset.ok === o.dataset.gok ? '' : o.dataset.gok; row.querySelectorAll('[data-gok]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.gok === row.dataset.ok))); return; }
       if (e.target.closest('[data-gadd]')) { const G = readGoals(); G.push({ t: '', ok: null }); putGoals(G); const L = box.querySelectorAll('.rfgoal input'); if (L.length) L[L.length - 1].focus(); return; }
+      const gu = e.target.closest('[data-gup]');
+      if (gu) { const G = readGoals(), i = +gu.dataset.gup; [G[i - 1], G[i]] = [G[i], G[i - 1]]; putGoals(G); return; }
       const dg = e.target.closest('[data-gdel]');
       if (dg) { const G = readGoals(); G.splice(+dg.dataset.gdel, 1); putGoals(G.length ? G : [{ t: '', ok: null }]); return; }
       if (!e.target.closest('[data-rf]')) return;

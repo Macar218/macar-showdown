@@ -103,8 +103,24 @@ const Season = (() => {
   }
   const pick = m => { const o = zero(); for (const k of PK) o[k] = Math.max(0, Math.round(+m[k] || 0)); return o; };
   /** Minutos previstos de una sesión planeada (también de las hechas que estaban previstas). */
-  const planMin = s => (s.planMin > 0 ? split(s.planMin, s.type) : zero());
+  // Con reparto propio (planSplit, 0.35.7) el de la sesión; si no, el del tipo.
+  const planMin = s => (s.planSplit && sum(s.planSplit) > 0 ? pick(s.planSplit) : s.planMin > 0 ? split(s.planMin, s.type) : zero());
 
+  /** Lo que cuenta de una sesión hecha (0.35.7): con el 80 % o más de lo previsto, cuenta lo previsto
+   * (repartido como lo hiciste); si no, lo efectivo. full = true si se le da por hecha entera. */
+  const FULL = 0.8;
+  function credit(s, r, st) {
+    const plan = s.planSplit && sum(s.planSplit) > 0 ? sum(s.planSplit) : +s.planMin || 0, t = r.total != null ? r.total : sum(r);
+    if (st !== 'done' || !(plan > 0) || !(t > 0) || t >= plan || t < plan * FULL) return { ...pick(r), total: t, full: false };
+    const o = zero(), f = plan / t;
+    for (const k of PK) o[k] = Math.round((+r[k] || 0) * f);
+    const d = plan - sum(o), top = PK.reduce((a, k) => (o[k] > o[a] ? k : a), PK[0]);
+    o[top] += d;
+    return { ...o, total: plan, full: true };
+  }
+  /** Orden dentro de un día: el que pongas con «Hacerla antes» (ord) o, si no, el de creación. */
+  const ordOf = s => (s.ord != null ? +s.ord : s.created || 0);
+  const ordCmp = (a, b) => ordOf(a) - ordOf(b);
   /** Todo lo de una semana: objetivo, previsto, hecho, minutos por pilar y sesiones. */
   function week(k, sessions, plan, matches, openId) {
     const cfg = cfgOf(plan), w = ((plan && plan.weeks) || {})[k] || {};
@@ -112,16 +128,16 @@ const Season = (() => {
     const inW = d => d && d >= k && d <= end;
     // Las que cuentan aquí: hechas esta semana o previstas para esta semana (una prevista y hecha otra semana sale en las dos).
     const uniq = sessions.filter(s => inW(dayCount(s, openId)) || inW(s.day));
-    const done = zero(), prev = zero();
-    let doneN = 0, planN = 0;
+    const done = zero(), prev = zero(), eff = zero();
+    let doneN = 0, planN = 0, fullN = 0;
     for (const s of uniq) {
       const st = stateOf(s, openId);
       if (s.planMin > 0 && inW(s.day) && st !== 'skip') { const p = planMin(s); for (const x of PK) prev[x] += p[x]; planN++; }
-      if ((st === 'done' || st === 'open') && inW(dayCount(s, openId))) { const r = realMin(s, matches, openId); for (const x of PK) done[x] += r[x]; doneN++; }
+      if ((st === 'done' || st === 'open') && inW(dayCount(s, openId))) { const r = realMin(s, matches, openId), c = credit(s, r, st); for (const x of PK) { done[x] += c[x]; eff[x] += r[x]; } doneN++; if (c.full) fullN++; }
     }
     // Sin horas fijas: el objetivo de horas solo si lo pusiste en esa semana.
     const target = w.target != null && w.target !== '' && +w.target > 0 ? +w.target : null;
-    const doneH = sum(done) / 60, prevH = sum(prev) / 60;
+    const doneH = sum(done) / 60, prevH = sum(prev) / 60, effH = sum(eff) / 60;
     // Objetivos de la semana: las sesiones con objetivo que no saltaste; cumplidos = los que marcaste al cerrarlas.
     // Cada sesión cuenta en una sola semana: la hecha (o abierta) donde se hizo, la prevista donde está prevista.
     const wg = uniq.filter(s => { const st = stateOf(s, openId); return String(s.goal || '').trim() && st !== 'skip' && inW(st === 'plan' ? s.day : dayCount(s, openId)); });
@@ -130,10 +146,10 @@ const Season = (() => {
     const goals = { n: GS.length, ok: GS.filter(g => g.ok === true).length, ko: GS.filter(g => g.ok === false).length };
     return {
       k, end, target, focus: w.focus || '', want: w.want || '', note: w.note || '',
-      done, prev, doneH, prevH, doneN, planN, goals, rate: ['good', 'meh', 'bad'].includes(w.rate) ? w.rate : '',
+      done, prev, eff, doneH, prevH, effH, doneN, planN, fullN, goals, rate: ['good', 'meh', 'bad'].includes(w.rate) ? w.rate : '',
       progress: target ? Math.min(1, doneH / target) : 0,
       planOk: prevH > 0 ? doneH / prevH : null,
-      sessions: uniq.sort((a, b) => (dayCount(a, openId) || '').localeCompare(dayCount(b, openId) || '') || (a.created || 0) - (b.created || 0))
+      sessions: uniq.sort((a, b) => (dayCount(a, openId) || '').localeCompare(dayCount(b, openId) || '') || ordCmp(a, b))
     };
   }
   /** Semáforo del estudio: good (verde), warn (amarillo) o bad (rojo); '' sin datos. */
@@ -343,6 +359,6 @@ const Season = (() => {
     return 0;
   }
 
-  return { OFFICIAL, OFFICIAL_SRC, officialOn, ratio, ratioLight, ratioAdvice, ratioTxt, PILLARS, PK, TYPES, TYPE, FOCUS, DURS, CFG, CP_TABLE, TIERS, TIER, GROUPS, dayOf, isDay, parseDay, addDays, weekOf, diffDays, today, cfgOf, zero, sum, split, round5, stateOf, dayCount, tracked, realMin, planMin, estimate, week, light, lastPlay, next, pendingPast, reg, regOf, goalsOf, goalsSum, cpFor, seasonOf, tour, seasonSum, dur, parseDur };
+  return { ordOf, ordCmp, planOfS: planMin, credit, FULL, OFFICIAL, OFFICIAL_SRC, officialOn, ratio, ratioLight, ratioAdvice, ratioTxt, PILLARS, PK, TYPES, TYPE, FOCUS, DURS, CFG, CP_TABLE, TIERS, TIER, GROUPS, dayOf, isDay, parseDay, addDays, weekOf, diffDays, today, cfgOf, zero, sum, split, round5, stateOf, dayCount, tracked, realMin, planMin, estimate, week, light, lastPlay, next, pendingPast, reg, regOf, goalsOf, goalsSum, cpFor, seasonOf, tour, seasonSum, dur, parseDur };
 })();
 if (typeof module !== 'undefined') module.exports = Season;

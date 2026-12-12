@@ -99,7 +99,8 @@ const VIEWS = {};
  * Sección Equipo: tu proceso en pestañas (resumen, elegir y construir, estudiar, repartos, matchups y documento).
  * En el menú es una sola entrada; abre la última pestaña que usaste.
  */
-const HUB = [['miequipo', 'Resumen'], ['equipo', 'Construir equipo'], ['mu', 'Matchups'], ['estudio', 'Estudiar'], ['opt', 'Repartos (SP)'], ['doc', 'Documento']];
+// 0.35.7: el Resumen va dentro de Construir equipo (su primera pestaña); la vista «miequipo» queda sin pestaña.
+const HUB = [['equipo', 'Construir equipo'], ['mu', 'Matchups'], ['estudio', 'Estudiar'], ['opt', 'Repartos (SP)'], ['doc', 'Documento']];
 const HUB_TIP = { miequipo: 'Tu equipo de un vistazo: ficha, cálculos y notas de cada Pokémon', equipo: 'Elige con qué equipo juegas, crea uno (a partir de un Pokémon o estrategia) o importa uno, y edítalo', estudio: 'Fuerza propia (velocidad, cobertura, sinergia defensiva) y fuerza relativa (contra lo más usado del meta)', opt: 'Repartos de puntos (SP) con cálculos: qué aguantar y qué tumbar', mu: 'Tu plan contra cada equipo rival', doc: 'El documento de preparación, para imprimir o repasar' };
 const isHub = v => HUB.some(([k]) => k === v);
 function hubBar(v) {
@@ -114,7 +115,7 @@ function hubBar(v) {
 }
 function show(v) {
   if (W2 && v === 'jugar') v = 'dash'; // Showdown solo en la ventana principal
-  if (v === 'hub') { v = 'miequipo'; try { const t = localStorage.getItem('msHubTab'); if (isHub(t)) v = t; } catch (e) { /* nada */ } }
+  if (v === 'hub') { v = 'equipo'; try { const t = localStorage.getItem('msHubTab'); if (isHub(t)) v = t; } catch (e) { /* nada */ } }
   // De Equipo a la Calculadora: con el equipo que tenías elegido en esa pestaña (no el primero de la lista).
   if (v === 'calc' && isHub(VIEW) && typeof CalcStudy !== 'undefined') {
     const id = VIEW === 'equipo' || VIEW === 'opt' ? Team.teamId() : VIEW === 'estudio' ? Study.teamId() : VIEW === 'doc' ? Doc.teamId() : SET.teamId;
