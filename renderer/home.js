@@ -307,6 +307,66 @@ const Home = (() => {
     }).join('')}</div>`;
   }
 
+  /*
+   * Resumen del domingo (0.36.1): con los datos de la semana, un texto para la «Nota de la semana» que tú corriges.
+   * Horas, sesiones, objetivos, partidas, arquetipos, errores más repetidos y lo que te llevas. Nada inventado: solo lo que hay.
+   */
+  const SUM_MARK = ['📋 Resumen de la semana', '📋 Week summary'];
+  const localDay = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  function weekSummary(d, k) {
+    const en = typeof I18N !== 'undefined' && I18N.lang === 'en', T = (es, e) => (en ? e : es);
+    const wk = Season.week(k, d.sess, d.plan, M, d.openId), end = wk.end;
+    const n = x => String(Math.round(x * 10) / 10).replace('.', en ? '.' : ',');
+    const L = [`${SUM_MARK[en ? 1 : 0]} (${fd(k, { day: 'numeric', month: 'short' })} – ${fd(end, { day: 'numeric', month: 'short' })})`];
+    // Horas y sesiones
+    const h = [`${n(wk.doneH)} h`];
+    if (wk.prevH > 0) h.push(T(`de ${n(wk.prevH)} h previstas`, `of ${n(wk.prevH)} h planned`));
+    if (wk.target) h.push(wk.doneH >= wk.target ? T(`✔ mínimo de ${n(wk.target)} h cumplido`, `✔ ${n(wk.target)} h minimum met`) : T(`(mínimo ${n(wk.target)} h: faltaron ${n(wk.target - wk.doneH)} h)`, `(minimum ${n(wk.target)} h: ${n(wk.target - wk.doneH)} h short)`));
+    L.push(`· ${T('Horas', 'Hours')}: ${h.join(' ')}`);
+    if (wk.planN || wk.doneN) L.push(`· ${T('Sesiones', 'Sessions')}: ${wk.planN ? T(`${wk.doneN} hechas de ${wk.planN} previstas`, `${wk.doneN} done of ${wk.planN} planned`) : T(`${wk.doneN} hechas`, `${wk.doneN} done`)}`);
+    if (wk.goals.n) L.push(`· ${T('Objetivos', 'Goals')}: ${wk.goals.ok} / ${wk.goals.n} ${T('cumplidos', 'met')}`);
+    // Partidas de la semana
+    const ms = M.filter(x => x.me && x.endedAt && localDay(x.endedAt) >= k && localDay(x.endedAt) <= end);
+    const w = ms.filter(x => x.result === 'win').length, l = ms.filter(x => x.result === 'loss').length;
+    if (ms.length) L.push(`· ${T('Partidas', 'Games')}: ${ms.length} (${w} ${T('V', 'W')} – ${l} ${T('D', 'L')}${w + l ? `, ${Math.round((w / (w + l)) * 100)} %` : ''})`);
+    // Arquetipos: mejor y peor (con 2 partidas o más)
+    if (ms.length) {
+      const A = new Map();
+      for (const x of ms) {
+        if (x.result !== 'win' && x.result !== 'loss') continue;
+        const th = Stats.theirs(x), mons = (th.preview && th.preview.length ? th.preview : th.brought || []).slice(0, 6);
+        let a = ''; try { a = P.archetypeOf(mons); } catch (e) { a = ''; }
+        for (const k2 of (a ? a.split(' · ') : [])) { const o = A.get(k2) || { w: 0, l: 0 }; o[x.result === 'win' ? 'w' : 'l']++; A.set(k2, o); }
+      }
+      const G = [...A.entries()].filter(([, o]) => o.w + o.l >= 2).map(([a, o]) => ({ a, ...o, p: o.w / (o.w + o.l) }));
+      if (G.length) {
+        const best = G.slice().sort((a, b) => b.p - a.p || b.w - a.w)[0], worst = G.slice().sort((a, b) => a.p - b.p || b.l - a.l)[0];
+        const t = [`${T('Mejor contra', 'Best vs')} ${best.a} ${best.w}-${best.l}`];
+        if (worst.a !== best.a && worst.p < best.p) t.push(`${T('peor contra', 'worst vs')} ${worst.a} ${worst.w}-${worst.l}`);
+        L.push(`· ${t.join(' · ')}`);
+      }
+      // Errores más repetidos (de tus análisis y notas, en las derrotas)
+      const wc = Stats.whyCount(ms), top = Stats.WHY.map(x => ({ x, c: wc.n[x.k] || 0 })).filter(o => o.c).sort((a, b) => b.c - a.c).slice(0, 3);
+      if (top.length) L.push(`· ${T('Errores más repetidos', 'Most repeated mistakes')}: ${top.map(o => `${en ? o.x.en : o.x.es} (${o.c})`).join(', ')}`);
+      if (l && wc.done < wc.total) L.push(`· ${T(`Derrotas sin analizar: ${wc.total - wc.done} de ${wc.total}`, `Losses not analysed: ${wc.total - wc.done} of ${wc.total}`)}`);
+      const les = wc.lessons.slice(0, 2).map(o => `«${o.text.split('\n')[0].slice(0, 120)}»`);
+      if (les.length) L.push(`· ${T('Lo que te llevas', 'Takeaways')}: ${les.join(' · ')}`);
+      if (top.length) L.push(`· ${T('Para la semana que viene', 'For next week')}: ${T('trabajar', 'work on')} «${en ? top[0].x.en : top[0].x.es}».`);
+    } else L.push(`· ${T('Sin partidas esta semana.', 'No games this week.')}`);
+    return L.join('\n');
+  }
+  /** Pone el resumen en la nota de la semana: sustituye uno anterior o va debajo de lo que hayas escrito. */
+  function putSummary(text) {
+    const ta = $('[data-hmw="note"]');
+    if (!ta) return;
+    const cur = ta.value, i = Math.max(cur.indexOf(SUM_MARK[0]), cur.indexOf(SUM_MARK[1]));
+    let base = cur;
+    if (i >= 0) { const rest = cur.slice(i).split('\n'); let j = 1; while (j < rest.length && rest[j].startsWith('· ')) j++; base = (cur.slice(0, i) + rest.slice(j).join('\n')).trim(); }
+    ta.value = (base ? `${base}\n\n` : '') + text;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.style.height = ''; ta.rows = Math.min(14, Math.max(3, ta.value.split('\n').length + 1));
+  }
+
   /* ---------- Semana ---------- */
   function semanaHTML(d) {
     const k = H.week, wk = Season.week(k, d.sess, d.plan, M, d.openId);
@@ -321,7 +381,8 @@ const Home = (() => {
         <div class="hmline"><label class="field" title="Tu objetivo de horas mínimas para esta semana">Mín. horas<input type="number" min="0" max="80" step="0.5" data-hmw="target" value="${w.target != null && w.target !== '' ? esc(w.target) : ''}" placeholder="Opcional"></label>
           <label class="field">Foco<select data-hmw="focus">${Season.FOCUS.map(([v, l]) => `<option value="${v}"${(w.focus || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
         <label class="field">Tu plan para la semana<textarea data-hmw="want" rows="4" maxlength="2000" placeholder="Ej.: probar el equipo de Trick Room en 3 sesiones, un Bo3 serio el sábado y analizar todas las derrotas">${esc(w.want || '')}</textarea></label>
-        <div class="field hmnotef"><span class="hmnoteh"><span>Nota de la semana <span class="note">(al acabarla: qué ha ido bien y qué cambiar)</span></span><span class="hmrate" role="group" title="¿Cómo ha ido la semana?">${RATE.map(([r, l]) => `<button class="hmrb r-${r}${wk.rate === r ? ' on' : ''}" data-hmrate="${r}" aria-pressed="${wk.rate === r}">${l}</button>`).join('')}</span></span><textarea data-hmw="note" rows="3" maxlength="2000">${esc(w.note || '')}</textarea></div>
+        <div class="field hmnotef"><span class="hmnoteh"><span>Nota de la semana <span class="note">(al acabarla: qué ha ido bien y qué cambiar)</span></span><span class="hmrate" role="group" title="¿Cómo ha ido la semana?">${RATE.map(([r, l]) => `<button class="hmrb r-${r}${wk.rate === r ? ' on' : ''}" data-hmrate="${r}" aria-pressed="${wk.rate === r}">${l}</button>`).join('')}</span></span><textarea data-hmw="note" rows="${w.note ? Math.min(14, Math.max(3, String(w.note).split('\n').length + 1)) : 3}" maxlength="2000">${esc(w.note || '')}</textarea>
+          ${(() => { const ended = Season.today() >= wk.end, has = SUM_MARK.some(x => String(w.note || '').includes(x)); return `<div class="hmsumrow"><button class="btn sm${ended && !has ? ' primary' : ''}" data-hmwsum="${esc(k)}" title="Escribe en la nota un resumen con los datos de la semana: horas, sesiones, objetivos, partidas, arquetipos y errores. Luego lo corriges a tu gusto.">📋 ${has ? 'Rehacer el resumen' : 'Resumen de la semana'}</button>${ended && !has ? `<span class="note">${Season.today() === wk.end ? 'Es domingo: cierra la semana con su resumen.' : 'Esta semana ya acabó: falta su resumen.'}</span>` : ''}</div>`; })()}</div>
         <p class="note hmsaved" id="hmWSaved"></p></div>
       <div class="card hmcard"><h2>Cómo va${wk.rate ? ` <span class="hmrtag r-${wk.rate}">${RATE.find(x => x[0] === wk.rate)[1]}</span>` : ''}</h2>
         ${progHTML(wk)}
@@ -674,6 +735,8 @@ const Home = (() => {
       await savePlan(p => { const r = p.regs.find(x => x.id === rid); if (!r) return; const G = Season.goalsOf(r), g = G[+gi]; if (!g) return; const ok = v === '1'; g.ok = g.ok === ok ? null : ok; r.goals = G; r.goal = G.map(x => x.t).join('\n'); r.ok = Season.goalsSum(r).all; });
       paint(); return;
     }
+    const wsum = e.target.closest('[data-hmwsum]');
+    if (wsum) { const d = await data(); putSummary(weekSummary(d, wsum.dataset.hmwsum)); return; }
     const ws = e.target.closest('[data-hmwksum]');
     if (ws) { H.calWk = H.calWk === ws.dataset.hmwksum ? '' : ws.dataset.hmwksum; paint(); if (H.calWk) setTimeout(() => { const c = $('.hmwksum'); if (c) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 0); return; }
     const rp = e.target.closest('[data-hmregpick]');

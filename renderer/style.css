@@ -3026,3 +3026,4 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 
 /* 0.36: hora de la sesión */
 .hmbhr{font-style:normal;font-family:var(--mono,monospace);font-size:10px;opacity:.8;margin-right:5px}
+.hmsumrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
