@@ -22,7 +22,7 @@ module.exports = {
     look(`show('jugar'); 1`, 'jugar', 3000);
     look(`F.scope = 'all'; show('dash'); 1`, 'dash');
     for (const k of ['games', 'riv', 'team', 'hab']) look(`(() => { const b = document.querySelector('[data-dtab=${k}]'); if (b) b.click(); return 1; })()`, `dash_${k}`);
-    for (const v of ['miequipo', 'equipo', 'mu', 'estudio', 'opt', 'doc', 'pc', 'calc', 'ajustes']) look(`show('${v}'); 1`, v, 2500);
+    for (const v of ['equipo', 'mu', 'estudio', 'opt', 'doc', 'pc', 'calc', 'ajustes']) look(`show('${v}'); 1`, v, 2500);
     look(`(async () => { const g = groupBo3(M.filter(x => x.me))[0]; if (g) await openSet(g.games.map(x => x.id)); return 1; })()`, 'ventana_set');
     S.push(c.J('closeModal(); 1', 300));
     look(`(async () => { const s = M.filter(x => x.me && x.turns > 4)[0]; if (s) Viewer.open(s.id); return 1; })()`, 'visor', 8000);

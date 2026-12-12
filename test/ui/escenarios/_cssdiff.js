@@ -32,7 +32,7 @@ module.exports = {
     go(`show('jugar'); 1`, 'jugar', 3000);
     go(`F.scope = 'all'; show('dash'); 1`, 'dash', 2000);
     for (const k of ['games', 'riv', 'team', 'hab']) go(`(() => { const b = document.querySelector('[data-dtab=${k}]'); if (b) b.click(); return 1; })()`, `dash_${k}`, 2000);
-    for (const v of ['miequipo', 'equipo', 'mu', 'estudio', 'opt', 'doc', 'pc', 'calc', 'ajustes']) go(`show('${v}'); 1`, v, 2500);
+    for (const v of ['equipo', 'mu', 'estudio', 'opt', 'doc', 'pc', 'calc', 'ajustes']) go(`show('${v}'); 1`, v, 2500);
     go(`(async () => { const g = groupBo3(M.filter(x => x.me))[0]; if (g) await openSet(g.games.map(x => x.id)); return 1; })()`, 'ventana_set', 1500);
     S.push(c.J('closeModal(); 1', 300));
     go(`document.body.classList.add('navmini'); 1`, 'menu_plegado', 500);

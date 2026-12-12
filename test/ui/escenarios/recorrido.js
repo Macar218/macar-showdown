@@ -15,7 +15,7 @@ module.exports = {
     c.J(`F.scope = 'all'; show('dash'); 1`, 2000),
     ...['res', 'games', 'riv', 'team', 'hab'].flatMap(k => click(c, `[data-dtab=${k}]`, `dash_${k}`, 2000)),
     // Equipo y sus 6 pestañas.
-    ...['miequipo', 'equipo', 'mu', 'estudio', 'opt', 'doc'].flatMap(v => view(c, v, `equipo_${v}`, 2500)),
+    ...['equipo', 'mu', 'estudio', 'opt', 'doc'].flatMap(v => view(c, v, `equipo_${v}`, 2500)),
     // Mi PC: sets y Team Box.
     ...view(c, 'pc', 'pc_sets'),
     ...click(c, '[data-ptab=teams]', 'pc_teambox'),

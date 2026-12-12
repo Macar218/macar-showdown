@@ -95,9 +95,9 @@ const VIEWS = {};
  * Sección Equipo: tu proceso en pestañas (resumen, elegir y construir, estudiar, repartos, matchups y documento).
  * En el menú es una sola entrada; abre la última pestaña que usaste.
  */
-// 0.35.7: el Resumen va dentro de Construir equipo (su primera pestaña); la vista «miequipo» queda sin pestaña.
+// El Resumen va dentro de Construir equipo (su primera pestaña); la pantalla «Tu equipo» antigua se quitó en la 0.36.
 const HUB = [['equipo', 'Construir equipo'], ['mu', 'Matchups'], ['estudio', 'Estudiar'], ['opt', 'Repartos (SP)'], ['doc', 'Documento']];
-const HUB_TIP = { miequipo: 'Tu equipo de un vistazo: ficha, cálculos y notas de cada Pokémon', equipo: 'Elige con qué equipo juegas, crea uno (a partir de un Pokémon o estrategia) o importa uno, y edítalo', estudio: 'Fuerza propia (velocidad, cobertura, sinergia defensiva) y fuerza relativa (contra lo más usado del meta)', opt: 'Repartos de puntos (SP) con cálculos: qué aguantar y qué tumbar', mu: 'Tu plan contra cada equipo rival', doc: 'El documento de preparación, para imprimir o repasar' };
+const HUB_TIP = { equipo: 'Elige con qué equipo juegas, crea uno (a partir de un Pokémon o estrategia) o importa uno, y edítalo', estudio: 'Fuerza propia (velocidad, cobertura, sinergia defensiva) y fuerza relativa (contra lo más usado del meta)', opt: 'Repartos de puntos (SP) con cálculos: qué aguantar y qué tumbar', mu: 'Tu plan contra cada equipo rival', doc: 'El documento de preparación, para imprimir o repasar' };
 const isHub = v => HUB.some(([k]) => k === v);
 function hubBar(v) {
   const el = $('#teamHub');
@@ -111,6 +111,7 @@ function hubBar(v) {
 }
 function show(v) {
   if (W2 && v === 'jugar') v = 'dash'; // Showdown solo en la ventana principal
+  if (v === 'miequipo') v = 'equipo';
   if (v === 'hub') { v = 'equipo'; try { const t = localStorage.getItem('msHubTab'); if (isHub(t)) v = t; } catch (e) { /* nada */ } }
   // De Equipo a la Calculadora: con el equipo que tenías elegido en esa pestaña (no el primero de la lista).
   if (v === 'calc' && isHub(VIEW) && typeof CalcStudy !== 'undefined') {
@@ -674,6 +675,7 @@ async function renderSettings() {
     <div class="card"><h2>Copia de seguridad</h2>
       <p class="note" style="margin-bottom:10px">Todo lo tuyo (partidas, equipos, Mi PC, documentos, matchups, sesiones y ajustes) en un solo archivo. Además, la app guarda sola una copia cada semana en este ordenador (las 4 últimas).</p>
       <div class="row-btns"><button class="btn primary" id="bkSave">Guardar una copia…</button><button class="btn" id="bkPick">Restaurar una copia…</button><button class="btn sm" id="bkFolder">Copias automáticas</button></div>
+      <p class="note bk2line" style="margin-top:10px">Copia semanal también en: <b id="bk2Dir" class="nolang">—</b> <button class="btn sm" id="bk2Pick" title="Por ejemplo, una carpeta de OneDrive o un disco externo">Elegir carpeta…</button><button class="btn sm hide" id="bk2Clear">Quitar</button></p>
       <div id="bkAsk"></div>
       <p id="bkMsg" style="margin-top:8px"></p></div>
     <div class="card wide"><h2>Tus datos en todos tus ordenadores</h2>
@@ -702,6 +704,10 @@ async function renderSettings() {
   const bkMsg = (t, ok) => { const m = $('#bkMsg'); m.className = ok ? 'okmsg' : 'errmsg'; m.textContent = t; };
   $('#bkSave').onclick = async () => { const r = await api.backupSave(); if (r.ok) bkMsg(`Copia guardada: ${r.matches} partidas y ${r.files - r.matches} archivos más.`, true); else if (r.why) bkMsg(r.why); };
   $('#bkFolder').onclick = () => api.backupFolder();
+  const bk2Paint = d => { $('#bk2Dir').textContent = d || 'solo en este ordenador'; $('#bk2Clear').classList.toggle('hide', !d); };
+  if (api.backup2) api.backup2().then(r => bk2Paint(r && r.dir)).catch(() => {});
+  $('#bk2Pick').onclick = async () => { const r = await api.backup2Pick(); if (!r.ok) return; bk2Paint(r.dir); bkMsg(r.why ? r.why : 'Hecho: cada semana se guarda también una copia ahí (las 4 últimas).', !r.why); };
+  $('#bk2Clear').onclick = async () => { await api.backup2Clear(); bk2Paint(''); };
   $('#bkPick').onclick = async () => {
     const r = await api.backupPick();
     if (!r.ok) { if (r.why) bkMsg(r.why); return; }

@@ -189,14 +189,7 @@ body.resizing .calc{transition:none}
 
 .ty{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--muted)}
 .t-Fire{background:#ff7a3d}.t-Water{background:#4a9dff}.t-Grass{background:#5fd068}.t-Electric{background:#ffd23f}.t-Ice{background:#7fe3ff}.t-Fighting{background:#e0553d}.t-Poison{background:#b55dd6}.t-Ground{background:#d9a94a}.t-Flying{background:#9fb4ff}.t-Psychic{background:#ff5c9a}.t-Bug{background:#a8c23a}.t-Rock{background:#b8a05a}.t-Ghost{background:#7a6bd1}.t-Dragon{background:#6a5cff}.t-Dark{background:#6b5a50}.t-Steel{background:#9fb3c8}.t-Fairy{background:#ff9fe0}.t-Normal{background:#b9b39c}
-.dm{background:var(--surface);padding:5px 8px;vertical-align:top}
-.dm:last-child{border-radius:0 8px 8px 0}
-.dm b{font-family:var(--mono);font-size:13px;display:block}
-.dm small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dm.none{color:var(--muted);font-size:12px}
-.dm.k1{background:rgba(255,107,107,.22)}.dm.k1 small{color:#ff9f9f;font-weight:700}
-.dm.k1p{background:rgba(255,160,90,.18)}.dm.k1p small{color:#ffbf8a}
-.dm.k2{background:rgba(255,216,74,.12)}.dm.k2 small{color:var(--warn)}
+
 .dbar{display:flex;flex-direction:row-reverse;height:5px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden;margin:3px 0 2px}
 .dbar i{display:block;height:100%}
 .dbar .sure{background:var(--bad)}.dbar .maybe{background:rgba(255,107,107,.45)}.dbar .left{background:var(--good)}
@@ -711,9 +704,6 @@ input[type=date]{font:inherit;color:var(--ink);background:#081639;border:1px sol
 .drvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-top:14px}
 .drvfile{grid-row:span 2}
 
-.dpb{position:relative;display:block;width:90px;height:18px;border-radius:5px;background:rgba(0,0,0,.35);overflow:hidden}
-.dpb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#2a6af0,#38d4ff);opacity:.6}
-.dpb em{position:relative;font-style:normal;font-family:var(--mono);font-size:12px;padding-left:6px;line-height:18px}
 .hprog{align-items:center}
 .hprog>span{flex:1}
 .hprog>i{width:200px;height:8px;border-radius:5px;background:rgba(0,0,0,.35);overflow:hidden;flex:none}
@@ -731,8 +721,6 @@ input[type=date]{font:inherit;color:var(--ink);background:#081639;border:1px sol
 
 /* ---------- Tu equipo (página) ---------- */
 
-.mtmsg{margin:-6px 0 12px}
-
 .mtc{border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#0f2257,#0b1a46);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .mthead{display:flex;align-items:center;gap:10px}
 .mthead .spr.big{background:radial-gradient(circle at 50% 55%,rgba(56,212,255,.18),transparent 65%);border-radius:50%}
@@ -740,9 +728,6 @@ input[type=date]{font:inherit;color:var(--ink);background:#081639;border:1px sol
 
 .mtempty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:50px 20px;text-align:center}
 .mtempty b{font-family:var(--display);font-size:20px}
-.mtbottom{display:grid;grid-template-columns:1fr 1.4fr;gap:14px;margin-top:14px}
-.mtbottom textarea{width:100%;margin-top:8px}
-@media (max-width:1250px){.mtbottom{grid-template-columns:1fr}}
 
 /* ---------- Teambuilder 0.8: pestañas y editor estilo Showdown ---------- */
 .tbtabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:6px 0 12px}
@@ -945,12 +930,7 @@ input[type=date]{font:inherit;color:var(--ink);background:#081639;border:1px sol
 .ddonut text{fill:var(--ink);font-family:var(--mono);font-size:12px;font-weight:700}
 .dspark{display:block;width:100%;height:26px;margin-top:4px}
 .dspark polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
-.dminib{display:grid;grid-template-columns:30px 1fr 38px;gap:6px;align-items:center;font-size:12px;margin-top:6px}
-.dminib span{font-weight:600;color:var(--muted)}
-.dminib i{height:8px;border-radius:4px;background:rgba(0,0,0,.35);overflow:hidden;display:block}
-.dminib i b{display:block;height:100%;background:var(--accent);border-radius:4px;font-size:0}
-.dminib i b.okc{background:var(--good)}.dminib i b.badc{background:var(--bad)}
-.dminib em{font-style:normal;font-family:var(--mono);text-align:right}
+
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
 .hgrid .hwide{grid-column:1/-1}
 .hverd{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:rgba(56,212,255,.08);border-left:3px solid var(--accent);font-size:13px}
@@ -1109,7 +1089,7 @@ input[type=date]{font:inherit;color:var(--ink);background:#081639;border:1px sol
 /* 0.11 · Tu equipo y Mi PC: fichas más claras */
 .mtc .mthead{gap:14px}
 .mtc .mthead .spr.huge{width:136px;height:136px;margin:-10px -6px -10px -10px;background:radial-gradient(circle at 50% 60%,rgba(56,212,255,.2),transparent 66%);border-radius:50%}
-.mthn b{font-family:var(--display);font-size:22px;display:block;margin-bottom:6px;line-height:1.1}
+
 .mtinfo{display:flex;flex-direction:column;gap:6px;background:rgba(7,20,49,.5);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .mtik{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:2px 8px}
 .mtik small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
@@ -1250,8 +1230,7 @@ input[type=date]{font:inherit;color:var(--ink);background:#081639;border:1px sol
 .tourbtns{display:flex;align-items:center;gap:6px}
 
 /* Tu equipo: cada movimiento con su descripción (0.12.1). */
-.mtmv{display:flex;flex-direction:column;gap:3px;min-width:0}
-.mtmvd{font-size:11.5px;line-height:1.35;color:var(--muted);padding:0 4px}
+
 /* Matchups (0.13): tu equipo arriba y cada rival en una fila con Plan A, A tener en cuenta y Plan B. */
 .mumine{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,rgba(56,212,255,.1),rgba(11,26,66,.6));margin-bottom:14px}
 .mulbl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
@@ -1805,16 +1784,7 @@ body.navmini .navmin{position:static;width:100%;height:22px}
 .dsheet .dmun p{margin:0;font-size:13px}
 .dsheet .dmup .dsub{margin:2px 0 0}
 /* 0.18 Tu equipo: pulsa un Pokémon para ver su ficha, sus cálculos y notas; notas del equipo abajo */
-.mtpicks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0 12px}
-.mtpk{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border:1px solid var(--line);border-radius:12px;background:var(--shell);color:var(--ink);cursor:pointer;min-width:0}
-.mtpk:hover{border-color:var(--accent)}
-.mtpk.on{border-color:var(--gold);background:rgba(255,226,122,.08);box-shadow:0 0 0 1px var(--gold) inset}
-.mtpk .spr{width:64px;height:64px}
-.mtpk b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mtpk span{display:flex;align-items:center;gap:3px;font-size:11.5px;color:var(--muted);max-width:100%;overflow:hidden;white-space:nowrap}
-.mtpk span img{width:18px;height:18px}
-.mtpk small{font-size:10.5px;color:var(--accent)}
-.mtdet{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
+
 .mtcalcs h3{margin:6px 0 4px;font-size:13px;letter-spacing:.05em;text-transform:uppercase}
 .mtcalcs h3.off{color:var(--good)}.mtcalcs h3.def{color:var(--accent)}
 .mtcl{margin:0 0 8px;display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12.5px;line-height:1.45}
@@ -1825,11 +1795,6 @@ body.navmini .navmin{position:static;width:100%;height:22px}
 .mtcform #mtcN{width:170px}.mtcform #mtcT{flex:1;min-width:220px}.mtcform textarea#mtcT{flex-basis:100%;font-family:var(--mono);font-size:12px;resize:vertical}
 #pdCalc{font-family:var(--mono);font-size:12px;resize:vertical}
 .mtpcn{margin:4px 0;font-size:13px;white-space:normal}
-.mtnotes{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--shell) 60%,transparent)}
-.mtnotes h3{margin:0 0 6px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--gold)}
-.mtnotestx{margin:0;font-size:14px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
-.mtnotes textarea{width:100%;min-height:90px;font:inherit;font-size:14px;color:var(--ink);background:#081639;border:1px solid var(--line);border-radius:8px;padding:8px}
-@media (max-width:1100px){.mtpicks{grid-template-columns:repeat(3,minmax(0,1fr))}.mtdet{grid-template-columns:1fr}}
 
 /* ---------- 0.19: todos los tamaños (portátil 1366, Surface, 1920, 2560 y media pantalla) ---------- */
 /* El menú nunca es más alto que la ventana (si no, la página entera se desplazaba al enfocar un campo). */
@@ -2015,10 +1980,6 @@ body.hubon .view{top:48px}
 body.navmini .sessbtn .sessteam{display:none}
 .dteamsel{max-width:220px}
 @media (max-width:1100px){.sessbtn .sessteam{display:none}}
-.mtuse{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border:1px solid var(--gold);border-radius:12px;background:rgba(255,226,122,.06)}
-.mtuse .field{margin:0;min-width:220px}
-.mtuse .mtmons{display:flex;gap:2px;align-items:center;min-height:40px}
-.mtsessb small{color:var(--gold);font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.06em}
 
 /* 0.21 · calculadora: barra para construir y guardar el equipo («Los que tú elijas») */
 .cbuild{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:10px 12px;border:2px solid var(--gold);border-radius:12px;background:rgba(255,226,122,.07)}
@@ -2033,8 +1994,6 @@ body.navmini .sessbtn .sessteam{display:none}
 .cbsave{font-size:15px;padding:9px 20px;font-weight:700}
 .cbmsg{margin:0}
 .dteamsel{padding:5px 8px;font-size:12.5px;height:auto}
-.mtuse .row-btns,.mtuse .btn{margin:0}
-@media (max-width:1500px){.mtuse .mtmons{display:none}}
 
 /* ---------- 0.22 · Inicio (plan de temporada) ---------- */
 .hm{max-width:1640px;margin:0 auto}
@@ -2078,7 +2037,7 @@ body.navmini .sessbtn .sessteam{display:none}
 .hmprogbar i.ok{background:linear-gradient(90deg,#2fae68,var(--good))}
 .hmkv{grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
 .hmkv dd{margin:0;font-family:var(--body);font-size:13px;word-break:normal}
-.hmwarn,.hmbad{color:var(--bad)}.hmgood{color:var(--good)}
+.hmbad{color:var(--bad)}.hmgood{color:var(--good)}
 
 .hmfo{display:flex;flex-direction:column;gap:4px}
 .hmerr{font-family:var(--display);font-size:18px;color:var(--bad)}
@@ -3064,3 +3023,6 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .tsdovr small{color:var(--muted);font-size:11.5px;display:flex;align-items:center;gap:3px;flex-wrap:wrap}.tsdovr small img{width:16px;height:16px}
 .tsdovr em{font-style:normal;font-size:12px;margin-top:3px;padding:4px 6px;border-radius:6px;background:rgba(255,214,90,.08);border-left:3px solid #ffd65a}
 .mtcfrom{font-style:normal;margin-left:6px;font-size:11px;padding:0 6px;border-radius:999px;background:rgba(127,184,255,.14);color:#9cc7ff;white-space:nowrap}
+
+/* 0.36: hora de la sesión */
+.hmbhr{font-style:normal;font-family:var(--mono,monospace);font-size:10px;opacity:.8;margin-right:5px}

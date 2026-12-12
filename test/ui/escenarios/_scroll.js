@@ -61,7 +61,7 @@ module.exports = {
     ...['hoy', 'semana', 'cal', 'temp', 'torneos'].flatMap(k => at(c, `inicio ${k}`, `show('inicio'); Home.state.tab = '${k}'; Home.render(); 1`)),
     ...at(c, 'jugar', `show('jugar'); 1`, 4000),
     ...['res', 'games', 'riv', 'team', 'hab'].flatMap(k => at(c, `dash ${k}`, `F.scope = 'all'; show('dash'); setTimeout(() => { const b = document.querySelector('[data-dtab=${k}]'); if (b) b.click(); }, 800); 1`, 3000)),
-    ...['miequipo', 'equipo', 'mu', 'estudio', 'opt', 'doc'].flatMap(v => at(c, `equipo ${v}`, `show('${v}'); 1`, 3000)),
+    ...['equipo', 'mu', 'estudio', 'opt', 'doc'].flatMap(v => at(c, `equipo ${v}`, `show('${v}'); 1`, 3000)),
     ...at(c, 'pc', `show('pc'); 1`),
     ...at(c, 'pc teambox', `show('pc'); setTimeout(() => { const b = document.querySelector('[data-ptab=teams]'); if (b) b.click(); }, 800); 1`),
     ...at(c, 'calc', `show('calc'); 1`, 3000),

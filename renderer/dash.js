@@ -8,6 +8,11 @@
 /* global $, esc, spr, pill, wrRow, monLabel, pairLabel, unusedMoves, M, F, SET, SESS, LADDER, Stats, P, groupBo3, openSet, importModal, insights, eloChart, emptyState, render, scopeIds, scopeInfo, sessionMatches, teamOf, TEAMS_ME, Viewer, wrp, shortFormat, DASH, I18N */
 
 const Dash = (() => {
+  /*
+   * Mismo cálculo, misma lista (0.36): en un repintado se piden varias veces las estadísticas de la misma lista de partidas.
+   * Se guardan por lista (cada repintado crea las suyas, así que nunca se quedan viejas).
+   */
+  const SM = (() => { const o = {}; for (const f of ['compute', 'advanced', 'overview', 'habits']) { const w = new WeakMap(); o[f] = a => { if (!a || typeof a !== 'object') return Stats[f](a); if (!w.has(a)) w.set(a, Stats[f](a)); return w.get(a); }; } return o; })();
   const D = { tab: 'res', rv: '', cal: false, shown: 150 }; // shown: sets que se pintan en Partidas (con miles, «Mostrar más»)
   try { D.tab = localStorage.getItem('msDashTab') || 'res'; } catch (e) { /* nada */ }
   const ICO = {
@@ -38,7 +43,7 @@ const Dash = (() => {
   /* ---------- filtros ---------- */
   function filtersHTML(base) {
     const o = Stats.options(base);
-    const r = Stats.compute(base);
+    const r = SM.compute(base);
     // Cada filtro admite varias opciones: el desplegable añade una y cada una sale como ficha con × para quitarla.
     const fl = Stats.fList;
     const chips = (key, name) => fl(F[key]).map(v => `<button class="dfchip" data-fx="${key}" data-val="${esc(v)}" title="Quitar este filtro"><span class="${name ? '' : 'nolang'}">${esc(name ? name(v) : v)}</span> ×</button>`).join('');
@@ -90,7 +95,7 @@ const Dash = (() => {
   }
   const gxeColor = v => (v > 80 ? 'okc' : v >= 65 ? 'midc' : 'badc');
   function resumen(ms) {
-    const r = Stats.compute(ms), a = Stats.advanced(ms), ov = Stats.overview(ms);
+    const r = SM.compute(ms), a = SM.advanced(ms), ov = SM.overview(ms);
     const st = ov.streak;
     const gxe = LADDER && LADDER.gxe != null ? `${LADDER.gxe}%` : '—';
     const mvp = a.mvp;
@@ -169,7 +174,7 @@ const Dash = (() => {
     return `<div class="dgstate" role="group" title="Pulsa para ver solo esas">${B.map(([v, l, c, cls]) => `<button class="dgst ${cls}${on(v) ? ' on' : ''}" data-dgst="${v}" aria-pressed="${on(v)}"><span>${l}</span><b>${c}</b></button>`).join('')}</div>`;
   }
   function partidas(ms, all) {
-    const a = Stats.advanced(ms);
+    const a = SM.advanced(ms);
     const groups = groupBo3(ms);
     const days = [];
     for (const g of groups.slice(0, D.shown)) {
@@ -231,7 +236,7 @@ const Dash = (() => {
       <p class="note">El arquetipo sale de los 6 que enseña el rival (habilidades y movimientos más usados). Prepara los que peor te van en Matchups.</p></div>`;
   }
   function rivales(ms) {
-    const r = Stats.compute(ms);
+    const r = SM.compute(ms);
     if (!r.oppPreview.length) return '<div class="card"><p class="note">Aún no hay partidas con estos filtros.</p></div>';
     const sel = D.rv && r.oppPreview.some(x => x.key === D.rv) ? D.rv : r.oppPreview[0].key;
     const R = Stats.rival(ms, sel);
@@ -256,7 +261,7 @@ const Dash = (() => {
 
   /* ---------- Tu equipo ---------- */
   function equipo(ms) {
-    const r = Stats.compute(ms);
+    const r = SM.compute(ms);
     const ft = F.team && TEAMS_ME.find(t => t.id === F.team);
     const sets = ft ? ft.sets : (DASH.teamSets && DASH.teamSets.sets) || [];
     const species = sets.length ? sets.map(m => m.species) : r.myMons.slice(0, 6).map(x => x.key);
@@ -278,7 +283,7 @@ const Dash = (() => {
             <div class="dtmv">${list.map(([mv, n]) => { const d = P.moveOf(mv); return `<div><span class="tmv t-${esc(d ? d.type : '')}${d && d.category === 'Status' ? ' st' : ''}">${esc(mv)}</span><i><b style="width:${(n / mx) * 100}%"></b></i><em>${n}</em></div>`; }).join('')}</div></div>`;
         }).join('')}</div>
       ${(() => {
-        const a = Stats.advanced(ms);
+        const a = SM.advanced(ms);
         const sel = D.mon && a.mons.some(x => x.key === D.mon) ? D.mon : (a.mons[0] || {}).key;
         const mon = a.mons.find(x => x.key === sel);
         return `<div class="grid dgrid">${rowsCard('Con quién funciona', a.pairs.slice(0, 8), pairLabel, 'Hacen falta al menos 2 partidas con la misma pareja.', '', '<p class="note" style="margin:-4px 0 8px">Cuando van juntos en la partida.</p>')}
@@ -286,7 +291,7 @@ const Dash = (() => {
             ${mon ? `<div class="dbs"><div><h4 class="okc">Brilla contra</h4>${mon.best.length ? `<div class="rows">${rowHead}${mon.best.map(x => wrRow(x, monLabel(x))).join('')}</div>` : '<p class="note">Pocas partidas aún.</p>'}</div><div><h4 class="badc">Sufre contra</h4>${mon.worst.length ? `<div class="rows">${rowHead}${mon.worst.map(x => wrRow(x, monLabel(x))).join('')}</div>` : '<p class="note">Pocas partidas aún.</p>'}</div></div>` : '<p class="note">Sin datos.</p>'}</div></div>`;
       })()}
       <div class="grid dgrid">${rowsCard('Tus parejas de leads', r.myLeads.slice(0, 10), pairLabel, 'Sin datos.', 'flead', '<p class="note" style="margin:-4px 0 8px">De más a menos jugadas.</p>')}
-        <div class="card"><h2>¿Abriendo o desde atrás?</h2>${(() => { const a = Stats.advanced(ms); return a.mons.length ? `<table class="lb"><thead><tr><th></th><th>De lead</th><th>De reserva</th></tr></thead><tbody>${a.mons.slice(0, 8).map(m => `<tr><td>${spr(m.key, 'sm')}${esc(m.key)}</td><td>${m.lead.n ? `<b>${wrp(m.lead)}%</b> <small>${m.lead.n}</small>` : '—'}</td><td>${m.back.n ? `<b>${wrp(m.back)}%</b> <small>${m.back.n}</small>` : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Sin datos.</p>'; })()}</div></div>
+        <div class="card"><h2>¿Abriendo o desde atrás?</h2>${(() => { const a = SM.advanced(ms); return a.mons.length ? `<table class="lb"><thead><tr><th></th><th>De lead</th><th>De reserva</th></tr></thead><tbody>${a.mons.slice(0, 8).map(m => `<tr><td>${spr(m.key, 'sm')}${esc(m.key)}</td><td>${m.lead.n ? `<b>${wrp(m.lead)}%</b> <small>${m.lead.n}</small>` : '—'}</td><td>${m.back.n ? `<b>${wrp(m.back)}%</b> <small>${m.back.n}</small>` : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Sin datos.</p>'; })()}</div></div>
       ${tendCard(ms)}`;
   }
 
@@ -367,7 +372,7 @@ const Dash = (() => {
       <p class="note">Arriba, la semana y cuántas partidas analizaste; en gris, menos de 3 (pocos datos). Barra más alta: ese error sale en más partidas.</p></div>`;
   }
   function habitos(ms) {
-    const H = Stats.habits(ms), r = Stats.compute(ms), a = Stats.advanced(ms);
+    const H = SM.habits(ms), r = SM.compute(ms), a = SM.advanced(ms);
     const d = (x, y) => (x.n >= 3 && y.n >= 3 ? wrp(x) - wrp(y) : null);
     const verdict = (t, c = '') => `<p class="hverd ${c}">${t}</p>`;
     const few = verdict('Aún hay pocas partidas para saberlo.', 'mut');
@@ -478,7 +483,7 @@ const Dash = (() => {
     if (fm) { const v = e.target.value; if (v) { const l = Stats.fList(F[fm]); F[fm] = l.includes(v) ? l : [...l, v]; } paint(); return; }
     if (e.target.id === 'rvFind') {
       const v = e.target.value.trim().toLowerCase(), base = Stats.usable(M);
-      const all = Stats.compute(base).oppPreview.map(x => x.key);
+      const all = SM.compute(base).oppPreview.map(x => x.key);
       const hit = all.find(k => k.toLowerCase() === v) || all.find(k => k.toLowerCase().startsWith(v));
       if (hit) { D.rv = hit; D.rvMsg = ''; } else D.rvMsg = `No has jugado contra ${e.target.value.trim()} todavía.`;
       paint(); return;

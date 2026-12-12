@@ -172,3 +172,34 @@ const Sess = (() => {
   paintButton();
   return { list, save, current, open, create, update, finish, remove, useTeam, paintButton, defName, flush, trackOf, act: getAct, setAct, wasIdle };
 })();
+
+/*
+ * Aviso de sesión prevista (0.36): si una sesión de hoy tiene hora y aún no está empezada, a esa hora
+ * sale un aviso del sistema (y uno dentro de la app). Una vez por sesión y hora. Solo en la ventana principal.
+ */
+(() => {
+  if (typeof window === 'undefined' || new URLSearchParams(location.search).get('w') === '2') return;
+  const KEY = 'msSessAviso';
+  const seen = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+  async function check() {
+    try {
+      if (typeof Season === 'undefined' || typeof Sess === 'undefined') return;
+      const today = Season.today(), now = new Date(), hm = now.getHours() * 60 + now.getMinutes();
+      const L = ((await Sess.list()) || []).filter(s => s.day === today && /^\d\d:\d\d$/.test(s.time || '') && Season.stateOf(s, SET.sessionId) === 'plan');
+      const S = seen(); let ch = false;
+      for (const s of L) {
+        const [h, m] = s.time.split(':').map(Number), at = h * 60 + m, k = `${s.id}|${today}|${s.time}`;
+        if (S[k] || hm < at || hm > at + 30) continue;
+        S[k] = Date.now(); ch = true;
+        const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+        const n0 = (Season.TYPE && Season.TYPE[s.type] || {}).n || s.name || '', name = typeof I18N !== 'undefined' && I18N.t ? I18N.t(n0) : n0;
+        const body = en ? `It's ${s.time}: time for your session${name ? ` (${name})` : ''}${s.planMin > 0 ? `, ${Season.dur(s.planMin)}` : ''}.` : `Son las ${s.time}: toca tu sesión${name ? ` (${name})` : ''}${s.planMin > 0 ? `, ${Season.dur(s.planMin)}` : ''}.`;
+        try { const n = new Notification('Macar Showdown', { body, silent: false }); n.onclick = () => { window.focus(); if (typeof show === 'function') show('inicio'); }; } catch (e) { /* sin avisos del sistema */ }
+        if (typeof Undo !== 'undefined' && Undo.toast) Undo.toast(body.replace(/[<&]/g, ''), false);
+      }
+      if (ch) { for (const k of Object.keys(S)) if (Date.now() - S[k] > 3 * 864e5) delete S[k]; localStorage.setItem(KEY, JSON.stringify(S)); }
+    } catch (e) { /* nada */ }
+  }
+  window.addEventListener('load', () => { setTimeout(check, 5000); setInterval(check, 30000); });
+  window.__sessAviso = check;
+})();

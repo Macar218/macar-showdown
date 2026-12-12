@@ -48,5 +48,5 @@ const Undo = (() => {
   });
   document.addEventListener('click', e => { if (e.target.closest('[data-undo]')) undo(); });
 
-  return { snap, undo };
+  return { snap, undo, toast };
 })();

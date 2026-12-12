@@ -312,6 +312,19 @@ function registerIpc() {
       return { ok: true, ...r };
     } catch (e) { return { ok: false, why: e.message }; }
   });
+  // Segunda carpeta para la copia semanal (0.36), p. ej. en OneDrive o un disco externo. Se guarda en este ordenador (cada uno la suya).
+  const bk2File = () => path.join(app.getPath('userData'), 'copia2.json');
+  const bk2Get = () => { try { return JSON.parse(fs.readFileSync(bk2File(), 'utf8')).dir || ''; } catch (e) { return ''; } };
+  ipcMain.handle('ms:backup2', () => ({ dir: bk2Get() }));
+  ipcMain.handle('ms:backup2Pick', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Segunda carpeta para las copias semanales', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false };
+    fs.writeFileSync(bk2File(), JSON.stringify({ dir: r.filePaths[0] }));
+    try { await backup.auto(store.dir, r.filePaths[0], app.getVersion()); } catch (e) { return { ok: true, dir: r.filePaths[0], why: e.message }; }
+    return { ok: true, dir: r.filePaths[0] };
+  });
+  ipcMain.handle('ms:backup2Clear', () => { try { fs.unlinkSync(bk2File()); } catch (e) { /* nada */ } return { ok: true }; });
+  global.__bk2Get = bk2Get;
   ipcMain.handle('ms:backupFolder', () => { const d = path.join(app.getPath('userData'), 'copias'); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
   ipcMain.handle('ms:openExternal', (_e, url) => openExternal(url));
 
@@ -597,7 +610,11 @@ app.whenReady().then(async () => {
   usage = new Usage(store.dir, () => regOf(store.settings()).id);
   tours = new Tournaments(store.dir, () => regOf(store.settings()).limitless);
   // Copia automática local (fuera de OneDrive): una por semana, las 4 últimas.
-  setTimeout(() => { backup.auto(store.dir, path.join(app.getPath('userData'), 'copias'), app.getVersion()).catch(() => {}); }, 20000);
+  setTimeout(async () => {
+    await backup.auto(store.dir, path.join(app.getPath('userData'), 'copias'), app.getVersion()).catch(() => {});
+    const d2 = global.__bk2Get ? global.__bk2Get() : '';
+    if (d2 && fs.existsSync(d2)) await backup.auto(store.dir, d2, app.getVersion()).catch(() => {});
+  }, 20000);
   dex = new MacarDex(store.dir);
   // Visor de replays: la partida guardada en el reproductor oficial de Showdown (sin tener que subirla).
   const rs = session.fromPartition(REPLAY_PARTITION);
