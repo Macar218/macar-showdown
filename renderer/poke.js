@@ -862,10 +862,10 @@ const P = (() => {
    * ¿Este cálculo vale para este set (0.35.7)? Lo que el texto dice de tu lado (puntos, naturaleza, objeto y habilidad)
    * tiene que ser lo que lleva tu Pokémon. Lo que el texto no pone no cuenta (salvo un objeto que cambia el daño).
    */
-  function calcFits(c, m) {
+  function calcFits(c, m, kForce) {
     const t = String((c && c.t) || c || ''), mm = t.match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
     if (!mm || !m || !m.species) return true;
-    const k = calcRole(c && c.t ? c : { t }, m.species, m);
+    const k = kForce || calcRole(c && c.t ? c : { t }, m.species, m);
     const seg = k === 'off' ? mm[1] : mm[2].replace(/\s(in|through|with|on|after|behind)\s.*$/i, '');
     const me = calcSideOf(seg, m.species);
     const nat = NAT[m.nature] || {}, neutral = !nat.plus || nat.plus === nat.minus;
@@ -970,6 +970,28 @@ const P = (() => {
     const a = k === 'off' ? 'cme' : 'cfoe', d = k === 'off' ? 'cfoe' : 'cme';
     return `<span class="${a}">${esc(pre)}</span>${mvs ? `<b class="cmvn">${esc(mvs)}</b>` : ''}${esc(m[2])}<span class="${d}">${esc(m[3])}</span>${m[4] ? `<span class="cres">${esc(m[4])}</span>` : ''}`;
   }
+  /** Dónde sale un Pokémon en un cálculo: 'off' (ataca), 'def' (recibe) o null si no sale. */
+  function calcWhere(t, m) {
+    const mm = String(t || '').match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i), re = m && m.species && nameRe(m.species);
+    if (!mm || !re) return null;
+    const a = re.test(mm[1]), d = re.test(mm[2]);
+    return a && d ? calcSide(t, m.species, 'off', m) : a ? 'off' : d ? 'def' : null;
+  }
+  /**
+   * Cálculos compartidos (0.35.8): los guardados en otro Pokémon tuyo en los que sale este con un set que cuadra
+   * (p. ej. «32+ SpA Basculegion … vs. 2 HP / 0 SpD Pikachu», guardado en Basculegion, también es de tu Pikachu si es así).
+   * No se copian: se enseñan aquí con el lado cambiado. [{ id, i, c, k, from }]
+   */
+  function sharedCalcs(PC, m) {
+    const id = toID(baseSpecies(m.species)), out = [];
+    for (const x of PC || []) {
+      if ((x.side || 'me') !== 'me' || !(x.calcs || []).length) continue;
+      const s = parseSet(x.text);
+      if (!s || s.bad || toID(baseSpecies(s.species)) === id) continue;
+      (x.calcs || []).forEach((c, i) => { const k = calcWhere(c.t, m); if (k && calcFits(c, m, k)) out.push({ id: x.id, i, c, k, from: s.species }); });
+    }
+    return out;
+  }
   /** Los cálculos que guardaste en Mi PC para un Pokémon tuyo, en ofensivos y defensivos (sin repetir), y sus notas. */
   function myCalcs(PC, species, m) {
     // Con el set (m), solo los cálculos que cuadran con él (0.35.7); hid = cuántos no.
@@ -981,6 +1003,8 @@ const P = (() => {
       if (x.notes && String(x.notes).trim()) out.notes.push(String(x.notes).trim());
       for (const c of x.calcs || []) { if (m && !calcFits(c, m)) { out.hid++; continue; } const k = calcRole(c, s.species, s), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); if (c.g) out.g[t] = c.g; }
     }
+    // Con el set, también los de otros Pokémon tuyos en los que sale este y cuadra (0.35.8).
+    if (m) for (const o of sharedCalcs(PC, m)) { const t = o.c.n ? `${o.c.n}: ${o.c.t}` : o.c.t; if (!out.off.includes(t) && !out.def.includes(t)) out[o.k].push(t); if (o.c.g) out.g[t] = o.c.g; }
     return out;
   }
   /**
@@ -1001,6 +1025,14 @@ const P = (() => {
         seen.add(c.t);
         out.push({ c, foe: hit[0], k: calcRole(c, s.species, s) });
       }
+    }
+    // Compartidos (0.35.8): guardados en otro Pokémon tuyo, en los que sale este con su set y alguno de los rivales.
+    if (m) for (const o of sharedCalcs((PC || []).filter(x => !reg || regOf(x) === reg), m)) {
+      if (seen.has(o.c.t)) continue;
+      const hit = rx.find(([, r]) => r.test(o.c.t));
+      if (!hit) continue;
+      seen.add(o.c.t);
+      out.push({ c: o.c, foe: hit[0], k: o.k });
     }
     return out.sort((a, b) => foes.indexOf(a.foe) - foes.indexOf(b.foe) || (a.k === b.k ? 0 : a.k === 'off' ? -1 : 1));
   }
@@ -1346,7 +1378,7 @@ const P = (() => {
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
     blankSide, blankField, mkPoke, mkField, damage, speed, autoField, megaOf,
-    pct, koClass, koEs, bar, cell, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sheetCard, statBlock, spLine,
+    pct, koClass, koEs, bar, cell, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sharedCalcs, calcWhere, sheetCard, statBlock, spLine,
     usage, usageOf, usageSet, usageRank, tour, tourOf, tourSet, tourTeamSets, tourRank, spreadFor, unpackSheet, spreadGuess, sheetSet,
     teams, teamById, saveTeam, removeTeam, myTeam, pcList, pcAdd,
     REG_OLD, regId, regOf, regCur, planRegNow, planRegFor, fmtOfPlan, regView, setRegView, inReg, regTarget, regName, regs, regSel, teamsReg, pcReg, copyTeamToReg, copyBoxToReg,

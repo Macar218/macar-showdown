@@ -3260,3 +3260,4 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 .tsdovr>span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .tsdovr small{color:var(--muted);font-size:11.5px;display:flex;align-items:center;gap:3px;flex-wrap:wrap}.tsdovr small img{width:16px;height:16px}
 .tsdovr em{font-style:normal;font-size:12px;margin-top:3px;padding:4px 6px;border-radius:6px;background:rgba(255,214,90,.08);border-left:3px solid #ffd65a}
+.mtcfrom{font-style:normal;margin-left:6px;font-size:11px;padding:0 6px;border-radius:999px;background:rgba(127,184,255,.14);color:#9cc7ff;white-space:nowrap}

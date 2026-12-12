@@ -478,6 +478,7 @@ const I18N = (() => {
     'Total': 'Total', '−1 (con Mayús, −4)': '−1 (Shift: −4)', '+1 (con Mayús, +4)': '+1 (Shift: +4)', '· pulsa uno para cambiarlo': '· click one to change it', 'Análisis del equipo': 'Team analysis',
     '· revisión, debilidades, cobertura y velocidades': '· review, weaknesses, coverage and speeds', 'Debilidades': 'Weaknesses', 'Sin supereficaz contra': 'No super effective hit against', '# res.': '# res.', '# inm.': '# imm.', '# Pañuelo · # Tailwind': '# Scarf · # Tailwind',
     // 0.35.7
+    'Guardado en tu': 'Saved in your', ': también vale para este, porque su set cuadra con el cálculo': ': it also applies to this one, because its set matches the calc',
     'Tu reparto para esta sesión': 'Your split for this session', 'Reparto según el tipo de sesión': 'Split from the session type',
     'Reparto previsto': 'Planned split', '(por defecto, el del tipo; cámbialo a tu gusto)': '(by default, the type\'s; change it as you like)',
     'efectivo': 'actual', 'Las sesiones hechas al 80 % o más de lo previsto cuentan lo previsto': 'Sessions done at 80% or more of the plan count as the plan',
