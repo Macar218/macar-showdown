@@ -89,7 +89,7 @@ function build() {
       for (const p of ps) items.push({ k: kindOf(p), t: p.replace(/\.$/, '') });
     }
     // El número tal y como se publicó (0.36.1, 0.20.0, y las primeras como «0.5»).
-    return { v: (R.get(v) || G.get(v)).orig, date: (G.get(v) || {}).date || '', items };
+    return { v: (R.get(v) || G.get(v)).orig, date: (G.get(v) || {}).date || (R.get(v) && !G.get(v) && v === [...R.keys()][0] ? new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : ''), items };
   });
   if (list.length && vcmp(list[0].v, pkg) !== 0 && !R.has(pkg)) throw new Error(`Falta la versión ${pkg} en el README`);
   return list;

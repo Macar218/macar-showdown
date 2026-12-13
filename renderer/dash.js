@@ -109,8 +109,8 @@ const Dash = (() => {
     const wc = r.n ? winColor(winP, elo) : '', gc = LADDER && LADDER.gxe != null ? gxeColor(+LADDER.gxe) : '';
     const band = elo >= 1650 ? '1650+' : elo >= 1400 ? '1400–1650' : '1000–1399';
     return `<div class="dkbig">
-        <div class="kpi dkw dkhero ${wc}">${donut(winP, wc)}<div><small>Porcentaje de victorias</small><b>${r.n ? `${winP}%` : '—'}</b><i>${r.w}–${r.l} · ${r.n} partida${r.n === 1 ? '' : 's'}</i><em class="dkband" title="Verde, amarillo o rojo según tu ELO">ELO ${band}: ${elo >= 1650 ? 'verde ≥ 65% · amarillo 55–65%' : elo >= 1400 ? 'verde ≥ 70% · amarillo 60–70%' : 'verde ≥ 80% · amarillo 70–80%'}</em></div></div>
-        <div class="kpi dkhero ${gc}"><small>GXE</small><b>${gxe}</b><i>ladder de Showdown</i><em class="dkband">verde &gt; 80% · amarillo 65–80%</em></div>
+        <div class="kpi dkw dkhero ${wc}" title="Color según tu ELO (${band}): ${elo >= 1650 ? 'verde ≥ 65% · amarillo 55–65%' : elo >= 1400 ? 'verde ≥ 70% · amarillo 60–70%' : 'verde ≥ 80% · amarillo 70–80%'}">${donut(winP, wc)}<div><small>Porcentaje de victorias</small><b>${r.n ? `${winP}%` : '—'}</b><i>${r.w}–${r.l} · ${r.n} partida${r.n === 1 ? '' : 's'}</i></div></div>
+        <div class="kpi dkhero ${gc}" title="Color: verde &gt; 80% · amarillo 65–80%"><small>GXE</small><b>${gxe}</b><i>ladder de Showdown</i></div>
       </div>
       <div class="dksmall">
         <div class="kpi"><small>Sets Bo3</small><b class="${a.bo3.n ? cls(a.bo3) : ''}">${a.bo3.n ? `${wrp(a.bo3)}%` : '—'}</b><i>${a.bo3.n ? `${a.bo3.w}–${a.bo3.n - a.bo3.w} en sets` : 'sin sets'}</i></div>

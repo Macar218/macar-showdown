@@ -157,7 +157,7 @@ const Team = (() => {
     // La caja de cálculos se rellena después (fillCalcs): mientras, se queda la que había para que la página no encoja y suba.
     const oldCalcs = $('#tbCalcs'), prevCalcs = oldCalcs && team && calcSlot === `${team.id}|${T.slot}` ? oldCalcs.innerHTML : '';
     const pasted = prevCalcs && oldCalcs.querySelector('#mtcPaste') ? oldCalcs.querySelector('#mtcPaste').value : '';
-    el.innerHTML = `<div class="head"><div><h1>Team<span>builder</span></h1><p class="note" style="margin-top:4px">Elige un Pokémon arriba y cambia sus puntos, objeto, habilidad y movimientos. Se guarda solo.</p></div>
+    el.innerHTML = `<div class="head"><div><h1>Team<span>builder</span></h1></div>
       <div class="row-btns"><button class="btn" id="tbNew">Nuevo equipo</button><button class="btn primary" id="tbImp">Importar equipo</button></div></div>
       <div class="tblayout">
         <aside class="tblist">${list.length ? list.map(t => `<button class="tbitem${t.id === T.id ? ' on' : ''}" data-tsel="${esc(t.id)}"><b>${esc(t.name)}${SET.teamId === t.id ? ' <span class="pill win">mi equipo</span>' : ''}</b><span>${sets(t).map(m => spr(m.species, 'xs')).join('')}</span></button>`).join('') : (P.regView() === 'all' ? '<p class="note">Aún no tienes equipos. Crea uno o impórtalo.</p>' : `<p class="note"><span>No tienes equipos en esta regulación</span> (<b class="nolang">${esc(P.regName(P.regView()))}</b>). <span>Crea uno, impórtalo o trae uno de otra regulación: elige «Todas» arriba y pulsa «⇢ Otra regulación» en el equipo.</span></p>`)}</aside>
@@ -267,9 +267,22 @@ const Team = (() => {
     box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>Formato Showdown <span class="note nolang">· ${esc(team.name)}</span></h2>
       <p class="note">Puedes cambiar el texto (puntos, objetos, movimientos…) y guardarlo: el equipo queda como lo escribas.</p>
       <textarea id="sdTxt" rows="18" class="nolang" spellcheck="false">${esc(team.text || '')}</textarea>
-      <div class="row-btns"><button class="btn" id="sdCopy">Copiar</button><span class="note" id="sdMsg"></span><span style="flex:1"></span><button class="btn primary" id="sdSave">Guardar cambios</button></div>`;
+      <div class="row-btns"><button class="btn" id="sdCopy">Copiar</button><button class="btn" id="sdPaste" title="Sube el texto a pokepast.es (público para quien tenga el enlace), copia el enlace y lo pone en «Tu Pokepaste» de Matchups">Crear Pokepaste</button><span class="note" id="sdMsg"></span><span style="flex:1"></span><button class="btn primary" id="sdSave">Guardar cambios</button></div>`;
     $('#mClose').onclick = closeModal;
     $('#sdCopy').onclick = () => { navigator.clipboard.writeText($('#sdTxt').value); $('#sdMsg').textContent = 'Copiado.'; };
+    // Crear Pokepaste (vuelve en la 0.36.4: estaba en la pantalla «Tu equipo» antigua).
+    $('#sdPaste').onclick = async () => {
+      const b = $('#sdPaste'), msg = $('#sdMsg');
+      b.disabled = true; msg.textContent = 'Subiendo a pokepast.es…';
+      const r = await api.createPaste(team.name, $('#sdTxt').value);
+      b.disabled = false;
+      if (!r.ok) { msg.textContent = `${typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'Could not create it' : 'No se ha podido'}: ${r.why}`; return; }
+      navigator.clipboard.writeText(r.url);
+      const A = (await DB.get('matchups')) || {}, x = A[team.id] || {};
+      if (!x.paste) { A[team.id] = { ...x, paste: r.url }; await DB.set('matchups', A); }
+      msg.innerHTML = `<span>Enlace copiado:</span> <a href="#" class="nolang" data-sdopen="1">${esc(r.url)}</a>`;
+      msg.querySelector('[data-sdopen]').onclick = e => { e.preventDefault(); api.openExternal(r.url); };
+    };
     $('#sdSave').onclick = async () => {
       const r = P.parseTeam($('#sdTxt').value);
       if (!r.sets.length) { $('#sdMsg').textContent = `No se ha encontrado ningún Pokémon de Champions.${r.bad.length ? ` Desconocidos: ${r.bad.join(', ')}` : ''}`; return; }

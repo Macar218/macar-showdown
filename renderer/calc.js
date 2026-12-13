@@ -270,7 +270,7 @@ ${x.desc}` : head;
   /** En estudio: tus sprites y los del rival en una línea; pulsa uno del campo y luego uno de aquí para cambiarlo. */
   function sprRow() {
     const row = side => `<div class="sprrow ${side}"><span class="lbl">${side === 'me' ? 'Tus Pokémon' : 'Sus Pokémon'}</span><div class="msprs">${S[side].map((m, i) => monChip(m, i, side)).join('')}${S[side].length < 6 ? `<button class="mspr add" data-add="${side}" title="Añadir un Pokémon a mano">+</button>` : ''}</div>${S[side].length >= 6 ? `<button class="cadd" data-add="${side}" title="Añadir un Pokémon a mano">+</button>` : ''}</div>`;
-    return `<div class="sprline">${row('me')}${row('foe')}</div><p class="note sprhint">Pulsa un Pokémon de la arena y luego uno de arriba para cambiarlo. La × lo quita.</p>`;
+    return `<div class="sprline" title="Pulsa un Pokémon de la arena y luego uno de arriba para cambiarlo. La × lo quita.">${row('me')}${row('foe')}</div>`;
   }
   function strip(side) {
     const canAdd = !LIVE;
@@ -462,11 +462,9 @@ ${x.desc}` : head;
     if (LIVE) {
       const status = S.battleId
         ? (cfg.source ? `<span class="pill live">REPLAY</span><span>Turno ${S.turn}${S.sheet ? ' · con hoja de equipo' : ''}</span>` : `<span class="pill live">EN DIRECTO</span><span>Turno ${S.turn}${S.spectator ? ' · espectador' : ''}${S.sheet ? ' · con hoja de equipo' : ''}</span>`)
-        : '<span class="pill">SIN COMBATE</span><span>Se llena sola al empezar un combate</span>';
+        : '<span class="pill" title="Aquí salen los Pokémon del combate que juegues y se van al terminar. Para estudiar sets y equipos, usa la página Calculadora.">SIN COMBATE</span><span>Se llena sola al empezar un combate</span>';
       return `<div class="ctop">${status}<span style="flex:1"></span><button class="btn sm" data-cwide="1" title="Abrir la calculadora más ancha o volver a tu ancho">${window.CalcDrawer && CalcDrawer.wide() ? '⇥ Más estrecha' : '⇤ Más ancha'}</button><button class="btn sm" data-dex="1" title="Info Pokémon: busca por nombre o número">Pokédex</button></div>
-        ${S.battleId ? '' : '<p class="note cnobattle">Aquí salen los Pokémon del combate que juegues y se van al terminar. Para estudiar sets y equipos, usa la página Calculadora.</p>'}
-        ${srcSeg}
-        <p class="note csrcnote">${S.sheet ? 'Rival con hoja de equipo: objeto, habilidad, naturaleza y movimientos son los suyos; el reparto (SP) es el más común con esa naturaleza.' : 'Sin hoja de equipo: lo que no se ha visto sale de la fuente elegida y se corrige según se ve en el combate.'}</p>`;
+        <div class="csrcwrap" title="${S.sheet ? 'Rival con hoja de equipo: objeto, habilidad, naturaleza y movimientos son los suyos; el reparto (SP) es el más común con esa naturaleza.' : 'Sin hoja de equipo: lo que no se ha visto sale de la fuente elegida y se corrige según se ve en el combate.'}">${srcSeg}</div>`;
     }
     // Solo los equipos de la regulación (en Jugar, la actual; en la página, la que ves); el elegido siempre sale.
     const teamOpt = (side, v) => `<option value="">${side === 'me' ? 'Tu equipo…' : 'Equipo rival…'}</option>${TEAMS.filter(t => t.side === side && (t.id === v || P.inReg(t, LIVE ? P.regCur() : P.regView()))).map(t => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}`;

@@ -75,7 +75,7 @@ const PC = (() => {
         <input type="search" id="pcQ" placeholder="Buscar: nombre, Pokémon, objeto, movimiento, notas…" value="${esc(V.q)}">
         <div class="seg">${[['', `Todos (${nMe + nFoe})`], ['me', `Tus sets (${nMe})`], ['foe', `Sets de rivales (${nFoe})`]].map(([k, l]) => `<button data-pcside="${k}" aria-pressed="${V.side === k}">${l}</button>`).join('')}</div>
         <button class="btn primary" id="pcAdd">Añadir sets</button></div>
-      <p class="note" style="margin:-6px 0 10px">${V.side === 'foe' ? 'Los sets de rivales guardan lo que se ve en su hoja de equipo (objeto, habilidad, naturaleza y movimientos). Su reparto (SP) nunca se ve: se estima con el más común. Se traen desde Partidas.' : 'Cada equipo tuyo tiene su caja, con el nombre del equipo y sus sets al día. «Todas las cajas» los enseña todos juntos.'}</p>
+      ${V.side === 'foe' ? '<p class="note" style="margin:-6px 0 10px">Los sets de rivales guardan lo que se ve en su hoja de equipo (objeto, habilidad, naturaleza y movimientos). Su reparto (SP) nunca se ve: se estima con el más común. Se traen desde Partidas.</p>' : ''}
       <div class="pcwrap">
         <div class="pcbox2">
           <div class="pcboxhead"><button class="btn sm" data-pcbox="${bi - 1}"${bi > 0 ? '' : ' disabled'} title="Caja anterior">◀</button>

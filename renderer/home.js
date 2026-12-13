@@ -132,7 +132,7 @@ const Home = (() => {
     return `<div class="hyform"><span class="hyformh"><b class="hyformt">${title}</b>${closable ? '<button class="btn sm ibtn" data-hm="lesstoday" title="Cerrar: no quiero otra sesión">✕</button>' : ''}</span>
       <div class="hmline"><label class="field">Tipo<select id="hmQType">${typeOpts(H.quick.type)}</select></label>
         <label class="field">Duración<select id="hmQDur">${durOpts(H.quick.dur, true)}</select></label>
-        <label class="field hmgrow">Objetivos <span class="note">(varios: sepáralos con ;)</span><input id="hmQGoal" type="text" maxlength="900" value="${esc(H.quick.goal)}" placeholder="${fo.err ? esc(`Ej.: menos errores de ${fo.err.label}`) : 'Ej.: jugar 10 partidas con Trick Room y revisar las derrotas'}"></label></div>
+        <label class="field hmgrow">Objetivos<input id="hmQGoal" type="text" maxlength="900" value="${esc(H.quick.goal)}" placeholder="${fo.err ? esc(`Ej.: menos errores de ${fo.err.label}`) : 'Ej.: jugar 10 partidas con Trick Room; revisar las derrotas'}"></label></div>
       <div class="row-btns"><button class="btn primary" data-hm="quick">▶ <span>Empezar ahora</span></button><button class="btn" data-hm="plantoday" title="Queda prevista para hoy: la empiezas cuando quieras">+ <span>Planear para hoy</span></button></div></div>`;
   }
   /** Una tarea de «Qué toca hoy»: una sesión prevista, hecha o saltada. */
@@ -397,7 +397,7 @@ const Home = (() => {
         <div class="hmadd"><label class="field">Día<select id="hmADay">${days.map(x => `<option value="${x}"${x === H.add.day ? ' selected' : ''}>${esc(dShort(x))}</option>`).join('')}</select></label>
           <label class="field">Tipo<select id="hmAType">${typeOpts(H.add.type)}</select></label>
           <label class="field">Duración<select id="hmADur">${durOpts(H.add.dur, true)}</select></label>
-          <label class="field hmgrow">Objetivos <span class="note">(varios: sepáralos con ;)</span><input id="hmAGoal" type="text" maxlength="900" value="${esc(H.add.goal)}" placeholder="Ej.: menos errores de Macro; probar Trick Room"></label>
+          <label class="field hmgrow">Objetivos<input id="hmAGoal" type="text" maxlength="900" value="${esc(H.add.goal)}" placeholder="Ej.: menos errores de Macro; probar Trick Room"></label>
           <button class="btn primary" data-hm="add">+ <span>Añadir</span></button><button class="btn" data-hm="tnewday" title="Un torneo ese día: lo básico ahora y, cuando pase, cómo fue">🏆 <span>+ Torneo</span></button></div>
         ${boardHTML(wk, d)}
         <div class="row-btns"><button class="btn sm" data-hm="copyweek" title="Las mismas sesiones previstas que la semana anterior (tipo, día y duración)">Copiar la semana anterior</button>${wk.sessions.some(s => Season.stateOf(s, d.openId) === 'plan') ? '<button class="btn sm danger" data-hm="clearweek" title="Borra las sesiones previstas de esta semana que aún no has hecho">Borrar las previstas</button>' : ''}<span class="note">Arrastra una sesión prevista a otro día para moverla.</span><span class="note">${esc(H.msg)}</span></div></div>

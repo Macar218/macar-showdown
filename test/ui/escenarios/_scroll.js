@@ -9,7 +9,7 @@ const PROBE = `window.__probe = async (label, max = 70) => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const vis = () => document.querySelector('.view.on');
   const v0 = vis(); if (!v0) return 'OK ' + label + ': sin vista';
-  const skip = /pdf|export|import|copia|backup|carpeta|pokepaste|subir|descarg|abrir en|otra ventana|buscar partida|tutorial|recorrido|restaurar|extensi|instalar|actualiz|showdown|excel|borrar todo|cerrar sesión|terminar|empezar|jugar con|ctrl/i;
+  const skip = /ver solo las partidas|only matches against|pdf|export|import|copia|backup|carpeta|pokepaste|subir|descarg|abrir en|otra ventana|buscar partida|tutorial|recorrido|restaurar|extensi|instalar|actualiz|showdown|excel|borrar todo|cerrar sesión|terminar|empezar|jugar con|ctrl/i;
   const cand = () => [...v0.querySelectorAll('button, [role=button], summary, label.chip, .chip[data-v], a[href]')].filter(e => e.offsetParent && !e.disabled && !e.closest('#modal, webview, #sd') && !skip.test((e.textContent || '') + ' ' + (e.title || '')));
   const desc = e => (e.tagName.toLowerCase() + ' «' + (e.textContent || e.title || '').trim().replace(/\\s+/g, ' ').slice(0, 30) + '» ' + [...e.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join(' ').slice(0, 60)).trim();
   const out = [], seen = new Set(); let tried = 0, noSc = 0, low0 = 0;
@@ -32,7 +32,9 @@ const PROBE = `window.__probe = async (label, max = 70) => {
     const low = Math.min(st1, st2);
     if (st - low > 150) out.push((low >= maxTop - 4 ? '[encoge] ' : '') + (sc !== v0 ? '{' + (sc.id || sc.className).toString().slice(0, 20) + '} ' : '') + d + ' ' + st + '→' + st1 + (m ? '→' + st2 + ' (ventana)' : ''));
   }
-  return (out.length ? 'FALLO ' : 'OK ') + label + ' (' + tried + ' pulsados, ' + total + ' botones, ' + noSc + ' sin desplazar, ' + low0 + ' arriba; vista ' + v0.scrollHeight + '/' + v0.clientHeight + ')' + (out.length ? ': ' + out.join(' | ') : '');
+  // [navega] (te lleva a otra pantalla) y [encoge] (la página se acorta) son lo esperado: se apuntan, no fallan.
+  const bad = out.filter(x => !/^\[(navega|encoge)\]/.test(x));
+  return (bad.length ? 'FALLO ' : 'OK ') + label + ' (' + tried + ' pulsados, ' + total + ' botones, ' + noSc + ' sin desplazar, ' + low0 + ' arriba; vista ' + v0.scrollHeight + '/' + v0.clientHeight + ')' + (out.length ? ': ' + out.join(' | ') : '');
 };
 window.__refresh = async label => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -319,9 +319,7 @@ const Doc = (() => {
     if (!team) { el.innerHTML = `${head}<div class="card"><p class="note">Carga tu equipo en el Teambuilder para ver aquí los sets.</p><button class="btn" data-go="equipo" style="margin-top:8px">Ir al Teambuilder</button></div>`; return; }
     const doc = await getDoc(team.id);
     if (!doc) {
-      el.innerHTML = `${head}<div class="card dintro"><h2>Documento de preparación</h2><p>Un prep doc guarda y comparte lo importante de un equipo de VGC. Sirve sobre todo en dos casos:</p>
-        <ul><li>Te estás preparando en serio para algo importante: un Regional, una subida en el ladder, una partida decisiva.</li><li>Trabajas el equipo con más gente.</li></ul>
-        <p class="note">Se monta solo con lo tuyo: tu equipo, los cálculos que guardaste en Mi PC y tus matchups. No se inventa nada: lo demás queda en blanco y lo añades tú (en cada caja tienes «+ Cálculo» y «+ Replay»). Con Auto-build se añaden además cálculos contra lo más visto, replays agrupadas por equipo rival y supervivencia.</p>
+      el.innerHTML = `${head}<div class="card dintro"><p class="note">Se monta con lo tuyo: tu equipo, los cálculos de Mi PC y tus matchups; lo que falte queda en blanco. Auto-build añade también cálculos contra lo más visto, replays por equipo rival y supervivencia.</p>
         <div class="row-btns"><button class="btn primary" id="dGen">Montar el documento con mis datos</button><button class="btn" id="dGenAuto">Auto-build</button></div></div>`;
       return;
     }

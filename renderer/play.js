@@ -99,7 +99,7 @@ const Play = (() => {
     else if (!st.turnPin && document.activeElement !== turnIn) turnIn.value = c.turn || 0;
     if (!c) {
       who.textContent = st.mid ? 'Última partida' : 'Abre un combate para tomar notas';
-      stat.textContent = 'Juega como siempre: al terminar cada combate, la partida se guarda sola.';
+      stat.textContent = '';
       txt.disabled = !st.mid;
       return;
     }
