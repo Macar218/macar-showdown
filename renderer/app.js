@@ -138,6 +138,7 @@ async function load() {
   if (!r.same) { M = r.list; MVER = r.ver; }
   SET = set;
   { const v = $('#appVer'); if (v && SET.version && !v.dataset.upd) v.textContent = `v${SET.version}`; }
+  if (typeof Hist !== 'undefined' && !Hist.state.told) { Hist.state.told = true; Hist.afterUpdate(); }
   await syncRegFromPlan();
   if (F.reg == null) F.reg = P.regCur();
   if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel();
@@ -678,6 +679,9 @@ async function renderSettings() {
       <p class="note bk2line" style="margin-top:10px">Copia semanal también en: <b id="bk2Dir" class="nolang">—</b> <button class="btn sm" id="bk2Pick" title="Por ejemplo, una carpeta de OneDrive o un disco externo">Elegir carpeta…</button><button class="btn sm hide" id="bk2Clear">Quitar</button></p>
       <div id="bkAsk"></div>
       <p id="bkMsg" style="margin-top:8px"></p></div>
+    <div class="card"><h2>Historial de versiones</h2>
+      <p class="note" style="margin-bottom:10px">Todas las versiones de la app, con lo añadido, cambiado, arreglado y quitado en cada una. También se abre pulsando la versión debajo del nombre, en el menú.</p>
+      <div class="row-btns"><button class="btn primary" data-chlopen="">Ver el historial</button></div></div>
     <div class="card wide"><h2>Tus datos en todos tus ordenadores</h2>
       <p class="note" style="margin-bottom:10px">Partidas, equipos, Mi PC, documentos y ajustes viven en una carpeta. Ponla en OneDrive y elige la misma carpeta en cada ordenador donde juegues: verás lo mismo en todos. Al volver a la ventana de la app se leen los cambios del otro ordenador.</p>
       <dl class="kv"><dt>Carpeta</dt><dd>${esc(dd.dir || '')}</dd><dt>Estado</dt><dd>${dd.onedrive && dd.dir.toLowerCase().startsWith(dd.onedrive.toLowerCase()) ? 'En OneDrive: se sincroniza' : 'Solo en este ordenador'}</dd></dl>
@@ -800,7 +804,7 @@ pollStatus();
     if (e.target.closest('#navMin')) { set(!document.body.classList.contains('navmini')); return; }
     // También pulsando en un hueco vacío del menú (donde no hay botón, enlace ni campo).
     const side = e.target.closest('aside.side');
-    if (side && !e.target.closest('button, a, input, select, textarea, label, [data-go], [data-sbact], [role=button], .sesstimer, .sessbtn, nav, .cap, .updbox')) set(!document.body.classList.contains('navmini'));
+    if (side && !e.target.closest('button, a, input, select, textarea, label, [data-go], [data-sbact], [role=button], .sesstimer, .sessbtn, nav, .cap, .updbox, #appVer')) set(!document.body.classList.contains('navmini'));
   });
 })();
 /** Otra ventana: con dos monitores, en el otro; con uno, las dos una al lado de la otra. */

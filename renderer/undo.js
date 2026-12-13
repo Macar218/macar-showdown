@@ -10,13 +10,13 @@ const Undo = (() => {
   const stack = [];
   let timer = null;
 
-  function toast(html, canUndo) {
+  function toast(html, canUndo, ms) {
     let el = $('#undoToast');
     if (!el) { el = document.createElement('div'); el.id = 'undoToast'; el.className = 'undotoast'; document.body.appendChild(el); }
     el.innerHTML = `${html}${canUndo ? '<button class="btn sm" data-undo="1" title="También con Ctrl+Z">Deshacer</button>' : ''}`;
     el.classList.add('on');
     clearTimeout(timer);
-    timer = setTimeout(() => el.classList.remove('on'), canUndo ? 7000 : 2500);
+    timer = setTimeout(() => el.classList.remove('on'), ms || (canUndo ? 7000 : 2500));
   }
 
   /** Guarda cómo está la colección (pc, equipos) antes de cambiarla. */

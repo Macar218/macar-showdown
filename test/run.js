@@ -639,6 +639,19 @@ t('torneos: CP con el cupo de jugadores, Best Finish Limit y dinero', () => {
   assert.strictEqual(S.tour({ tier: 'cup', place: 1, players: 10, cp: 33 }, {}).cp, 33); // el CP que pongas manda
 });
 
+t('historial de versiones al día (node tools/changelog.js)', () => {
+  const CL = require('../renderer/changelog');
+  const { fromReadme, kindOf } = require('../tools/changelog');
+  const pkg = require('../package.json').version;
+  assert.strictEqual(CL[0].v, pkg, `El historial empieza en ${CL[0].v} y la app es la ${pkg}: ejecuta node tools/changelog.js`);
+  const have = new Set(CL.map(e => e.v));
+  for (const v of fromReadme(fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8')).values()) assert.ok(have.has(v.orig), `Falta la ${v.orig} en el historial: ejecuta node tools/changelog.js`);
+  assert.ok(CL.every(e => e.items.length && e.items.every(i => ['add', 'chg', 'fix', 'del'].includes(i.k) && i.t)));
+  assert.strictEqual(kindOf('Fuera la pantalla antigua'), 'del');
+  assert.strictEqual(kindOf('Arreglado: el menú se salía'), 'fix');
+  assert.strictEqual(kindOf('La página ya no se va arriba al volver'), 'fix');
+  assert.strictEqual(kindOf('Tipos de sesión nuevos'), 'add');
+});
 t('importar los Excel del plan y de torneos', () => {
   const X = require('../src/xlsx');
   const R = require('../src/rtw');
