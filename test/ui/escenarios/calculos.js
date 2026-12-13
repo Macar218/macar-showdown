@@ -43,9 +43,9 @@ module.exports = {
       const b = await P.pcAdd(P.cleanSet({ ...P.blankMon('Garchomp'), item: 'Choice Scarf', moves: ['Earthquake', 'Dragon Claw', 'Rock Slide', 'Protect'] }), { name: 'Chomp prueba', reg: rg });
       window.__a = a.item.id; window.__b = b.item.id;
       const L = (await P.pcList()).map(x => x.id === window.__a ? { ...x, calcs: [
-        { t: '252+ SpA Charizard-Mega-Y Heat Wave vs. 4 HP / 0 SpD Incineroar in Sun: 58-69%', k: 'off', at: 1 },
-        { t: '252+ Atk Kingambit Kowtow Cleave vs. 4 HP / 0 Def Charizard-Mega-Y: 40-48%', k: 'def', at: 2 },
-        { t: '8 SpA Charizard-Mega-Y Solar Beam vs. 0 HP / 0 SpD Pelipper: 90-106%', k: 'off', at: 3 }] } : x);
+        { t: '0 SpA Charizard-Mega-Y Heat Wave vs. 4 HP / 0 SpD Incineroar in Sun: 58-69%', k: 'off', at: 1 },
+        { t: '252+ Atk Kingambit Kowtow Cleave vs. 0 HP / 0 Def Charizard-Mega-Y: 40-48%', k: 'def', at: 2 },
+        { t: '0 SpA Charizard-Mega-Y Solar Beam vs. 0 HP / 0 SpD Pelipper: 90-106%', k: 'off', at: 3 }] } : x);
       await DB.set('pc', L); show('pc'); return 1; })()`, 2000),
     c.J(`(() => { const b = document.querySelector('[data-psel="' + window.__a + '"]'); if (b) b.click(); return !!b; })()`, 1200),
     // Título: ✎ en el primero, escribirlo y Enter.

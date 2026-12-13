@@ -83,7 +83,9 @@ const Team = (() => {
     const nat = natOf(m.nature), left = P.SP_TOTAL - spTotal(m);
     // Repartos más usados (Smogon) o, sin datos, plantillas: pulsar uno lo pone (naturaleza y puntos).
     const ch = m.species ? P.spreadChoices(T.U, m.species) : [];
-    const chips = ch.length ? `<div class="tbspr"><small>${ch[0].lbl ? 'Repartos tipo <span class="note">(sin datos de uso)</span>' : 'Repartos más usados'}</small>${ch.map((s, i) => { const on = s.nature === m.nature && s.sp.every((v, j) => v === m.sp[j]); return `<button class="chipbtn${on ? ' on' : ''}" data-tbspr="${i}" title="Pulsa para ponerlo">${s.lbl ? `<b>${esc(s.lbl)}</b> ` : ''}<span class="nolang">${esc(P.natLabel(s.nature))} ${s.sp.map((v, j) => (v ? `${v} ${P.SL[P.STATS[j]]}` : '')).filter(Boolean).join(' / ')}</span>${s.pc != null ? ` <em>${String(s.pc).replace('.', typeof I18N !== 'undefined' && I18N.lang === 'en' ? '.' : ',')}%</em>` : ''}</button>`; }).join('')}</div>` : (m.species && !T.U ? '<div class="tbspr"><small>Repartos más usados</small><span class="note">Cargando…</span></div>' : '');
+    // 0.36.3: en un desplegable (cerrado por defecto; se recuerda abierto o cerrado).
+    const onI = ch.findIndex(s => s.nature === m.nature && s.sp.every((v, j) => v === m.sp[j]));
+    const chips = ch.length ? `<details class="tbspr"${T.sprOpen ? ' open' : ''}><summary><span>${ch[0].lbl ? 'Repartos tipo' : 'Repartos más usados'}</span> <span class="note">${ch.length}</span>${onI >= 0 && ch[onI].pc != null ? ` <em class="tbsprme nolang">✔ ${String(ch[onI].pc).replace('.', typeof I18N !== 'undefined' && I18N.lang === 'en' ? '.' : ',')}%</em>` : ''}</summary><div class="tbsprl">${ch.map((s, i) => { const on = s.nature === m.nature && s.sp.every((v, j) => v === m.sp[j]); return `<button class="chipbtn${on ? ' on' : ''}" data-tbspr="${i}" title="Pulsa para ponerlo">${s.lbl ? `<b>${esc(s.lbl)}</b> ` : ''}<span class="nolang">${esc(P.natLabel(s.nature))} ${s.sp.map((v, j) => (v ? `${v} ${P.SL[P.STATS[j]]}` : '')).filter(Boolean).join(' / ')}</span>${s.pc != null ? ` <em>${String(s.pc).replace('.', typeof I18N !== 'undefined' && I18N.lang === 'en' ? '.' : ',')}%</em>` : ''}</button>`; }).join('')}</div></details>` : '';
     return `<div class="tbsp"><div class="tbsph"><h3>Puntos (SP)</h3><span class="tbleft ${left < 0 ? 'over' : left === 0 ? 'full' : ''}" id="tbLeft">Quedan ${left} de ${P.SP_TOTAL}</span></div>${chips}
       <div class="srow shead"><span></span><span>Base</span><span>Puntos</span><span></span><span>Total</span><span title="Naturaleza: + sube esta estadística, − la baja">Nat.</span></div>
       <div class="srows">${P.STATS.map((k, i) => {
@@ -418,7 +420,7 @@ const Team = (() => {
     await saveSets(team, S);
     if (x.id === 'tbSpc' || x.id === 'tbNick') render(); else refresh();
   });
-  view.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('tbanal')) T.anOpen = e.target.open; }, true);
+  view.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('tbanal')) T.anOpen = e.target.open; if (e.target.classList && e.target.classList.contains('tbspr')) T.sprOpen = e.target.open; }, true);
   view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.tedit) e.target.click(); });
 
   VIEWS.equipo = render;

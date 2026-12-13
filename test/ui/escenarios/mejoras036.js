@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 0.36: hora de la sesión con aviso, y 🧮 en los cálculos que no cuadran (rehacerlos con el set de ahora).
+ * 0.36: hora de la sesión con aviso, y cálculos que no cuadran: no salen (0.36.3).
  */
 module.exports = {
   desc: 'Hora y aviso de sesión, rehacer cálculos (0.36)',
@@ -18,14 +18,13 @@ module.exports = {
     c.J(`(async () => { document.querySelector('#undoToast').textContent = ''; await window.__sessAviso(); return 1; })()`, 600),
     c.A(`(() => document.querySelector('#undoToast').textContent === '' ? 'OK no avisa dos veces' : 'FALLO avisa otra vez')()`),
     c.J(`(async () => { await DB.set('sesiones', []); localStorage.removeItem('msSessAviso'); return 1; })()`, 500),
-    // 2) Un cálculo que no cuadra (otro objeto): en «no cuadran» lleva 🧮 y abre la Calculadora con tu set de ahora.
+    // 2) Un cálculo que no cuadra (otro objeto): no sale en el equipo (0.36.3); en Mi PC, solo un aviso con «Borrarlos».
     c.J(`(async () => { const t = await P.saveTeam({ name: 'Prueba 0.36', side: 'me', text: 'Garchomp @ Life Orb\\nAbility: Rough Skin\\nEVs: 2 HP / 32 Atk / 32 Spe\\nJolly Nature\\n- Earthquake\\n- Dragon Claw' }); window.__t = t.id; const L = await P.pcList(); await DB.set('pc', [...L, { id: 'p036', side: 'me', name: '', notes: '', text: 'Garchomp @ Choice Band\\nAbility: Rough Skin\\nEVs: 2 HP / 32 Atk / 32 Spe\\nJolly Nature\\n- Earthquake', reg: P.regCur(), auto: t.id + '|garchomp', calcs: [{ t: '32+ Atk Choice Band Garchomp Earthquake vs. 0 HP / 0 Def Incineroar: 90-106 (44 - 52%) -- guaranteed 3HKO', k: 'off' }] }]); Team.select(t.id, 0); show('equipo'); return 1; })()`, 2500),
-    c.A(`(() => { const b = document.querySelector('#tbCalcs .mtcmiss [data-calcgo]'); return b && b.dataset.calcgo.split('|').length === 4 ? 'OK 🧮 en los que no cuadran' : 'FALLO sin botón en no cuadran'; })()`),
-    c.J(`(() => { document.querySelector('#tbCalcs .mtcmiss details, #tbCalcs details.mtcmiss') && (document.querySelector('#tbCalcs details.mtcmiss').open = true); return 1; })()`, 400),
-    c.C('no_cuadran_rehacer'),
-    c.J(`(() => { document.querySelector('#tbCalcs .mtcmiss [data-calcgo]').click(); return 1; })()`, 3000),
-    c.A(`(() => { const st = CalcStudy.state(), me = (st.me || [])[st.S.selMe] || {}; return document.querySelector('#v-calc.on') && me.species === 'Garchomp' && me.item === 'Life Orb' ? 'OK abre la Calculadora con el set de ahora (Life Orb)' : 'FALLO en la Calculadora: ' + JSON.stringify([me.species, me.item]); })()`),
-    c.C('rehacer_calculadora'),
-    c.J(`(async () => { await DB.set('pc', (await P.pcList()).filter(x => x.id !== 'p036')); await DB.set('equipos', (await P.teams()).filter(x => x.id !== window.__t)); return 1; })()`, 500),
+    c.A(`(() => !document.querySelector('#tbCalcs .mtcmiss') && !/Choice Band/.test(document.querySelector('#tbCalcs').textContent) ? 'OK el que no cuadra no sale en el equipo' : 'FALLO sale el que no cuadra')()`),
+    c.J(`(async () => { show('pc'); await new Promise(r => setTimeout(r, 800)); PC.state.sel = 'p036'; PC.render(); return 1; })()`, 1500),
+    c.A(`(() => { const n = document.querySelector('.pcmiss'); return n && !document.querySelectorAll('.pccalc').length && n.querySelector('[data-pcmissdel]') ? 'OK Mi PC: oculto, con aviso' : 'FALLO Mi PC: ' + document.querySelectorAll('.pccalc').length; })()`),
+    c.C('pc_no_cuadran'),
+    c.J(`(() => { document.querySelector('[data-pcmissdel]').click(); return 1; })()`, 1200),
+    c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === 'p036'); return x && !(x.calcs || []).length && !document.querySelector('.pcmiss') ? 'OK Borrarlos' : 'FALLO Borrarlos'; })()`),
   ],
 };

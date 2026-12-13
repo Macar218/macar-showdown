@@ -112,9 +112,11 @@ const PC = (() => {
       <div class="mtmoves">${s.moves.map(m => P.moveTile(m)).join('')}</div>
       <h4 class="pch4">Notas</h4>
       <textarea id="pdNotes" class="pcnotesin" rows="6" placeholder="${foe ? 'Qué hizo en la partida, qué aguanta, cómo ganarle…' : 'Contra qué va bien, de dónde lo sacaste…'}">${esc(x.notes || '')}</textarea>
-      ${(() => { const n = (x.calcs || []).length, clip = clipGet(); return n || clip.length ? `<div class="pcclip">${n ? `<button class="btn sm" data-pcckall="1">${V.ck.size === n ? 'Quitar la selección' : 'Seleccionar todos'}</button><button class="btn sm${V.ck.size ? ' primary' : ''}" data-pccopy="1"${V.ck.size ? '' : ' disabled'} title="Para pegarlos en otro Pokémon">📋 <span>${V.ck.size === 1 ? 'Copiar 1 cálculo' : `Copiar ${V.ck.size} cálculos`}</span></button>` : ''}${clip.length ? `<button class="btn sm primary" data-pcpaste="1" title="${esc(clip.map(c => c.n || c.t).join('\n'))}">📥 <span>${clip.length === 1 ? 'Pegar 1 cálculo' : `Pegar ${clip.length} cálculos`}</span></button><button class="btn sm ibtn" data-pcclipx="1" title="Vaciar lo copiado">×</button>` : ''}</div>` : ''; })()}
-      ${['off', 'def'].map(k => { const L = (x.calcs || []).map((c, i) => ({ c, i })).filter(o => P.calcRole(o.c, s.species, s) === k).reverse(); return `<h4 class="pch4 pcck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h4>
+      ${(() => { V.fitI = new Set((x.calcs || []).map((c, i) => i).filter(i => foe || P.calcFits(x.calcs[i], s))); return ''; })()}
+      ${(() => { const n = V.fitI.size, clip = clipGet(); return n || clip.length ? `<div class="pcclip">${n ? `<button class="btn sm" data-pcckall="1">${V.ck.size === n ? 'Quitar la selección' : 'Seleccionar todos'}</button><button class="btn sm${V.ck.size ? ' primary' : ''}" data-pccopy="1"${V.ck.size ? '' : ' disabled'} title="Para pegarlos en otro Pokémon">📋 <span>${V.ck.size === 1 ? 'Copiar 1 cálculo' : `Copiar ${V.ck.size} cálculos`}</span></button>` : ''}${clip.length ? `<button class="btn sm primary" data-pcpaste="1" title="${esc(clip.map(c => c.n || c.t).join('\n'))}">📥 <span>${clip.length === 1 ? 'Pegar 1 cálculo' : `Pegar ${clip.length} cálculos`}</span></button><button class="btn sm ibtn" data-pcclipx="1" title="Vaciar lo copiado">×</button>` : ''}</div>` : ''; })()}
+      ${['off', 'def'].map(k => { const L = (x.calcs || []).map((c, i) => ({ c, i })).filter(o => V.fitI.has(o.i) && P.calcRole(o.c, s.species, s) === k).reverse(); return `<h4 class="pch4 pcck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h4>
       <div class="pccalcs">${L.length ? P.calcBands(L, k).map(g => `${P.groupHead(g)}${P.bandHead(g)}${g.L.map(({ c, i }) => `<div class="pccalc cb-${P.calcBand(c.t, k) || 'none'}${V.ck.has(i) ? ' on' : ''}"><input type="checkbox" class="pcck1" data-pcck="${i}"${V.ck.has(i) ? ' checked' : ''} title="Seleccionar para copiar">${P.calcDeco(c.t, k)}<span class="pcct">${V.cname === i ? `<input id="pdCalcName" data-i="${i}" class="pcnamein" maxlength="80" value="${esc(c.n || '')}" placeholder="Título del cálculo">` : c.n ? `<b class="pcctn nolang">${esc(c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(c.t, k)}</span></span>${foe ? '' : `<button class="dbtn calcgo" data-calcgo="${x.id}|${i}" title="Abrirlo en la Calculadora para analizarlo">🧮</button>`}<button class="dbtn" data-pcname="${i}" title="${c.n ? 'Cambiar el título' : 'Ponerle un título'}">✎</button><button class="dbtn" data-pcdel="${i}" title="Quitar">×</button></div>`).join('')}`).join('') : `<p class="note">${k === 'off' ? 'Ninguno. En la Calculadora, cuando este Pokémon ataca, «Cálculo a Mi PC» lo guarda aquí.' : 'Ninguno. En la Calculadora, cuando este Pokémon recibe el golpe, «Cálculo a Mi PC» lo guarda aquí.'}</p>`}</div>`; }).join('')}
+      ${(() => { const h = (x.calcs || []).length - V.fitI.size; return h ? `<p class="note pcmiss">${h === 1 ? '1 cálculo guardado no cuadra con este set (puntos, naturaleza, objeto o habilidad): no se enseña.' : `${h} cálculos guardados no cuadran con este set (puntos, naturaleza, objeto o habilidad): no se enseñan.`} <button class="btn sm" data-pcmissdel="1" title="Se puede deshacer con Ctrl+Z">Borrarlos</button></p>` : ''; })()}
       <div class="row-btns"><input id="pdCalcN" placeholder="Grupo (opcional)" maxlength="60" style="width:150px" title="Un grupo tuyo para estos cálculos, p. ej. «Daño con Aqua Jet»"><textarea id="pdCalc" rows="2" placeholder="Pega uno o varios cálculos (uno por línea): se guardan por separado" style="flex:1;min-width:240px"></textarea><button class="btn sm" data-pcadd="1">Añadir</button></div><p class="note cbtip">Se ordenan solos en los grupos de KO (100 %, 75 %, roll…) y, dentro, por daño (defensivos de menor a mayor, ofensivos de mayor a menor). Para un grupo tuyo (p. ej. «Daño con Aqua Jet»), pon una línea con su nombre encima de sus cálculos o escríbelo en «Grupo». Ofensivo o defensivo lo decide la app según dónde sale tu Pokémon.</p>
       <p class="note" id="pdMsg">${esc(V.msg)}</p>
       ${foe ? '' : `<h4 class="pch4">Añadir a un equipo</h4>
@@ -264,7 +266,7 @@ const PC = (() => {
     else if (d.pcside != null) { V.side = d.pcside; V.page = 0; render(); }
     else if (d.pcname != null) { V.cname = V.cname === +d.pcname ? null : +d.pcname; render(); setTimeout(() => { const i = $('#pdCalcName'); if (i) i.focus(); }, 0); }
     else if (d.pcck != null) { const i = +d.pcck; if (V.ck.has(i)) V.ck.delete(i); else V.ck.add(i); render(); }
-    else if (d.pcckall) { const x = find(V.sel), n = ((x && x.calcs) || []).length; V.ck = V.ck.size === n ? new Set() : new Set(Array.from({ length: n }, (_, i) => i)); render(); }
+    else if (d.pcckall) { const n = (V.fitI || new Set()).size; V.ck = V.ck.size === n ? new Set() : new Set(V.fitI); render(); }
     else if (d.pccopy) { const x = find(V.sel); if (!x) return; const L = (x.calcs || []).filter((c, i) => V.ck.has(i)).map(c => ({ t: c.t, k: c.k, n: c.n || '' })); clipSet(L); V.ck = new Set(); V.msg = L.length === 1 ? '1 cálculo copiado: pégalo en otro Pokémon con «Pegar».' : `${L.length} cálculos copiados: pégalos en otro Pokémon con «Pegar».`; render(); }
     else if (d.pcclipx) { clipSet([]); render(); }
     else if (d.pcpaste) {
@@ -275,10 +277,11 @@ const PC = (() => {
       L[i] = { ...L[i], calcs: [...(L[i].calcs || []), ...add] }; await DB.set('pc', L);
       V.msg = add.length ? (add.length === 1 ? '1 cálculo pegado.' : `${add.length} cálculos pegados.`) : 'Ya los tenía todos.'; render();
     }
-    else if (d.pcadd || d.pcdel != null) {
+    else if (d.pcadd || d.pcdel != null || d.pcmissdel) {
       const L = list.slice(), i = L.findIndex(x => x.id === V.sel);
       if (i < 0) return;
       const calcs = (L[i].calcs || []).slice();
+      if (d.pcmissdel) { const st = P.parseSet(L[i].text); if (!st || st.bad) return; await Undo.snap('pc', 'Cálculos que no cuadraban borrados'); L[i] = { ...L[i], calcs: calcs.filter(c => P.calcFits(c, st)) }; V.ck = new Set(); await DB.set('pc', L); render(); return; }
       const set = P.parseSet(L[i].text) || {}, sp = set.species || '';
       if (d.pcadd) {
         const T = P.parseCalcBlock($('#pdCalc').value); if (!T.length) return;
@@ -287,6 +290,8 @@ const PC = (() => {
         const add = T.filter(o => !have.has(o.t) && have.add(o.t)).map((o, j) => ({ t: o.t, at: Date.now() + j, k: P.calcSide(o.t, sp, 'off', set), ...(o.n ? { n: o.n } : {}), ...(o.g || gIn ? { g: o.g || gIn } : {}) }));
         calcs.push(...add);
         V.msg = !add.length ? 'Ya los tenía todos.' : T.length > 1 ? (add.length === 1 ? '1 cálculo guardado.' : `${add.length} cálculos guardados.`) : '';
+        const nf = (L[i].side || 'me') === 'me' ? add.filter(c => !P.calcFits(c, set)).length : 0;
+        if (nf) V.msg = `${V.msg ? V.msg + ' ' : ''}${nf === 1 ? '1 no cuadra con este set: no se enseña.' : `${nf} no cuadran con este set: no se enseñan.`}`;
       }
       else { calcs.splice(+d.pcdel, 1); V.ck = new Set(); }
       L[i] = { ...L[i], calcs }; await DB.set('pc', L); render();
@@ -410,5 +415,5 @@ const PC = (() => {
     };
     $('#modal').classList.remove('hide');
   }
-  return { render, regCopy };
+  return { render, regCopy, state: V };
 })();
