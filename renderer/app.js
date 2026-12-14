@@ -164,6 +164,7 @@ $('#reloadSd').addEventListener('click', () => { const w = $('#sd'); if (w && w.
 async function pollStatus() {
   try {
     const s = await api.status();
+    if (s.me && !/^guest\s*\d+$/i.test(s.me)) window.SD_ME = s.me;
     const el = $('#capState');
     el.classList.toggle('ok', !!s.ok);
     el.classList.toggle('err', !s.ok && !!s.lastCheck);
@@ -239,12 +240,22 @@ function scopeInfo() {
 function sessionMatches() {
   const { session } = scopeInfo();
   const L = session && F.scope !== 'all' ? M.filter(s => s.session === session.id) : M;
-  return !F.reg || F.reg === 'all' ? L : L.filter(s => Stats.regOfMatch(s) === F.reg);
+  return L.filter(s => (!F.reg || F.reg === 'all' || Stats.regOfMatch(s) === F.reg) && (!F.user || F.user === 'all' || Stats.userOf(s) === F.user));
+}
+/** Usuario de Showdown por defecto en el Dashboard (0.36.5): con el que estás conectado si tiene partidas; si no, el de tu última partida. */
+function defaultUser() {
+  const cnt = new Map();
+  for (const s of M) { const u = s.me && Stats.userOf(s); if (u) cnt.set(u, (cnt.get(u) || 0) + 1); }
+  if (cnt.size < 2) return 'all';
+  const now = Stats.toID(window.SD_ME || '');
+  if (now && cnt.has(now)) return now;
+  const last = M.filter(s => s.me && Stats.userOf(s)).sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0))[0];
+  return last ? Stats.userOf(last) : 'all';
 }
 /** Partidas que cuentan según F.scope y F.team: null = todas. */
 function scopeIds() {
   const { session } = scopeInfo();
-  if ((!session || F.scope === 'all') && !F.team && (!F.reg || F.reg === 'all')) return null;
+  if ((!session || F.scope === 'all') && !F.team && (!F.reg || F.reg === 'all') && (!F.user || F.user === 'all')) return null;
   return new Set(sessionMatches().filter(s => !F.team || teamOf(s) === F.team).map(s => s.id));
 }
 const wrp = x => (x && x.n ? Math.round((x.w / x.n) * 100) : 0);

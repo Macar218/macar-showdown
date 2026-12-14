@@ -591,7 +591,12 @@ const P = (() => {
   const regTarget = () => (regView() === 'all' ? regCur() : regView());
   const USED = new Set();
   /** Nombre de una regulación: el de Ajustes o el de las conocidas; si no, su id. */
+  // 0.36.5: BSS (individuales) con su nombre, para no confundirla con la de VGC del mismo código.
   function regName(id) {
+    const n = regName0(id);
+    return /bss/.test(id || '') && !/bss/i.test(n) ? `BSS ${n}` : n;
+  }
+  function regName0(id) {
     const pr = planRegFor(id);
     if (pr && pr.name) return /^reg\b/i.test(pr.name) ? pr.name : `Reg ${pr.name}`;
     const r = typeof SET !== 'undefined' && SET ? [SET.reg, ...(SET.regs || [])].filter(Boolean).find(x => regId(x.id) === id) : null;

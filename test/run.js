@@ -86,6 +86,12 @@ t('estadísticas', () => {
   assert.strictEqual(Stats.filter([s, sN], { reg: 'gen9championsvgc2026regmc' }).length, 1);
   assert.strictEqual(Stats.filter([s, sN], { reg: 'gen9championsvgc2027regma' })[0].id, 'n');
   assert.strictEqual(Stats.filter([s, sN], { reg: 'all' }).length, 2);
+  // Usuario de Showdown (0.36.5): sin mayúsculas ni espacios, como Showdown; «all» = todos.
+  const sU = { ...s, id: 'u', [s.me]: { ...s[s.me], name: 'Otro Nombre' } };
+  assert.strictEqual(Stats.userOf(s), 'macartest');
+  assert.strictEqual(Stats.filter([s, sU], { user: 'macartest' }).length, 1);
+  assert.strictEqual(Stats.filter([s, sU], { user: 'otronombre' })[0].id, 'u');
+  assert.strictEqual(Stats.filter([s, sU], { user: 'all' }).length, 2);
   // Evolución de errores por semana (por partida analizada) y victorias por grupo.
   const NOW = new Date(2026, 10, 29, 12).getTime(), D7 = 7 * 864e5;
   const tr = Stats.errorTrend([

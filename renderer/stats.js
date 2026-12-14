@@ -10,6 +10,7 @@
   const REG_OLD = 'gen9championsvgc2026regmc';
   const regOfMatch = s => toID(s && s.formatId).replace(/bo\d+$/, '') || REG_OLD;
   const mine = s => (s.me ? s[s.me] : null);
+  const userOf = s => toID(mine(s) && mine(s).name);
   const theirs = s => (s.opp ? s[s.opp] : null);
   const leadKey = arr => (arr || []).slice(0, 2).slice().sort().join(' + ');
 
@@ -30,6 +31,7 @@
       if (f.days > 1 && s.endedAt < now - f.days * DAY) return false;
       if (f.format && s.formatId !== f.format) return false;
       if (f.reg && f.reg !== 'all' && regOfMatch(s) !== f.reg) return false;
+      if (f.user && f.user !== 'all' && userOf(s) !== f.user) return false;
       if (f.ids && !f.ids.has(s.id)) return false;
       const me = mine(s), op = theirs(s);
       // Lead: un Pokémon («Garchomp») o una pareja («Garchomp + Kingambit»).
@@ -480,5 +482,5 @@
     return { n: G.length, leads: L, bring: B, t1: T, hab, idx, parts, top: top.slice(0, 4), arch, same };
   }
 
-  return { LIVE, tendencies, predictability, PROT, errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
+  return { userOf, LIVE, tendencies, predictability, PROT, errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
 });
