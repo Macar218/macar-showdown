@@ -724,5 +724,26 @@ t('importar los Excel del plan y de torneos', () => {
   assert.strictEqual(await backup.auto(dir, folder, 'x'), null);
   assert.strictEqual(backup.peek(a1.file).matches, 2);
   ok++; console.log('✓ copia automática semanal sin bloquear');
+  // Actualización: nunca al cerrar; al abrir, una vez por versión, y sin conexión la app se abre igual.
+  const pending = require('../src/pending');
+  const EE = require('events');
+  const pf = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ms-')), 'actualizacion.json');
+  const fakeUpd = act => { const u = new EE(); u.n = 0; u.checks = 0; u.checkForUpdates = async () => { u.checks++; act(u); }; u.quitAndInstall = (s, r) => { assert.ok(s && r); u.n++; }; return u; };
+  const open = (u, ms = 40) => pending.installOnOpen({ updater: u, file: pf, current: '1.0.0', ms });
+  const good = () => fakeUpd(u => u.emit('update-downloaded', { version: '1.0.1' }));
+  let u = good(); assert.strictEqual(await open(u), false); assert.strictEqual(u.checks, 0); // nada apuntado
+  for (const bad of [x => x.emit('error', new Error('sin red')), () => { throw new Error('sin red'); }, x => x.emit('download-progress', {}), x => x.emit('update-not-available'), () => {}]) {
+    pending.mark(pf, '1.0.1', 'es');
+    u = fakeUpd(bad); u.on('error', () => {});
+    assert.strictEqual(await open(u), false); assert.strictEqual(u.n, 0);
+    u.emit('update-downloaded', { version: '1.0.1' }); assert.strictEqual(u.n, 0); // si llega tarde, no cierra la app
+  }
+  u = good(); assert.strictEqual(await open(u), true); assert.strictEqual(u.n, 1);
+  pending.mark(pf, '1.0.1'); assert.strictEqual(pending.read(pf).lang, 'es');
+  u = good(); assert.strictEqual(await open(u), false); // ya se intentó: no entra en bucle
+  pending.mark(pf, '1.0.2'); assert.strictEqual(pending.read(pf).tried, false);
+  pending.mark(pf, '1.0.0'); assert.strictEqual(await open(good()), false); assert.strictEqual(pending.read(pf), null); // ya instalada
+  assert.ok(/autoInstallOnAppQuit = false/.test(fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8')));
+  ok++; console.log('✓ actualización: al abrir, nunca al cerrar');
   console.log(`\n${ok} pruebas correctas`);
 })().catch(e => { console.error(e); process.exit(1); });

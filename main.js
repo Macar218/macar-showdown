@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, session, protocol, screen, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, session, protocol, screen, powerMonitor, Notification } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { Store } = require('./src/store');
@@ -15,6 +15,7 @@ const { MacarDex } = require('./src/macardex');
 const { matchId } = require('./src/store');
 const { REGS, regOf } = require('./src/regs');
 const backup = require('./src/backup');
+const pending = require('./src/pending');
 
 // Visor de replays: msreplay:// sirve la partida guardada al reproductor de Showdown.
 protocol.registerSchemesAsPrivileged([{ scheme: 'msreplay', privileges: { standard: true, secure: true } }]);
@@ -41,7 +42,8 @@ const replaying = new Set();
 if (!app.isPackaged && process.env.MACAR_PERFIL) app.setPath('userData', process.env.MACAR_PERFIL);
 // Solo desarrollo: las capturas de prueba funcionan aunque la ventana quede tapada.
 if (!app.isPackaged && process.env.MACAR_CAPTURAS) { app.commandLine.appendSwitch('disable-backgrounding-occluded-windows'); app.commandLine.appendSwitch('disable-renderer-backgrounding'); }
-if (!app.requestSingleInstanceLock()) app.quit();
+const FIRST = app.requestSingleInstanceLock();
+if (!FIRST) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
 const openExternal = url => { if (/^https:\/\//i.test(String(url))) shell.openExternal(url); };
@@ -208,18 +210,31 @@ function importText(text, name, mtime) {
 /* ---------- actualización automática (versiones de GitHub) ---------- */
 let updater = null;
 let updateState = { state: 'idle' };
+let updateLang = '';
+const pendingFile = () => path.join(app.getPath('userData'), 'actualizacion.json');
 function setupUpdater() {
   if (!app.isPackaged) return;
   try { updater = require('electron-updater').autoUpdater; } catch (e) { return; }
   const send = st => { updateState = st; if (win && !win.isDestroyed()) win.webContents.send('ms:update', st); };
   updater.autoDownload = true;
-  updater.autoInstallOnAppQuit = true;
+  updater.autoInstallOnAppQuit = false; // nunca al cerrar: si se apaga el PC, el instalador se corta a medias (src/pending.js)
   updater.on('checking-for-update', () => send({ state: 'checking' }));
   updater.on('update-available', i => send({ state: 'downloading', version: i.version, percent: 0 }));
   updater.on('update-not-available', () => send({ state: 'idle' }));
   updater.on('download-progress', p => send({ state: 'downloading', version: updateState.version, percent: Math.round(p.percent || 0) }));
-  updater.on('update-downloaded', i => send({ state: 'ready', version: i.version }));
+  updater.on('update-downloaded', i => { pending.mark(pendingFile(), i.version, updateLang); send({ state: 'ready', version: i.version }); });
   updater.on('error', e => send({ state: 'error', why: String((e && e.message) || e).slice(0, 200) }));
+}
+/** Al abrir: instala la versión que quedó descargada. true = se está instalando y la app se vuelve a abrir sola. */
+function installPending() {
+  if (!updater) return Promise.resolve(false);
+  return pending.installOnOpen({ updater, file: pendingFile(), current: app.getVersion(), onInstall: (v, lang) => {
+    const es = lang === 'es';
+    try { new Notification({ title: 'Macar Showdown', body: es ? `Instalando la versión ${v}. Se abre sola en unos segundos.` : `Installing version ${v}. It will open by itself in a few seconds.` }).show(); } catch (e) { /* sin avisos */ }
+  } }).catch(() => false);
+}
+function watchUpdates() {
+  if (!updater) return;
   // Al abrir, cada 30 min y al volver a la ventana (como mucho cada 10 min): una versión recién publicada llega enseguida.
   let last = 0;
   const check = () => { if (updateState.state === 'downloading' || updateState.state === 'ready') return; last = Date.now(); updater.checkForUpdates().catch(() => {}); };
@@ -421,7 +436,7 @@ function registerIpc() {
 
   // Actualización automática.
   ipcMain.handle('ms:updateInstall', () => { if (updater) { setImmediate(() => updater.quitAndInstall(false, true)); return true; } return false; });
-  ipcMain.handle('ms:updateState', () => updateState);
+  ipcMain.handle('ms:updateState', (_e, lang) => { updateLang = lang === 'es' ? 'es' : 'en'; if (updateState.state === 'ready') pending.mark(pendingFile(), updateState.version, updateLang); return updateState; });
 
   // Calculadora
   ipcMain.handle('ms:live', async () => {
@@ -603,7 +618,10 @@ let daily = Math.floor(Date.now()/1000/60/60/24);document.write('<script src="ht
 }
 
 app.whenReady().then(async () => {
+  if (!FIRST) return;
   app.setAppUserModelId('app.macar.showdown');
+  setupUpdater();
+  if (await installPending()) return;
   // En desarrollo se puede usar otra carpeta de datos (MACAR_DATOS) para probar sin tocar la real.
   store = new Store((!app.isPackaged && process.env.MACAR_DATOS) || startDataDir(), path.join(app.getPath('userData'), 'indice-partidas.json'));
   app.on('before-quit', () => { try { store.flushIndex(); } catch (e) { /* nada */ } });
@@ -633,7 +651,7 @@ app.whenReady().then(async () => {
   exts = new Extensions(app.getPath('userData'), session.fromPartition(PARTITION));
   try { await exts.loadAll(); } catch (e) { console.error('[extensiones]', e); }
   createWindow();
-  setupUpdater();
+  watchUpdates();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 

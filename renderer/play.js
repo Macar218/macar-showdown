@@ -314,13 +314,13 @@ const Play = (() => {
     if (!u || u.state === 'idle' || u.state === 'checking' || u.state === 'error') { el.classList.add('hide'); return; }
     el.classList.remove('hide');
     el.innerHTML = u.state === 'ready'
-      ? `<b>Versión ${esc(u.version)} lista</b><span class="note">Se instala al cerrar la app.</span><button class="btn primary sm" id="updGo">Reiniciar ahora</button>`
+      ? `<b>Versión ${esc(u.version)} lista</b><span class="note">Se instala la próxima vez que abras la app.</span><button class="btn primary sm" id="updGo">Reiniciar ahora</button>`
       : `<b>Descargando la versión ${esc(u.version || '')}</b><span class="note">${u.percent || 0}%</span>`;
     const b = $('#updGo');
     if (b) b.onclick = () => api.updateInstall();
   }
   api.onUpdate(showUpdate);
-  api.updateState().then(showUpdate).catch(() => {});
+  api.updateState(typeof I18N !== 'undefined' ? I18N.lang : 'en').then(showUpdate).catch(() => {});
 
   return { state: st, applyMute, fake, regLabel };
 })();

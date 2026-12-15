@@ -27,7 +27,7 @@ const I18N = (() => {
     'Apunta mientras juegas: qué ha traído, qué ha hecho, sets que has visto, errores… Se guarda con la partida.': 'Write while you play: what they brought, what they did, sets you saw, mistakes… It is saved with the match.',
     'Guardado': 'Saved', 'En combate': 'In battle', 'Terminado': 'Finished', 'terminado': 'finished', 'espectador': 'spectator', 'Combate': 'Battle',
     'Primero elige tu equipo en el Teambuilder (Usar como mi equipo).': 'First pick your team in the Teambuilder (Use as my team).',
-    'Se instala al cerrar la app.': 'It installs when you close the app.', 'Reiniciar ahora': 'Restart now',
+    'Se instala la próxima vez que abras la app.': 'It installs the next time you open the app.', 'Reiniciar ahora': 'Restart now',
     // calculadora
     'Calculadora de daño': 'Damage calculator', 'MANUAL': 'MANUAL', 'EN DIRECTO': 'LIVE', 'Sin combate abierto': 'No open battle', 'Seguir el combate': 'Follow the battle',
     'Cargar lo que pasa en el combate abierto en Jugar': 'Load what happens in the battle open in Play', 'Pokédex': 'Pokédex', 'Info Pokémon': 'Pokémon info',
