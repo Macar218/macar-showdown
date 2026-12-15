@@ -43,6 +43,9 @@ function attach(contents, onFinished, intervalMs = 3000) {
   let busy = false;
   const tick = async () => {
     if (busy || contents.isDestroyed()) return;
+    // La página se ha cerrado de golpe (src/revive.js): se deja el aviso hasta que vuelva.
+    if (contents.isCrashed()) return;
+    status.down = null;
     busy = true;
     try {
       const r = await run(contents, PROBE);
@@ -64,7 +67,8 @@ function attach(contents, onFinished, intervalMs = 3000) {
       }
     } catch (e) {
       status.ok = false;
-      status.why = String((e && e.message) || e);
+      // Mientras la página se recarga, Electron da un error suyo en inglés: se dice en claro.
+      status.why = status.down || (/render frame|webframemain|disposed/i.test(String((e && e.message) || e)) ? 'Showdown se está cargando…' : String((e && e.message) || e));
     } finally {
       busy = false;
     }

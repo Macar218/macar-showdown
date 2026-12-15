@@ -13,6 +13,7 @@ const { Tournaments } = require('./src/tournaments');
 const { Extensions } = require('./src/extensions');
 const { MacarDex } = require('./src/macardex');
 const { AppZoom, zoomKey } = require('./src/zoom');
+const revive = require('./src/revive');
 const { matchId } = require('./src/store');
 const { REGS, regOf } = require('./src/regs');
 const backup = require('./src/backup');
@@ -96,12 +97,15 @@ function openExtra(from, view) {
   guard(w, true);
   extra.add(w);
   appZoom().attach(w);
+  revive.watch(w.webContents, reviveOpt('otra ventana'));
   w.on('closed', () => extra.delete(w));
   if (max) w.maximize();
   w.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { w: '2', view: /^[a-z]+$/.test(String(view)) ? String(view) : 'calc' } });
   return true;
 }
 
+/** Si el proceso de una página se cae, se apunta por qué y se vuelve a cargar sola (src/revive.js). */
+const reviveOpt = (name, onState) => ({ name, onState, file: path.join(app.getPath('userData'), 'fallos.json'), info: () => { const m = process.getSystemMemoryInfo(); return { version: app.getVersion(), freeMB: Math.round(m.free / 1024), swapFreeMB: Math.round((m.swapFree || 0) / 1024) }; } });
 let zoomer = null;
 /** Tamaño de toda la app: Ctrl + / Ctrl − / Ctrl 0 (src/zoom.js). */
 const appZoom = () => zoomer || (zoomer = new AppZoom(path.join(app.getPath('userData'), 'zoom.json')));
@@ -126,11 +130,13 @@ function createWindow() {
   // Los webviews solo pueden ser Showdown, las replays o la Macar Dex, sin preload y aislados.
   guard(win, false);
   appZoom().attach(win);
+  revive.watch(win.webContents, reviveOpt('app'));
   win.webContents.on('did-attach-webview', (_e, contents) => {
     if (contents.session === session.fromPartition(DEX_PARTITION)) {
       contents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
       contents.on('will-navigate', (event, url) => { if (!DEX_URL.test(url)) { event.preventDefault(); openExternal(url); } });
       appZoom().guest(win, contents, true);
+      revive.watch(contents, reviveOpt('dex'));
       return;
     }
     if (contents.session === session.fromPartition(REPLAY_PARTITION)) {
@@ -142,6 +148,7 @@ function createWindow() {
     contents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
     contents.on('will-navigate', (event, url) => { if (!SHOWDOWN.test(url)) { event.preventDefault(); openExternal(url); } });
     sdContents = contents;
+    revive.watch(contents, reviveOpt('showdown', (_c, st) => { capStatus.ok = false; capStatus.why = capStatus.down = st === 'stop' ? 'Showdown se ha cerrado varias veces seguidas. Pulsa ⟳ en Jugar para abrirlo otra vez.' : 'Showdown se ha cerrado de golpe. Abriéndolo otra vez…'; }));
     contents.once('destroyed', () => { if (sdContents === contents) sdContents = null; });
     // Zoom a mano como en el navegador: Ctrl + / Ctrl − / Ctrl 0 (sin la rueda: 'zoom-changed' entraba en bucle). La página de la app lo guarda y pinta.
     const zoomBy = d => { const z = d === 0 ? 1 : Math.round(Math.max(0.5, Math.min(2.5, contents.getZoomFactor() + d * 0.1)) * 10) / 10; contents.setZoomFactor(z); if (win && !win.isDestroyed()) win.webContents.send('ms:sdZoom', z); };
@@ -195,6 +202,8 @@ async function capturas(dir) {
     try {
       if (st.size) { if (win.isMaximized()) win.unmaximize(); win.setSize(st.size[0], st.size[1]); }
       if (st.zoom) win.webContents.setZoomFactor(st.zoom);
+      // Tirar el proceso de Showdown, como si se cayera (para probar src/revive.js).
+      if (st.crash && sdContents) sdContents.forcefullyCrashRenderer();
       // Ctrl + tecla, como si la pulsaras (para probar el tamaño de la app).
       for (const k of st.ctrl || []) { for (const type of ['keyDown', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: k, modifiers: ['control'] }); await wait(150); }
       if (st.js) { const r = await win.webContents.executeJavaScript(st.js); if (r !== undefined) fs.appendFileSync(log, `[js] ${JSON.stringify(r).slice(0, 4000)}

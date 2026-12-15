@@ -150,6 +150,17 @@ t('sets más usados de Smogon (resumen)', () => {
   assert.strictEqual(c.Sneasler.abilities[0][1], 70);
 });
 
+t('página que se cae: se recarga, con tope, y se apunta', () => {
+  const { nextTry, record, watch } = require('../src/revive');
+  const N = 1e9;
+  assert.deepStrictEqual([nextTry([], N), nextTry([N - 1000], N), nextTry([N - 2000, N - 1000], N), nextTry([N - 3, N - 2, N - 1], N), nextTry([N - 4e5, N - 4e5, N - 4e5], N)], [300, 2000, 6000, null, 300]);
+  const f = path.join(os.tmpdir(), `ms-fallos-${process.pid}.json`);
+  for (let i = 0; i < 45; i++) record(f, { i });
+  const l = JSON.parse(fs.readFileSync(f, 'utf8')); assert.strictEqual(l.length, 40); assert.strictEqual(l[39].i, 44);
+  let cb; const st = []; watch({ on: (_n, g) => { cb = g; }, isDestroyed: () => true }, { name: 'x', file: f, onState: (_c, s) => st.push(s) });
+  cb(null, { reason: 'clean-exit' }); for (let i = 0; i < 4; i++) cb(null, { reason: 'crashed', exitCode: 5 });
+  assert.deepStrictEqual(st, ['down', 'down', 'down', 'stop']); fs.unlinkSync(f);
+});
 t('tamaño de la app: teclas, pasos y tope', () => {
   const { zoomKey, capOf, step } = require('../src/zoom');
   const K = (key, o = {}) => zoomKey({ type: 'keyDown', control: true, key, ...o });
