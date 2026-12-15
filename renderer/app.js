@@ -143,7 +143,7 @@ async function load() {
   if (F.reg == null) F.reg = P.regCur();
   if (typeof Play !== 'undefined' && Play.regLabel) Play.regLabel();
   await loadTeams();
-  if (!W2 && typeof MyTeam !== 'undefined') MyTeam.fixForms().catch(() => {}); // cálculos de Floette-Mega… mal colocados (0.34.15)
+  if (!W2 && typeof MyTeam !== 'undefined') MyTeam.fixForms().catch(() => {}).then(() => MyTeam.fixSpd()).catch(() => {}); // cálculos de Floette-Mega… mal colocados (0.34.15)
   loadLadder();
   try { DASH.teamSets = await P.myTeam(); } catch (e) { DASH.teamSets = { sets: [] }; }
   if (F.sid && !SESS.some(x => x.id === F.sid)) F.sid = '';

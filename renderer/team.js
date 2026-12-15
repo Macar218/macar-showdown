@@ -113,17 +113,22 @@ const Team = (() => {
    * Resumen del equipo (0.35.7, la primera pestaña al abrir un equipo): los 6 a grandes rasgos, con sus notas de este
    * equipo; pulsar uno lo abre para editarlo. Debajo, las notas del equipo entero.
    */
+  /** El primer enlace https de la fuente del equipo (team.src, 0.36.7). */
+  const srcUrl = v => (String(v || '').match(/https:\/\/[^\s<>"]+/i) || [''])[0];
   function overview(S, team) {
     const card = (m, i) => {
-      const it = m.item && P.itemInfo(m.item), note = P.monNote(team, m.species);
+      const it = m.item && P.itemInfo(m.item), note = P.monNote(team, m.species), nat = P.NAT[m.nature], mega = P.megaAbility(m);
       return `<button class="tbovc" data-tslot="${i}" title="${typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'Edit' : 'Editar'} ${esc(m.species)}"><span class="tbovh">${spr(m.species)}<span><b class="nolang">${esc(m.nick && m.nick !== m.species ? m.nick : m.species)}</b><span class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</span></span></span>
-        <span class="tbovk nolang">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<b>${esc(m.item || '—')}</b> · ${esc(m.ability || '—')}</span>
-        <span class="tbovk"><span>${esc(P.natLabel(m.nature))}</span> · <span class="nolang">${esc(P.spLine(m))}</span></span>
-        <span class="tbovm">${m.moves.filter(Boolean).map(x => { const d = P.moveOf(x); return `<span class="tbovmv${d ? ` t-${esc(d.type)}` : ''}">${d ? P.catIcon(d.category) : ''}<span class="nolang">${esc(x)}</span></span>`; }).join('')}</span>
+        <span class="tbovk nolang">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<b>${esc(m.item || '—')}</b></span>
+        <span class="tbovab nolang">${esc(m.ability || '—')}${mega && mega !== m.ability ? `<i>→</i>${esc(mega)}` : ''}</span>
+        <span class="tbovna"><b class="nolang">${esc(m.nature || '—')}</b>${nat && nat.plus && nat.plus !== nat.minus ? `<em class="up">▲ <span>${P.SL[nat.plus]}</span></em><em class="dn">▼ <span>${P.SL[nat.minus]}</span></em>` : '<em>neutra</em>'}</span>
+        <span class="tbovsp">${P.STATS.map((k, j) => { const v = m.sp[j] || 0, n = P.natMult(m.nature, k); return `<span class="${n > 1 ? 'up' : n < 1 ? 'dn' : ''}${v ? '' : ' z'}"><small>${P.SL[k]}</small><b>${v || '–'}</b></span>`; }).join('')}</span>
+        <span class="tbovm">${m.moves.filter(Boolean).map(x => { const d = P.moveOf(x); return `<span class="tbovmv${d ? ` t-${esc(d.type)}` : ''}${d && d.category === 'Status' ? ' st' : ''}" title="${esc(x)}">${d ? P.catIcon(d.category) : ''}<span class="nolang">${esc(x)}</span></span>`; }).join('')}</span>
         ${note ? `<span class="tbovn nolang">📝 ${esc(note).split('\n').join('<br>')}</span>` : ''}</button>`;
     };
     return `<div class="tbed tbov"><div class="tbovg">${S.map(card).join('')}</div>
-      <div class="card tbnotes"><h2>Notas del equipo</h2><textarea id="tbNotes" rows="4" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea></div></div>`;
+      <div class="card tbnotes"><h2>Notas del equipo</h2><textarea id="tbNotes" rows="4" placeholder="Idea del equipo, leads, planes…">${esc(team.notes || '')}</textarea>
+        <label class="tbsrc"><span>Fuente</span><input id="tbSrc" maxlength="400" autocomplete="off" value="${esc(team.src || '')}" placeholder="De dónde sale el equipo: jugador, torneo, enlace…">${srcUrl(team.src) ? '<button class="btn sm" data-tbsrc="1" title="Abrir el enlace">Abrir</button>' : ''}</label></div></div>`;
   }
   function editor(S, team) {
     T.curTeam = team;
@@ -194,7 +199,7 @@ const Team = (() => {
     const tmp = document.createElement('div');
     tmp.innerHTML = tabs(S) + editor(S, team);
     // Lo que estabas escribiendo en las notas (se guarda al salir del cuadro) no se pierde al repintar.
-    const keep = ['#tbMNotes', '#tbNotes'].map(q => { const x = ed.querySelector(q); return x && [q, x.dataset.mn || '', x.value]; }).filter(Boolean);
+    const keep = ['#tbMNotes', '#tbNotes', '#tbSrc'].map(q => { const x = ed.querySelector(q); return x && [q, x.dataset.mn || '', x.value]; }).filter(Boolean);
     keepScroll(ed, () => { tb.replaceWith(tmp.children[0]); ed.replaceWith(tmp.children[0]); });
     for (const [q, mn, v] of keep) { const x = $('#v-equipo ' + q); if (x && (x.dataset.mn || '') === mn) x.value = v; }
     fillCalcs();
@@ -304,10 +309,12 @@ const Team = (() => {
       <textarea id="imTxt" rows="10" placeholder="O pega el equipo en formato Showdown (hasta 6 Pokémon)"></textarea>
       <div class="row-btns"><button class="btn" id="imFetch">Traer Pokepaste</button><span class="note" id="imMsg"></span><span style="flex:1"></span><button class="btn primary" id="imOk">Guardar equipo</button></div>`;
     $('#mClose').onclick = closeModal;
+    let from = ''; // de dónde se trajo: va a la fuente del equipo
     $('#imFetch').onclick = async () => {
       $('#imMsg').textContent = 'Trayendo…';
       const r = await api.fetchPaste($('#imUrl').value);
       if (!r.ok) { $('#imMsg').textContent = r.why; return; }
+      from = srcUrl($('#imUrl').value.trim());
       $('#imTxt').value = r.text; if (!$('#imName').value) $('#imName').value = r.title || '';
       $('#imMsg').textContent = 'Listo. Revisa y guarda.';
     };
@@ -315,7 +322,7 @@ const Team = (() => {
       const r = P.parseTeam($('#imTxt').value);
       if (!r.sets.length) { $('#imMsg').textContent = `No se ha encontrado ningún Pokémon de Champions.${r.bad.length ? ` Desconocidos: ${r.bad.join(', ')}` : ''}`; return; }
       const side = $('#imSide').value;
-      const v = await P.saveTeam({ name: $('#imName').value.trim() || r.sets.slice(0, 3).map(s => s.species).join(' / '), side, text: P.exportTeam(r.sets.slice(0, 6)) });
+      const v = await P.saveTeam({ name: $('#imName').value.trim() || r.sets.slice(0, 3).map(s => s.species).join(' / '), side, text: P.exportTeam(r.sets.slice(0, 6)), ...(from ? { src: from } : {}) });
       if (side === 'me') { T.id = v.id; if (!SET.teamId) await setMine(v.id); }
       T.msg = r.bad.length ? `No reconocidos (fuera): ${r.bad.join(', ')}` : '';
       closeModal(); Calc.reloadTeams(); render();
@@ -346,6 +353,7 @@ const Team = (() => {
     else if (t.id === 'tbReg') { if (T.id) PC.regCopy('team', T.id); }
     else if (t.id === 'tbNew') { const v = await P.saveTeam({ name: `Equipo ${(await myTeams()).length + 1}`, side: 'me', text: '' }); T.id = v.id; T.slot = 0; T.draft = P.blankMon(''); render(); }
     else if (t.id === 'tbImp') importModal();
+    else if (d.tbsrc) { const u = srcUrl(team && team.src); if (u) api.openExternal(u); }
     else if (!team) return;
     else if (d.tslot != null) { T.slot = +d.tslot; T.draft = null; T.itOpen = false; T.mvOpen = null; render(); }
     else if (d.tadd) { T.draft = P.blankMon(''); T.itOpen = false; render(); setTimeout(() => $('#tbSpc') && $('#tbSpc').focus(), 30); }
@@ -409,6 +417,7 @@ const Team = (() => {
     const { team } = await current();
     if (!team) return;
     if (x.id === 'tbName') { team.name = x.value.trim() || team.name; await P.saveTeam(team); Calc.reloadTeams(); render(); return; }
+    if (x.id === 'tbSrc') { const had = !!srcUrl(team.src); team.src = x.value.trim(); await P.saveTeam(team); if (had !== !!srcUrl(team.src)) refresh(); return; }
     if (x.id === 'tbNotes') { team.notes = x.value; await P.saveTeam(team); return; }
     if (x.id === 'tbMNotes') { team.mnotes = { ...(team.mnotes || {}), [x.dataset.mn]: x.value.slice(0, 3000) }; if (!x.value.trim()) delete team.mnotes[x.dataset.mn]; await P.saveTeam(team); return; }
     if (x.dataset.sprange != null || x.dataset.spnum != null) { clearTimeout(T.saveT); if (T.live) await saveSets(T.live.team, T.live.S); T.live = null; refresh(); return; }
@@ -447,6 +456,7 @@ const Team = (() => {
     const { team } = await current();
     if (!team || T.draft || T.slot < 0) { box.innerHTML = ''; return; }
     if (calcSlot !== `${team.id}|${T.slot}`) { calcSlot = `${team.id}|${T.slot}`; MyTeam.clearCalcMsg(); }
+    await MyTeam.spdSync();
     const h = (await MyTeam.calcBox(team, T.slot)) + MyTeam.speedBox(team, T.slot);
     const keep = box.querySelector('#mtcPaste'), v = keep ? keep.value : '';
     keepScroll(box, () => { box.innerHTML = h; });

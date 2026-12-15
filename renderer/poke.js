@@ -307,7 +307,14 @@ const P = (() => {
     return null;
   }
 
-  /** Daño de un movimiento. f = estado del campo; attSide = 'me' o 'foe' (lado del atacante). */
+  /** ¿Pega a varios a la vez en dobles? (Expanding Force, solo con Psychic Terrain.) Devuelve su target o ''. */
+  function areaOf(name, f) {
+    if (toID(name) === 'expandingforce') return f && f.terrain === 'Psychic' ? 'allAdjacentFoes' : '';
+    const d = moveOf(name);
+    return d && d.category !== 'Status' && ['allAdjacent', 'allAdjacentFoes'].includes(d.target) ? d.target : '';
+  }
+  /** Daño de un movimiento. f = estado del campo; attSide = 'me' o 'foe' (lado del atacante).
+   *  Un ataque de área va con 2 objetivos (×0,75), como en la calculadora de Showdown; con opts.single (o f.tg === 1), con uno solo. */
   function damage(att, def, moveName, f, attSide = 'me', opts = {}) {
     if (!moveName) return null;
     const md = moveOf(moveName);
@@ -316,7 +323,10 @@ const P = (() => {
       const A = mkPoke(att), D = mkPoke(def);
       // Last Respects: el motor no sube su potencia; 50 + 50 por cada Pokémon debilitado de su lado (allyKO).
       const lr = toID(moveName) === 'lastrespects' && +att.allyKO > 0 ? { overrides: { basePower: 50 + 50 * Math.min(5, +att.allyKO) } } : {};
-      const mv = new calc.Move(G, moveName, { isCrit: !!(f && f.crit) || !!opts.crit, isSpread: opts.spread, ...lr });
+      const mv = new calc.Move(G, moveName, { isCrit: !!(f && f.crit) || !!opts.crit, ...lr });
+      // El motor decide el ×0,75 por el `target` de la copia que hace del movimiento: con un solo objetivo, esa copia va como ataque normal.
+      const single = !!areaOf(moveName, f) && (opts.single != null ? opts.single : !!f && f.tg === 1);
+      if (single) { const cl = mv.clone.bind(mv); mv.clone = () => Object.defineProperty(cl(), 'target', { get: () => 'normal', set() { /* Expanding Force lo cambia */ } }); }
       const r = calc.calculate(G, A, D, mv, mkField(f, attSide));
       const dmg = r.damage;
       const flat = Array.isArray(dmg) ? (Array.isArray(dmg[0]) ? dmg[0].map((_, i) => dmg.reduce((a, d) => a + d[i], 0)) : dmg) : [dmg];
@@ -331,6 +341,7 @@ const P = (() => {
         const sk = sitrusKO(flat, cur, max);
         if (sk) { ko = sk.text; kon = sk.n; koc = sk.chance; desc = desc.replace(/ -- .*$/, ` -- ${sk.text}`); } else { ko = ''; kon = 0; koc = 0; desc = desc.replace(/ -- .*$/, ''); }
       }
+      if (single && desc) desc += ' (1 target)';
       return { lo, hi, max, cur, pLo: (lo / max) * 100, pHi: (hi / max) * 100, ko, kon, koc, desc, cat: mv.category, type: mv.type, rolls: flat, priority: mv.priority || 0, target: mv.target };
     } catch (e) { return { err: e.message }; }
   }
@@ -626,7 +637,7 @@ const P = (() => {
     const i = list.findIndex(x => x.id === t.id);
     // Regulación: la que traiga; si ya existía, la suya; si es nuevo, la que ves.
     const reg = regId(t.reg) || (i >= 0 ? regOf(list[i]) : regTarget());
-    const v = { id: t.id || newId('t'), name: String(t.name || 'Equipo').slice(0, 100), notes: String(t.notes || '').slice(0, 5000), side: t.side === 'foe' ? 'foe' : 'me', text: String(t.text || '').slice(0, 20000), reg, up: Date.now(), ...(t.mnotes && typeof t.mnotes === 'object' ? { mnotes: t.mnotes } : {}) };
+    const v = { id: t.id || newId('t'), name: String(t.name || 'Equipo').slice(0, 100), notes: String(t.notes || '').slice(0, 5000), side: t.side === 'foe' ? 'foe' : 'me', text: String(t.text || '').slice(0, 20000), reg, up: Date.now(), ...(t.mnotes && typeof t.mnotes === 'object' ? { mnotes: t.mnotes } : {}), ...(t.spd && typeof t.spd === 'object' ? { spd: t.spd } : {}), ...(t.src != null ? { src: String(t.src).trim().slice(0, 400) } : {}) };
     if (i >= 0) list[i] = { ...list[i], ...v }; else list.unshift(v);
     await DB.set('equipos', list);
     return v;
@@ -639,7 +650,7 @@ const P = (() => {
   async function copyTeamToReg(id, to) {
     const t = await teamById(id), rg = regId(to);
     if (!t || !rg) return null;
-    const v = await saveTeam({ name: t.name, notes: t.notes, side: t.side, text: t.text, reg: rg });
+    const v = await saveTeam({ name: t.name, notes: t.notes, side: t.side, text: t.text, reg: rg, src: t.src, mnotes: t.mnotes });
     const list = (await pcList()).slice(), add = [];
     for (const x of list) if (String(x.auto || '').startsWith(`${t.id}|`)) add.push({ ...x, id: newId('s'), auto: `${v.id}|${x.auto.split('|')[1]}`, reg: rg, up: Date.now() });
     if (add.length) await DB.set('pc', [...add, ...list]);
@@ -877,6 +888,7 @@ const P = (() => {
     if (te) field.terrain = te[1][0].toUpperCase() + te[1].slice(1).toLowerCase();
     const att = k === 'off' ? 'me' : 'foe', dfs = att === 'me' ? 'foe' : 'me';
     if (/critical hit/i.test(t)) field.crit = true;
+    if (/\(1 target\)/i.test(t)) field.tg = 1;
     if (/Reflect/i.test(rest)) field[dfs].ref = true;
     if (/Light Screen/i.test(rest)) field[dfs].ls = true;
     if (/Aurora Veil/i.test(rest)) field[dfs].veil = true;
@@ -969,13 +981,15 @@ const P = (() => {
    * (p. ej. «32+ SpA Basculegion … vs. 2 HP / 0 SpD Pikachu», guardado en Basculegion, también es de tu Pikachu si es así).
    * No se copian: se enseñan aquí con el lado cambiado. [{ id, i, c, k, from }]
    */
+  // El grupo (c.g) es del Pokémon en el que lo pusiste: en los demás sale el cálculo suelto (0.36.7).
+  const sinGrupo = ({ g, ...c }) => c;
   function sharedCalcs(PC, m) {
     const id = toID(baseSpecies(m.species)), out = [];
     for (const x of PC || []) {
       if ((x.side || 'me') !== 'me' || !(x.calcs || []).length) continue;
       const s = parseSet(x.text);
       if (!s || s.bad || toID(baseSpecies(s.species)) === id) continue;
-      (x.calcs || []).forEach((c, i) => { const k = calcWhere(c.t, m); if (k && calcFits(c, m, k)) out.push({ id: x.id, i, c, k, from: s.species }); });
+      (x.calcs || []).forEach((c, i) => { const k = calcWhere(c.t, m); if (k && calcFits(c, m, k)) out.push({ id: x.id, i, c: sinGrupo(c), k, from: s.species }); });
     }
     return out;
   }
@@ -991,7 +1005,7 @@ const P = (() => {
       for (const c of x.calcs || []) { if (m && !calcFits(c, m)) { out.hid++; continue; } const k = calcRole(c, s.species, s), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); if (c.g) out.g[t] = c.g; }
     }
     // Con el set, también los de otros Pokémon tuyos en los que sale este y cuadra (0.35.8).
-    if (m) for (const o of sharedCalcs(PC, m)) { const t = o.c.n ? `${o.c.n}: ${o.c.t}` : o.c.t; if (!out.off.includes(t) && !out.def.includes(t)) out[o.k].push(t); if (o.c.g) out.g[t] = o.c.g; }
+    if (m) for (const o of sharedCalcs(PC, m)) { const t = o.c.n ? `${o.c.n}: ${o.c.t}` : o.c.t; if (!out.off.includes(t) && !out.def.includes(t)) out[o.k].push(t); }
     return out;
   }
   /**
@@ -1283,47 +1297,6 @@ const P = (() => {
     if (!m.species) $('#eSp').focus();
   }
 
-  /* ---------- elegir un Pokémon (rejilla) ---------- */
-  /** opts: { side, title, onPick(set) } — pestañas: más llevados en torneos, Mi PC, todos. */
-  async function pickMon(opts) {
-    const [U, T, PC] = await Promise.all([usage(), tour(), pcReg()]);
-    const box = $('#modalBox');
-    box.onclick = box.onchange = box.oninput = null;
-    let tab = opts.side === 'foe' || !T ? 'all' : 'tour', q = ''; // al rival, primero todos los Pokémon
-    const rank = T ? tourRank(T).map(id => calcSpecies(id)).filter(Boolean) : usageRank(U).map(n => calcSpecies(n)).filter(Boolean);
-    const draw = () => {
-      let items;
-      if (tab === 'pc') items = PC.map(x => ({ x, s: parseSet(x.text) })).filter(o => o.s && !o.s.bad && (!opts.side || x_side(o.x) === opts.side || true)).map(o => ({ key: `pc:${o.x.id}`, species: o.s.species, label: o.x.name || o.s.species, sub: `${o.s.item || 'Sin objeto'} · ${o.x.side === 'me' ? 'tuyo' : 'rival'}` }));
-      else if (tab === 'tour') items = rank.map(sp => { const t = tourOf(T, sp); return { key: `sp:${sp}`, species: sp, label: sp, sub: t ? `${String(t.usage).replace('.', DEC())}% de los equipos` : '' }; });
-      else items = SPECIES.map(sp => ({ key: `sp:${sp}`, species: sp, label: sp, sub: typesOf(sp).map(t => TYPES_ES[t]).join(' / ') }));
-      if (q) items = items.filter(i => `${i.label} ${i.species}`.toLowerCase().includes(q));
-      box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>${esc(opts.title || 'Elige un Pokémon')}</h2>
-        <p class="note">Elige un set: uno de los más llevados en los torneos, uno de tu PC o cualquiera (luego lo retocas en Editar).</p>
-        <div class="row-btns"><div class="seg">${[['all', 'Todos los Pokémon'], ['tour', 'Más usados'], ['pc', `Mi PC (${PC.length})`]].map(([k, l]) => `<button data-ptab="${k}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>
-          <input type="search" id="pkQ" placeholder="Buscar por nombre…" value="${esc(q)}" style="flex:1"><button class="btn" data-pkmanual="1">Pegar un set…</button></div>
-        <div class="pkgrid">${items.slice(0, 240).map(i => `<button class="pkcell" data-pk="${esc(i.key)}" title="${esc(i.label)}">${spr(i.species)}<b>${esc(i.label)}</b><small>${esc(i.sub)}</small></button>`).join('') || '<p class="note">Nada coincide con esa búsqueda.</p>'}</div>`;
-      $('#mClose').onclick = closeModal;
-    };
-    const x_side = x => x.side;
-    draw();
-    box.oninput = e => { if (e.target.id === 'pkQ') { q = e.target.value.toLowerCase(); const pos = e.target.selectionStart; draw(); const i = $('#pkQ'); i.focus(); i.setSelectionRange(pos, pos); } };
-    box.onclick = e => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.dataset.ptab) { tab = b.dataset.ptab; draw(); return; }
-      if (b.dataset.pkmanual) { closeModal(); openEditor({ set: blankMon(''), side: opts.side, title: opts.title, live: true, onSave: opts.onPick }); return; }
-      if (!b.dataset.pk) return;
-      const [kind, val] = b.dataset.pk.split(/:(.+)/);
-      let set;
-      if (kind === 'pc') { const x = PC.find(y => y.id === val); set = { ...parseSet(x.text), src: 'pc' }; }
-      else set = (opts.side === 'foe' || opts.side === 'me' ? tourSet(T, U, val) || usageSet(U, val) : null) || blankMon(val);
-      closeModal();
-      opts.onPick({ ...blankMon(set.species), ...set, hp: 100, status: '', boosts: {} });
-    };
-    $('#modal').classList.remove('hide');
-    $('#pkQ').focus();
-  }
-
   /* ---------- ficha de un Pokémon (Pokédex) ---------- */
   async function openInfo(species) {
     const [U, T] = await Promise.all([usage(), tour()]);
@@ -1360,11 +1333,11 @@ const P = (() => {
   }
 
   return {
-    megaAbility, pickMon, openInfo, itemInfo, calcRole, myCalcs, calcsVs, calcSide, calcHas, calcSets, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
+    megaAbility, openInfo, itemInfo, calcRole, myCalcs, calcsVs, calcSide, calcHas, calcSets, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
-    blankSide, blankField, mkPoke, mkField, damage, speed, autoField, megaOf,
+    blankSide, blankField, mkPoke, mkField, damage, areaOf, speed, autoField, megaOf,
     pct, koClass, koEs, bar, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sharedCalcs, calcWhere, sheetCard, statBlock, spLine,
     usage, usageOf, usageSet, usageRank, tour, tourOf, tourSet, tourRank, spreadFor, unpackSheet, spreadGuess, sheetSet,
     teams, teamById, saveTeam, removeTeam, myTeam, pcList, pcAdd,

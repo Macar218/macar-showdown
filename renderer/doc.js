@@ -33,7 +33,7 @@ const Doc = (() => {
   /** auto = Auto-build: además de lo tuyo, cálculos contra lo más visto, replays agrupadas y supervivencia. Sin él, nada inventado. */
   async function generate(team, auto = false) {
     const sets = P.parseTeam(team.text).sets;
-    const [U, T] = await Promise.all([P.usage(''), P.tour()]);
+    const [U, T] = await Promise.all([P.usage(''), P.tour(), typeof MyTeam !== 'undefined' ? MyTeam.spdSync() : null]);
     const ms = Stats.usable(M).filter(s => teamOf(s) === team.id);
     const r = Stats.compute(ms);
     const MU = typeof Matchups !== 'undefined' ? await Matchups.forDoc(team.id) : { paste: '', code: '', rows: [] };

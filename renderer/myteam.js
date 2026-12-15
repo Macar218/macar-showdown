@@ -216,19 +216,60 @@ const MyTeam = (() => {
   function spdMeHTML(team, m) {
     return `<div class="spdme">${spdMe(team, m).map(o => `<span class="spdmech ${o.k}"${o.tip ? ` title="${esc(o.tip)}"` : ''}><small class="nolang">${esc(o.lbl)}</small><b class="nolang">${o.v}</b>${o.src ? `<i class="nolang">${esc(o.src)}</i>` : ''}</span>`).join('')}</div>`;
   }
+  /*
+   * 0.36.7: como los cálculos, una velocidad sale solo si cuadra con el set. Cada una recuerda la velocidad de tu Pokémon al
+   * guardarla (`st`, con su Scarf o Mega): sale en todos tus equipos (de cualquier regulación: la velocidad no cambia) con ese
+   * Pokémon a esa velocidad, y no sale donde va a otra. SPT = tus equipos (spdSync antes de pintar).
+   */
+  let SPT = [];
+  const mySpe = m => P.speed({ ...m, boosts: {} }, null, 'me');
+  const spdSame = (x, y) => x.foe === y.foe && x.inv === y.inv && x.cond === y.cond && (+x.v || 0) === (+y.v || 0);
+  async function spdSync() { SPT = (await P.teams()).filter(t => t && t.side === 'me'); }
+  const spdSet = (team, k) => P.parseTeam(team.text).sets.find(x => x && x.species && spdKey(x) === k);
+  /** Las que salen con este set (propias, y de otros equipos con `from`) y cuántas propias no (`hid`). */
+  function spdRows(team, m) {
+    const k = spdKey(m), v = mySpe(m), own = (((team && team.spd) || {})[k] || {}).list || [];
+    const rows = own.map((e, i) => ({ e, i })).filter(o => o.e.st == null || o.e.st === v), hid = own.length - rows.length;
+    for (const t of SPT) {
+      const L = team && t.id !== team.id ? ((t.spd || {})[k] || {}).list || [] : [];
+      if (!L.length) continue;
+      const s = L.some(e => e.st == null) ? spdSet(t, k) : null, tv = s ? mySpe(s) : null;
+      for (const e of L) if ((e.st == null ? tv : e.st) === v && !rows.some(o => spdSame(o.e, e))) rows.push({ e, i: -1, from: t.name });
+    }
+    return { rows: rows.map(o => ({ ...o, c: spdCalc(m, o.e) })).filter(o => o.c), hid };
+  }
+  /** Una vez: las velocidades de antes de la 0.36.7 se quedan con la velocidad que tiene ahora ese Pokémon en su equipo. */
+  let spdFixed = false;
+  async function fixSpd(force) {
+    if (spdFixed && !force) return 0;
+    spdFixed = true; // load() lo llama tras cada cambio: sin esto, guardar aquí podría repetirse sin fin
+    let n = 0;
+    for (const t of await P.teams()) {
+      let ch = false; const spd = { ...(t.spd || {}) };
+      for (const k of Object.keys(spd)) {
+        const L = (spd[k] && spd[k].list) || [];
+        if (!L.some(e => e.st == null)) continue;
+        const s = spdSet(t, k); if (!s) continue;
+        const v = mySpe(s);
+        spd[k] = { ...spd[k], list: L.map(e => (e.st == null ? { ...e, st: v } : e)) }; ch = true;
+      }
+      if (ch) { const now = await P.teamById(t.id); if (now && now.text === t.text) { await P.saveTeam({ ...now, spd }); n++; } }
+    }
+    return n;
+  }
   /** La lista de velocidades de un Pokémon, por resultado (superas, empate, no superas). `edit` = con × para quitar. */
   function spdList(team, m, edit) {
     const D = ((team && team.spd) || {})[spdKey(m)] || { note: '', list: [] };
-    const rows = (D.list || []).map((e, i) => ({ e, i, c: spdCalc(m, e) })).filter(o => o.c);
+    const { rows, hid } = spdRows(team, m);
     const mine = P.speed(m, null, 'me');
-    const row = o => `<div class="spdrow ${o.c.res}${edit && V.spdEdit === o.i ? ' on' : ''}">${spr(o.c.sp, 'sm')}<span class="spdtx"><b class="nolang">${esc(o.c.sp)}</b> ${o.e.lbl ? `<small class="spdlbl nolang">${esc(o.e.lbl)}</small> ` : ''}<small>${+o.e.v > 0 ? `<span>Vel. exacta</span> <span class="nolang">${+o.e.v}</span>` : esc(invLbl(o.e.inv))}</small>${o.e.cond !== 'n' ? ` <i class="spdcond">${esc(condLbl(o.e.cond))}</i>` : ''}</span><span class="spdnum nolang">${o.c.a} <span>vs</span> ${o.c.b}</span><b class="spdres nolang ${o.c.res}">${SPD_RES[o.c.res]}</b>${edit ? `<button class="dbtn" data-spded="${o.i}" title="Editar">✎</button><button class="dbtn" data-spddel="${o.i}" title="Quitar">×</button>` : ''}</div>`;
+    const row = o => `<div class="spdrow ${o.c.res}${edit && !o.from && V.spdEdit === o.i ? ' on' : ''}">${spr(o.c.sp, 'sm')}<span class="spdtx"><b class="nolang">${esc(o.c.sp)}</b> ${o.e.lbl ? `<small class="spdlbl nolang">${esc(o.e.lbl)}</small> ` : ''}<small>${+o.e.v > 0 ? `<span>Vel. exacta</span> <span class="nolang">${+o.e.v}</span>` : esc(invLbl(o.e.inv))}</small>${o.e.cond !== 'n' ? ` <i class="spdcond">${esc(condLbl(o.e.cond))}</i>` : ''}${o.from ? `<em class="mtcfrom nolang" title="${esc(o.from)}">↔ ${esc(o.from)}</em>` : ''}</span><span class="spdnum nolang">${o.c.a} <span>vs</span> ${o.c.b}</span><b class="spdres nolang ${o.c.res}">${SPD_RES[o.c.res]}</b>${edit && !o.from ? `<button class="dbtn" data-spded="${o.i}" title="Editar">✎</button><button class="dbtn" data-spddel="${o.i}" title="Quitar">×</button>` : ''}</div>`;
     const grp = res => { const L = rows.filter(o => o.c.res === res); return L.length ? `<div class="spdgrp ${res}"><h4>${SPD_RES[res]} <span class="note">${L.length}</span></h4>${L.map(row).join('')}</div>` : ''; };
-    return { has: rows.length || String(D.note || '').trim(), mine, D, html: `${grp('out')}${grp('tie')}${grp('under')}` };
+    return { has: rows.length || String(D.note || '').trim(), mine, D, hid, html: `${grp('out')}${grp('tie')}${grp('under')}` };
   }
   /** Para el Documento: las velocidades del Pokémon (solo si has puesto alguna), en una lista sencilla para imprimir. */
   function spdDoc(team, m) {
     const D = ((team && team.spd) || {})[spdKey(m)] || { note: '', list: [] };
-    const rows = (D.list || []).map(e => ({ e, c: spdCalc(m, e) })).filter(o => o.c);
+    const { rows } = spdRows(team, m);
     const ord = { out: 0, tie: 1, under: 2 };
     rows.sort((x, y) => ord[x.c.res] - ord[y.c.res]);
     const li = o => `<li class="${o.c.res}">${spr(o.c.sp, 'sm')}<span><b>${esc(o.c.sp)}</b>${o.e.lbl ? ` ${esc(o.e.lbl)}` : ''} <span class="dsub">${+o.e.v > 0 ? `Vel. exacta ${+o.e.v}` : esc(invLbl(o.e.inv))}${o.e.cond !== 'n' ? ` · ${esc(condLbl(o.e.cond))}` : ''}</span></span><span class="dspdn">${o.c.a} vs ${o.c.b}</span><b class="dspdr">${SPD_RES[o.c.res]}</b></li>`;
@@ -249,6 +290,7 @@ const MyTeam = (() => {
     return `<div class="card spdedit" data-team="${esc(team.id)}" data-slot="${slot}"><h2>Velocidad de <span class="nolang">${esc(m.species)}</span> </h2>${spdMeHTML(team, m)}
       <div class="spdcalc"><input id="spdFoe" list="dlSpecies" placeholder="Rival (p. ej. Garchomp)" value="${esc(V.spdFoe || '')}" autocomplete="off"><select id="spdInv">${opt(SPD_INV, V.spdInv || 'max')}</select><input id="spdVal" type="number" min="1" max="999" placeholder="Vel. exacta"${(V.spdInv || 'max') === 'cus' ? '' : ' hidden'} value="${esc(V.spdVal || '')}" title="Su velocidad exacta (p. ej. 163): si la pones, manda sobre la inversión"><select id="spdCond">${opt(SPD_COND, V.spdCond || 'n')}</select><input id="spdLbl" maxlength="40" placeholder="Nota (p. ej. Adamant)" value="${esc(V.spdLbl || '')}"><span class="spdprev" id="spdPrev"></span><button class="btn sm primary" data-spdadd="1">${V.spdEdit != null ? 'Guardar' : 'Añadir'}</button>${V.spdEdit != null ? '<button class="btn sm" data-spdcancel="1">Cancelar</button>' : ''}</div>
       ${s.html || '<p class="note">Escribe un rival, elige su inversión y la condición (Tailwind, Trick Room…) y pulsa Añadir: la app dice si lo superas.</p>'}
+      ${s.hid ? `<div class="spdhid"><span class="note"><b>${s.hid}</b> <span>guardadas con otra velocidad: no salen.</span></span><button class="btn sm" data-spduse="1" title="Las pone con la velocidad que tiene ahora">Usarlas con esta</button><button class="btn sm" data-spdclr="1">Borrarlas</button></div>` : ''}
       <label class="field spdnotes">Notas de velocidad<textarea id="spdNote" rows="2" placeholder="Lo que quieras apuntar: a quién superas, con qué, qué no…">${esc(s.D.note || '')}</textarea></label></div>`;
   }
   function spdPreview() {
@@ -293,10 +335,11 @@ const MyTeam = (() => {
       if (!foe) { const i = $('#spdFoe'); if (i) i.focus(); return; }
       const v = $('#spdInv').value === 'cus' ? Math.round(+$('#spdVal').value || 0) : 0, lbl = ($('#spdLbl').value || '').trim().slice(0, 40);
       const e2 = { foe, inv: $('#spdInv').value, cond: $('#spdCond').value, ...(v > 0 ? { v } : {}), ...(lbl ? { lbl } : {}) };
+      { const tm = await P.teamById(box.dataset.team), me = tm && P.parseTeam(tm.text).sets[+box.dataset.slot]; if (me) e2.st = mySpe(me); }
       const ed = V.spdEdit;
       await spdSave(box, D => {
         if (ed != null && D.list[ed]) D.list[ed] = e2;
-        else if (!D.list.some(x => x.foe === e2.foe && x.inv === e2.inv && x.cond === e2.cond && (+x.v || 0) === (e2.v || 0) && (x.lbl || '') === (e2.lbl || ''))) D.list.push(e2);
+        else { const j = D.list.findIndex(x => spdSame(x, e2) && (x.lbl || '') === (e2.lbl || '')); if (j < 0) D.list.push(e2); else D.list[j] = e2; }
       });
       spdReset();
       Team.fillCalcs();
@@ -307,6 +350,12 @@ const MyTeam = (() => {
       if (!x) return;
       Object.assign(V, { spdEdit: +b.dataset.spded, spdFoe: x.foe, spdInv: +x.v > 0 ? 'cus' : x.inv, spdCond: x.cond, spdVal: x.v ? String(x.v) : '', spdLbl: x.lbl || '' });
       await Team.fillCalcs(); spdPreview(); const i = $('#spdVal'); if (i) i.focus();
+    } else if (b.dataset.spduse || b.dataset.spdclr) {
+      const tm = await P.teamById(box.dataset.team), me = tm && P.parseTeam(tm.text).sets[+box.dataset.slot]; if (!me) return;
+      const v = mySpe(me), en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+      await Undo.snap('equipos', b.dataset.spdclr ? (en ? 'Speeds deleted' : 'Velocidades borradas') : (en ? 'Speeds changed' : 'Velocidades cambiadas'));
+      await spdSave(box, D => { D.list = b.dataset.spdclr ? D.list.filter(x => x.st == null || x.st === v) : D.list.map(x => ({ ...x, st: v })); });
+      spdReset(); Team.fillCalcs();
     } else if (b.dataset.spdcancel) { spdReset(); Team.fillCalcs(); }
     else if (b.dataset.spddel != null) {
       await spdSave(box, D => { D.list.splice(+b.dataset.spddel, 1); });
@@ -371,7 +420,7 @@ const MyTeam = (() => {
     if (!el || el.classList.contains('hide')) return;
     const team = SET.teamId ? await P.teamById(SET.teamId) : null;
     if (!team) { el.innerHTML = '<div class="card mtempty"><b>Aún no juegas con ningún equipo.</b><span class="note">Elígelo en Equipo → Construir equipo.</span></div>'; return; }
-    await P.dex();
+    await P.dex(); await spdSync();
     const sets = P.parseTeam(team.text).sets, PC = await P.pcReg(P.regOf(team));
     if (SV.sel >= sets.length) SV.sel = 0;
     // SV.sel = -1: el resumen de los 6 con sus notas (0.35.7).
@@ -461,5 +510,5 @@ const MyTeam = (() => {
 
   // Lo que escribes en «Grupo» se queda aunque la caja se repinte (hasta que cambias de Pokémon).
   $('#v-equipo').addEventListener('input', e => { if (e.target.id === 'mtcPN') V.cbg = e.target.value; });
-  return { side, calcBox, speedBox, spdView, spdDoc, spdMe, assignCalcs, fixForms, openCalc, sheetPane, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
+  return { side, calcBox, speedBox, spdView, spdDoc, spdMe, spdRows, spdSync, fixSpd, assignCalcs, fixForms, openCalc, sheetPane, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
 })();

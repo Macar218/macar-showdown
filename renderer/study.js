@@ -108,7 +108,7 @@ const Study = (() => {
       if (V.relKey !== key && V.pending !== key) return;
     }
     const hit = x => (x ? `<span class="strel ${pcls(x.r.pHi)}">${spr(x.m.species, 'xs')} ${N(x.mv)} <b>${pct(x.r.pLo)}–${pct(x.r.pHi)}</b>${x.r.ko ? ` <i>${esc(P.koEs(x.r.ko))}</i>` : ''}</span>` : '<span class="note">—</span>');
-    const html = `<p class="note"><span>${fromTour ? 'Los 12 más llevados en torneos de Limitless (30 días), con su set más común.' : 'Los 12 más usados en Smogon, con su set más común.'}</span> <span>Objetivo único y sin campo: para el detalle, la Calculadora. Tus Pokémon ya en el meta no salen.</span></p>
+    const html = `<p class="note"><span>${fromTour ? 'Los 12 más llevados en torneos de Limitless (30 días), con su set más común.' : 'Los 12 más usados en Smogon, con su set más común.'}</span> <span>Sin campo y, los de área, con 2 objetivos: para el detalle, la Calculadora. Tus Pokémon ya en el meta no salen.</span></p>
       <div class="stdefwrap"><table class="sttab strelt"><thead><tr><th>Rival</th><th>Velocidad</th><th>Tu mejor golpe</th><th>Su mejor golpe</th></tr></thead><tbody>
       ${rows.map(x => `<tr><td>${spr(x.th.sp, 'sm')} ${N(x.th.sp)}${x.th.use != null ? ` <span class="note">${String(x.th.use).replace('.', EN() ? '.' : ',')}%</span>` : ''}<br><span class="note">${N(x.th.set.item || '')}</span></td>
         <td><b>${x.ts}</b><br><span class="${x.faster >= 3 ? 'okc' : x.faster ? '' : 'badc'}">${x.faster} de ${S.length} más rápidos</span></td>

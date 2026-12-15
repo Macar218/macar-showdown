@@ -93,11 +93,11 @@ module.exports = {
     c.J(`(() => { $('#spdFoe').value = 'Garchomp'; $('#spdFoe').dispatchEvent(new Event('input', { bubbles: true })); $('#spdInv').value = 'zero'; $('#spdCond').value = 'n'; document.querySelector('[data-spdadd]').click(); return 1; })()`, 1500),
     c.J(`(() => { $('#spdFoe').value = 'Garchomp'; $('#spdInv').value = 'zero'; $('#spdCond').value = 'tr'; document.querySelector('[data-spdadd]').click(); return 1; })()`, 1500),
     c.J(`(() => { $('#spdFoe').value = 'Garchomp'; $('#spdInv').value = 'max'; $('#spdCond').value = 'tw'; document.querySelector('[data-spdadd]').click(); return 1; })()`, 1500),
-    c.A(`(() => { const r = [...document.querySelectorAll('.spdedit .spdrow')].map(x => x.className.split(' ')[1]); return r.length === 3 && r.includes('out') && r.includes('under') ? 'OK velocidades: ' + r.join(',') : 'FALLO velocidades: ' + r.join(','); })()`),
+    c.A(`(() => { const r = [...document.querySelectorAll('.spdedit .spdrow')].filter(x => !x.querySelector('.mtcfrom')).map(x => x.className.split(' ')[1]); return r.length === 3 && r.includes('out') && r.includes('under') ? 'OK velocidades: ' + r.join(',') : 'FALLO velocidades: ' + r.join(','); })()`),
     // Editar uno: velocidad exacta (Garchomp Adamant a 163) y una nota.
     c.J(`(() => { const r = [...document.querySelectorAll('.spdedit .spdrow')].find(x => !x.querySelector('.spdcond')); r.querySelector('[data-spded]').click(); return 1; })()`, 1200),
     c.J(`(() => { $('#spdInv').value = 'cus'; $('#spdInv').dispatchEvent(new Event('change', { bubbles: true })); $('#spdVal').value = '163'; $('#spdVal').dispatchEvent(new Event('input', { bubbles: true })); $('#spdLbl').value = 'Adamant'; document.querySelector('[data-spdadd]').click(); return 1; })()`, 1500),
-    c.A(`(() => { const r = [...document.querySelectorAll('.spdedit .spdrow')]; const ad = r.find(x => x.textContent.includes('Adamant')); return r.length === 3 && ad && /133\\s*vs\\s*163/.test(ad.textContent) && ad.classList.contains('under') ? 'OK editado: Garchomp Adamant a 163, no lo superas' : 'FALLO editar velocidad: ' + r.map(x => x.textContent).join(' | '); })()`),
+    c.A(`(() => { const r = [...document.querySelectorAll('.spdedit .spdrow')].filter(x => !x.querySelector('.mtcfrom')); const ad = r.find(x => x.textContent.includes('Adamant')); return r.length === 3 && ad && /133\\s*vs\\s*163/.test(ad.textContent) && ad.classList.contains('under') ? 'OK editado: Garchomp Adamant a 163, no lo superas' : 'FALLO editar velocidad: ' + r.map(x => x.textContent).join(' | '); })()`),
     c.A(`(async () => { const d = await Doc.generate(await P.teamById(window.__t), false); const h = d.pages.flatMap(p => p.blocks).filter(b => b.type === 'spd').map(b => b.html).join(''); return /dspd/.test(h) && /Adamant/.test(h) && /163/.test(h) ? 'OK velocidades en el Documento' : 'FALLO velocidades en el Documento'; })()`),
     c.J(`(() => { $('.spdedit').scrollIntoView({ block: 'start' }); return 1; })()`, 500),
     c.C('calculos_velocidad'),
@@ -149,8 +149,9 @@ module.exports = {
     c.J(`(() => { document.querySelector('[data-mufoldall]').click(); return 1; })()`, 900),
     c.A(`(() => { const r = [...document.querySelectorAll('.murow')]; return r.every(x => !x.classList.contains('mufold')) ? 'OK todos expandidos' : 'FALLO expandir todos'; })()`),
     // Calculadora: al añadir un rival, primero «Todos los Pokémon».
-    c.J(`(() => { P.pickMon({ side: 'foe', title: 'Elegir rival', onPick: () => {} }); return 1; })()`, 900),
-    c.A(`(() => { const b = document.querySelector('#modalBox [data-ptab]'); const r = b && b.dataset.ptab === 'all' && b.getAttribute('aria-pressed') === 'true' ? 'OK rival: primero todos' : 'FALLO pestañas: ' + (b && b.dataset.ptab); closeModal(); return r; })()`),
+    c.J(`(() => { show('calc'); return 1; })()`, 1500),
+    c.J(`(() => { document.querySelector('#v-calc [data-add=foe]').click(); return 1; })()`, 900),
+    c.A(`(() => { const b = document.querySelector('.cpkpanel.foe [data-cpktab][aria-pressed=true]'); const r = b && b.dataset.cpktab === 'all' ? 'OK rival: primero todos' : 'FALLO pestañas: ' + (b && b.dataset.cpktab); document.querySelector('[data-cpkclose]').click(); return r; })()`),
     c.C('calculos_matchups'),
     // Jugar: tercera pestaña «Hoja del rival» (sin combate, un aviso; con hoja, sus 6 y los que han salido).
     c.J(`(() => { show('jugar'); if ($('#calcPanel').classList.contains('closed')) $('#calcToggle').click(); return 1; })()`, 1500),

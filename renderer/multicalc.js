@@ -37,6 +37,8 @@ const Multi = (() => {
     M.hp = null; M.turn = 1; M.all = null; M.mods = {}; M.tree = null; M.open = {};
   }
   /** La jugada que más daño hace (en % de PS) contra los del otro lado. */
+  /** A cuántos en pie daría un ataque de área (con el compañero, si también le da). */
+  const nTargets = (st, s, tg) => [...foesOf(s), ...(tg === 'allAdjacent' ? [allyOf(s)] : [])].filter(t => monOf(st, t) && startHP(st, t) > 0).length;
   function bestPlay(st, s) {
     const m = monOf(st, s);
     if (!m) return { mv: -1 };
@@ -50,7 +52,7 @@ const Multi = (() => {
       for (const t of foesOf(s)) {
         const tm = monOf(st, t);
         if (!tm) continue;
-        const r = P.damage(m, tm, name, f, sideOf(s));
+        const r = P.damage(m, tm, name, f, sideOf(s), { single: area && nTargets(st, s, d.target) < 2 });
         const v = r && !r.err ? r.pHi : 0;
         total += v;
         if (v > top.v) top = { t, v };
@@ -78,10 +80,10 @@ const Multi = (() => {
   function makeDamage(st) {
     const cache = new Map();
     const f = fieldFor(st);
-    return (sA, sD, mvName) => {
+    return (sA, sD, mvName, single) => {
       const att = monOf(st, sA), def = monOf(st, sD);
-      const k = `${sA}${M.slots[sA].idx}|${sD}${M.slots[sD].idx}|${mvName}`;
-      if (!cache.has(k)) cache.set(k, P.damage({ ...att, hp: 100 }, { ...def, hp: 100 }, mvName, f, sideOf(sA)));
+      const k = `${sA}${M.slots[sA].idx}|${sD}${M.slots[sD].idx}|${mvName}|${single ? 1 : 2}`;
+      if (!cache.has(k)) cache.set(k, P.damage({ ...att, hp: 100 }, { ...def, hp: 100 }, mvName, f, sideOf(sA), { single: !!single }));
       return cache.get(k);
     };
   }
@@ -146,7 +148,7 @@ const Multi = (() => {
       for (const t of targets) {
         const tm = monOf(st, t);
         if (protectedS.has(t)) { parts.push(`${tm.species} se protege`); continue; }
-        const r = dmgOf(a.s, t, a.name);
+        const r = dmgOf(a.s, t, a.name, targets.length < 2); // de área con uno solo en pie: sin el ×0,75
         if (!r || r.err) { parts.push(`${tm.species}: no calcula`); continue; }
         const dmg = Math.min(hp[t], pick(r, mode, mine));
         if (dmg <= 0) { parts.push(`${tm.species}: no le afecta`); continue; }

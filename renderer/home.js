@@ -1113,6 +1113,30 @@ const Home = (() => {
   }
 
   /* ---------- cronómetro de la sesión abierta, en el menú lateral ---------- */
+  /**
+   * Objetivo en el menú mientras juegas (0.36.7): solo el primero sin marcar; con ✔ queda cumplido y sale el siguiente.
+   * ↶ desmarca el último (por si se pulsó sin querer).
+   */
+  function sideGoal(s) {
+    const G = Season.goalsOf(s), i = G.findIndex(g => g.ok == null), done = G.filter(g => g.ok != null).length;
+    if (!G.length) return '<button class="clink sbgoal" data-sbedit="1">Sin objetivo: ponle uno</button>';
+    const back = done ? '<button class="sbgb" data-sbgback="1" title="Volver al objetivo anterior">↶</button>' : '';
+    if (i < 0) { const ok = G.filter(g => g.ok).length; return `<div class="sbgnow all"><div class="sbgh"><small>${ok === G.length ? 'Objetivos cumplidos' : 'Objetivos'}</small><b>${ok}/${G.length}</b>${back}</div></div>`; }
+    return `<div class="sbgnow"><div class="sbgh"><small>Objetivo</small>${G.length > 1 ? `<b>${i + 1}/${G.length}</b>` : ''}${back}</div>
+      <div class="sbgt"><span class="nolang" title="${esc(G[i].t)}">${esc(G[i].t)}</span><button class="sbgk" data-sbgok="${i}" title="Cumplido: pasa al siguiente">✔</button></div></div>`;
+  }
+  /** Marca (✔) el objetivo i de la sesión abierta o, con i = -1, desmarca el último marcado. */
+  async function markGoal(i) {
+    const x = (await Sess.list()).find(y => y.id === SET.sessionId); if (!x) return;
+    const G = Season.goalsOf(x);
+    if (i < 0) {
+      const first = G.findIndex(g => g.ok == null), end = first < 0 ? G.length : first;
+      let j = end - 1; if (j < 0) j = G.map(g => g.ok != null).lastIndexOf(true);
+      if (j < 0) return; G[j].ok = null;
+    } else { if (!G[i]) return; G[i].ok = true; }
+    await Sess.update(x.id, { goals: G, goal: G.map(y => y.t).join('\n'), ok: Season.goalsSum({ goals: G }).all });
+    refresh();
+  }
   async function bar() {
     const el = $('#sessTimer');
     if (!el || W2) return;
@@ -1126,13 +1150,15 @@ const Home = (() => {
     const prev = (await Sess.list()).filter(x => x.id !== s.id && Season.stateOf(x, s.id) === 'done' && String(x.lesson || '').trim())
       .sort((a, b) => String(Season.dayCount(b, s.id)).localeCompare(String(Season.dayCount(a, s.id))) || (b.up || 0) - (a.up || 0))[0];
     el.innerHTML = `<div class="sttop2"><span class="sbtime" title="Tiempo de la sesión">⏱ <b id="sbTimer">${Season.dur(r.total)}</b>${s.planMin > 0 ? `<small> / ${Season.dur(s.planMin)}</small>` : ''}</span><button class="btn sm" data-sbclose="1">Cerrar sesión</button></div>
-      <div class="sbinfo"><b class="sbtype">${typeN(s.type)}</b>${s.goal ? `<p class="sbgoal" title="${esc(s.goal)}"><small>Objetivo</small> <span class="nolang">${esc(s.goal.split('\n').join(' · '))}</span></p>` : `<button class="clink sbgoal" data-sbedit="1">Sin objetivo: ponle uno</button>`}</div>
+      <div class="sbinfo"><b class="sbtype">${typeN(s.type)}</b>${sideGoal(s)}</div>
       ${actBtns(s, false, idle)}
       ${prev ? `<p class="sbles" title="${esc(prev.lesson)}"><small>💡 De la última sesión</small> <span class="nolang">${esc(prev.lesson)}</span></p>` : ''}`;
   }
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-sbact]');
     if (a && SET.sessionId) { Sess.flush().then(() => { Sess.setAct(a.dataset.sbact); bar(); $$('#v-inicio [data-sbact]').forEach(x => { const on = x.dataset.sbact === a.dataset.sbact; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }); }); return; }
+    const gk = e.target.closest('[data-sbgok], [data-sbgback]');
+    if (gk && SET.sessionId) { if (gk.disabled) return; gk.disabled = true; markGoal(gk.dataset.sbgok != null ? +gk.dataset.sbgok : -1); return; }
     if (e.target.closest('[data-sbclose]') && SET.sessionId) sessDialog(SET.sessionId, 'close');
     if (e.target.closest('[data-sbedit]') && SET.sessionId) sessDialog(SET.sessionId, 'edit');
   });

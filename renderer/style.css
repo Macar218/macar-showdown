@@ -1572,7 +1572,7 @@ input[type=date]{font:inherit;color:var(--ink);background:#081639;border:1px sol
 @media (max-width:900px){.sprline{grid-template-columns:1fr}}
 .sprrow{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--shell)}
 .sprrow .lbl{flex:none;width:64px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.msprs{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;min-width:0}
+.msprs{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;min-width:0}
 .mspr{position:relative;height:50px;display:grid;place-items:center;border:1px solid transparent;border-radius:10px;background:rgba(255,255,255,.03);cursor:pointer;padding:0}
 .mspr .spr{width:44px;height:44px}
 .mspr:hover{border-color:var(--line)}
@@ -2995,15 +2995,7 @@ img,.hmchip,.hmbtour,button{-webkit-user-drag:none}
 #sdTxt{width:100%;min-height:340px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.45}
 /* 0.35.7: Resumen del equipo en el Teambuilder */
 .tbovt .tbovi{font-size:22px;width:32px;text-align:center;color:var(--accent)}
-.tbovg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin:10px 0}
-.tbovc{display:flex;flex-direction:column;gap:6px;text-align:left;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--shell);cursor:pointer;min-width:0;color:var(--ink);font:inherit}
 .tbovc:hover{border-color:var(--accent)}
-.tbovh{display:flex;align-items:center;gap:8px}.tbovh>span{display:flex;flex-direction:column;gap:3px;min-width:0}
-.tbovh b{font-size:15px}
-.tbovk{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:4px;flex-wrap:wrap}.tbovk b{color:var(--ink)}
-.tbovk img{width:20px;height:20px}
-.tbovm{display:flex;flex-wrap:wrap;gap:4px}
-.tbovmv{display:inline-flex;align-items:center;font-size:12px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);white-space:nowrap}
 .tbtitle input{flex:1 1 240px}
 .tbovn{font-size:12.5px;padding:6px 8px;border-radius:8px;background:rgba(255,214,90,.08);border-left:3px solid #ffd65a;white-space:normal}
 .tbmnotes h2{font-size:15px}
@@ -3072,3 +3064,58 @@ body.navmini .sesstimer .sbtime small{display:none}
 .side .brandtx .brandver{flex-basis:auto;margin:0;padding-left:1px}
 @media (max-width:1100px){.side .brandtx{align-items:center}}
 body.navmini .side .brandtx{align-items:center}
+/* 0.36.7: Resumen del equipo más grande y claro (2 filas de 3) */
+.tbov{container-type:inline-size}
+.tbovg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 12px}
+.tbovc{display:flex;flex-direction:column;gap:9px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--shell);cursor:pointer;min-width:0;color:var(--ink);font:inherit}
+.tbovh{display:flex;align-items:center;gap:10px}.tbovh>span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tbovh .spr{width:60px;height:60px}
+.tbovh b{font-size:18px;line-height:1.15;overflow-wrap:anywhere}
+.tbovk{font-size:15px;display:flex;align-items:center;gap:6px}
+.tbovk img{width:26px;height:26px}
+.tbovab{align-self:flex-start;font-size:14px;font-weight:700;padding:4px 10px;border-radius:8px;color:#bfeeff;background:rgba(56,212,255,.14);border:1px solid rgba(56,212,255,.4)}
+.tbovab i{font-style:normal;opacity:.6;margin:0 5px}
+.tbovna{display:flex;align-items:center;gap:7px;font-size:15px;flex-wrap:wrap}
+.tbovna em{font-style:normal;font-size:13px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.06);color:var(--muted)}
+.tbovna em.up{color:var(--good);background:rgba(79,224,138,.14)}.tbovna em.dn{color:#ff8f8f;background:rgba(255,107,107,.14)}
+.tbovsp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.tbovsp>span{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;border-radius:7px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.tbovsp small{font-size:11.5px;color:var(--muted);font-weight:600}.tbovsp b{font-size:17px;line-height:1.1;font-family:var(--mono)}
+.tbovsp .z b{color:var(--muted);opacity:.55}
+.tbovsp .up{border-color:rgba(79,224,138,.5)}.tbovsp .up small,.tbovsp .up:not(.z) b{color:var(--good)}
+.tbovsp .dn{border-color:rgba(255,107,107,.45)}.tbovsp .dn small,.tbovsp .dn:not(.z) b{color:#ff8f8f}
+.tbovm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tbovmv{--tc:#5b6b99;display:block;font-size:14px;font-weight:700;padding:6px 8px;border-radius:8px;border-left:4px solid var(--tc);background:color-mix(in srgb,var(--tc) 38%,#0b1a46);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbovmv .mvci{color:#fff}
+.tbovmv.t-Fire{--tc:#ff7a3d}.tbovmv.t-Water{--tc:#4a9dff}.tbovmv.t-Grass{--tc:#5fd068}.tbovmv.t-Electric{--tc:#ffd23f}.tbovmv.t-Ice{--tc:#7fe3ff}.tbovmv.t-Fighting{--tc:#e0553d}.tbovmv.t-Poison{--tc:#b55dd6}.tbovmv.t-Ground{--tc:#d9a94a}.tbovmv.t-Flying{--tc:#9fb4ff}.tbovmv.t-Psychic{--tc:#ff5c9a}.tbovmv.t-Bug{--tc:#a8c23a}.tbovmv.t-Rock{--tc:#b8a05a}.tbovmv.t-Ghost{--tc:#8a7be0}.tbovmv.t-Dragon{--tc:#7a6cff}.tbovmv.t-Dark{--tc:#8a7466}.tbovmv.t-Steel{--tc:#9fb3c8}.tbovmv.t-Fairy{--tc:#ff9fe0}.tbovmv.t-Normal{--tc:#b9b39c}
+@container (max-width:760px){.tbovg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:500px){.tbovg{grid-template-columns:minmax(0,1fr)}}
+/* 0.36.7: objetivo de la sesión en el menú, de uno en uno */
+.sbgnow{padding:6px 8px;border-radius:8px;background:rgba(255,226,122,.1);border-left:3px solid var(--gold);color:var(--gold)}
+.sbgh{display:flex;align-items:center;gap:6px;min-height:18px}
+.sbgh small{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#ffe9a6;opacity:.85}
+.sbgh b{font-family:var(--mono);font-size:11px}
+.sbgb{margin-left:auto;border:0;background:none;color:#ffe9a6;cursor:pointer;font-size:14px;line-height:1;padding:2px 5px;border-radius:5px}.sbgb:hover{background:rgba(255,226,122,.2)}
+.sbgt{display:flex;align-items:center;gap:7px}
+.sbgt>span{flex:1;min-width:0;font-weight:700;font-size:14px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.sbgk{flex:none;width:28px;height:28px;border-radius:8px;border:1px solid rgba(79,224,138,.6);background:rgba(79,224,138,.14);color:var(--good);font-weight:800;font-size:15px;cursor:pointer}.sbgk:hover{background:rgba(79,224,138,.32)}
+.sbgnow.all{border-left-color:var(--good);background:rgba(79,224,138,.1)}.sbgnow.all small,.sbgnow.all b{color:var(--good)}
+@media (max-height:960px){.sbgnow{padding:3px 7px}.sbgt>span{font-size:12.5px;-webkit-line-clamp:2}.sbgk{width:24px;height:24px;font-size:13px}}
+.spdhid{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.tbsrc{display:flex;align-items:center;gap:10px;margin-top:10px}.tbsrc>span{font-weight:700;font-size:14px}.tbsrc input{flex:1;min-width:0}
+@container (max-width:1000px){.tbovc{padding:12px}.tbovmv{display:flex;align-items:center;font-size:12.5px;line-height:1.15;padding:5px;min-height:30px;white-space:normal}}
+/* 0.36.7: poner y quitar Pokémon en la calculadora, y objetivos de los ataques de área */
+.cpkpanel{border:1px solid var(--accent);border-radius:12px;background:var(--shell);padding:10px;margin-top:8px}
+.cpkpanel.foe{border-color:#ff8f8f}
+.cpkbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cpkbar input{flex:1 1 180px;min-width:0}
+.cpkpanel .note{margin:6px 0 0}
+.cpkpanel .pkgrid{max-height:290px;margin-top:8px}
+.cpkpanel .pkcell.on{border-color:var(--good,#4ade80);background:rgba(74,222,128,.16)}
+.cpkpanel .pkcell.on b::before{content:'✓ ';color:#4ade80}
+.sprrow.picking{border-color:var(--accent)}.sprrow.foe.picking{border-color:#ff8f8f}
+.mspr.add.on{background:var(--accent-soft);color:var(--accent);border-style:solid}
+.mspr .mcx{opacity:.75;top:1px;left:auto;right:1px}.mspr .mcx:hover{opacity:1}
+.armon{position:relative}.armon .mcx{opacity:.75;left:auto;right:3px}.armon .mcx:hover{opacity:1}
+.armon.empty.put{cursor:pointer;color:var(--accent);justify-content:center;font-weight:700;font-size:13px}
+.ctgt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;font-size:13px}

@@ -2,7 +2,7 @@
 /* Solo a mano: en inglés, recorre las pantallas y lista los textos que se han quedado en español (fuera de lo que escribes tú). */
 const FIND = `(() => {
   const ES = /[áéíóúñ¿¡]|\\b(de|del|la|las|los|el|en|con|sin|para|por|que|una|uno|partidas?|sesi[oó]n|equipo|turno|semana|torneo|hoy|ver|tus?|cuando|aún|más)\\b/i;
-  const skip = el => el.closest('.nolang, textarea, input, select, webview, .dcontent, script, style, [contenteditable], .hmbg, .hytg, .hmgoal, .sbgoal, .hmwant, .hmbl, .whyl, .hfles, .note.nolang');
+  const skip = el => el.closest('.nolang, textarea, input, select, webview, .dcontent, script, style, [contenteditable], .hmbg, .hytg, .hmgoal, .sbgoal, .sbgt, .hmwant, .hmbl, .whyl, .hfles, .note.nolang');
   const out = new Set();
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {

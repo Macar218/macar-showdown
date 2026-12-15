@@ -20,12 +20,12 @@ const CalcParts = (() => {
     const W = { Sun: '☀️', 'Harsh Sunshine': '☀️', Rain: '🌧️', 'Heavy Rain': '🌧️', Sand: '🌪️', Snow: '❄️' };
     const tags = [f.weather && `${W[f.weather] || ''} <em>${esc((WEATHERS.find(w => w[0] === f.weather) || [])[1] || f.weather)}</em>`, f.terrain && esc(`Campo ${(TERRAINS.find(t => t[0] === f.terrain) || [])[1] || f.terrain}`), f.tr && 'Trick Room', f.me && f.me.tw && 'Tailwind tuyo', f.foe && f.foe.tw && 'Tailwind rival'].filter(Boolean);
     const mon = (x, side) => {
-      if (!x || !x.m) return '<div class="armon empty"><span class="arfig"></span></div>';
+      if (!x || !x.m) return opts.out ? `<button class="armon empty put" data-add="${side}" title="Poner otro Pokémon en el campo">+ Poner</button>` : '<div class="armon empty"><span class="arfig"></span></div>';
       const hp = Math.max(0, Math.min(100, x.hp != null ? x.hp : x.m.hp));
       const on = opts.sel && opts.sel[side] === x.i;
       return `<button class="armon ${side}${on ? ' on' : ''}${hp <= 0 ? ' ko' : ''}" ${opts.pick ? `data-pick="${side}:${x.i}"` : ''} title="${esc(x.m.species)}">
         <span class="arfig">${side === 'me' ? sprBack(x.m.species, 'arspr') : spr(x.m.species, 'arspr')}</span>
-        <span class="arinfo"><b class="nolang">${esc(x.m.species)}</b><span class="arhp"><i class="${hpCls(hp)}" style="width:${hp}%"></i></span><small>${Math.round(hp)}%</small></span></button>`;
+        <span class="arinfo"><b class="nolang">${esc(x.m.species)}</b><span class="arhp"><i class="${hpCls(hp)}" style="width:${hp}%"></i></span><small>${Math.round(hp)}%</small></span>${opts.out && opts[side].length > 1 ? `<span class="mcx" data-cout="${side}:${x.i}" role="button" title="Retirarlo del campo (sigue en la fila)">×</span>` : ''}</button>`;
     };
     return `<div class="arena${f.weather ? ` w-${toID(f.weather)}` : ''}${f.terrain ? ` t-${toID(f.terrain)}` : ''}${f.tr ? ' trroom' : ''}">
       <div class="arrow foe"><span class="arlbl">Rival</span><div class="arpair">${[0, 1].map(k => mon(opts.foe[k], 'foe')).join('')}</div></div>
@@ -99,7 +99,7 @@ ${x.desc}` : head;
     const changed = !!t && (Object.values(S.edits.me).some(e => Object.keys(e).some(k => !['hp', 'boosts', 'status', 'src'].includes(k))) || S.hide.me.length || S.manual.tme.length);
     // Siempre en la fila del equipo y con su sitio reservado: al aparecer no mueve la página y se va al bajar.
     if (!changed) return `<span class="cteaminl${S.teamMsg ? '' : ' off'}" aria-hidden="${!S.teamMsg}">${S.teamMsg ? `<span class="okmsg">${esc(S.teamMsg)}</span>` : '<b>Has cambiado el equipo</b><button class="btn sm primary" tabindex="-1">💾 Actualizar</button><button class="btn sm" tabindex="-1">Guardar como nuevo</button><button class="btn sm" tabindex="-1">Deshacer</button>'}</span>`;
-    return `<span class="cteaminl"><b>Has cambiado «<span class="nolang">${esc(t.name)}</span>»</b><button class="btn sm primary" data-cteamsave="upd">💾 Actualizar</button><button class="btn sm" data-cteamsave="new">Guardar como nuevo</button><button class="btn sm" data-cteamsave="undo" title="Vuelve a poner el equipo como está guardado">Deshacer</button></span>`;
+    return `<span class="cteaminl"><b>Has cambiado «<span class="nolang">${esc(t.name)}</span>»</b>${S.me.length ? '<button class="btn sm primary" data-cteamsave="upd">💾 Actualizar</button><button class="btn sm" data-cteamsave="new">Guardar como nuevo</button>' : ''}<button class="btn sm" data-cteamsave="undo" title="Vuelve a poner el equipo como está guardado">Deshacer</button></span>`;
   }
   function buildBar() {
     if (LIVE || S.meMode !== 'free' || !S.manual.me.length) return '';
@@ -190,6 +190,7 @@ ${x.desc}` : head;
     const newBattle = b.id !== S.battleId;
     if (newBattle) { S.battleId = b.id; S.edits = { me: {}, foe: {} }; S.selMove = null; }
     const newTurn = b.turn !== S.turn;
+    if (newBattle || newTurn) S.field.tg = 0; // cada turno se vuelven a contar los objetivos
     S.format = b.format; S.turn = b.turn; S.spectator = b.spectator;
     const sheet = b.foe && b.foe.sheet ? P.unpackSheet(b.foe.sheet) : [];
     S.sheet = sheet.length > 0;
@@ -269,8 +270,61 @@ ${x.desc}` : head;
   }
   /** En estudio: tus sprites y los del rival en una línea; pulsa uno del campo y luego uno de aquí para cambiarlo. */
   function sprRow() {
-    const row = side => `<div class="sprrow ${side}"><span class="lbl">${side === 'me' ? 'Tus Pokémon' : 'Sus Pokémon'}</span><div class="msprs">${S[side].map((m, i) => monChip(m, i, side)).join('')}${S[side].length < 6 ? `<button class="mspr add" data-add="${side}" title="Añadir un Pokémon a mano">+</button>` : ''}</div>${S[side].length >= 6 ? `<button class="cadd" data-add="${side}" title="Añadir un Pokémon a mano">+</button>` : ''}</div>`;
-    return `<div class="sprline" title="Pulsa un Pokémon de la arena y luego uno de arriba para cambiarlo. La × lo quita.">${row('me')}${row('foe')}</div>`;
+    const open = side => !!S.pick && S.pick.side === side;
+    const row = side => `<div class="sprrow ${side}${open(side) ? ' picking' : ''}"><span class="lbl">${side === 'me' ? 'Tus Pokémon' : 'Sus Pokémon'}</span><div class="msprs">${S[side].map((m, i) => monChip(m, i, side)).join('')}<button class="mspr add${open(side) ? ' on' : ''}" data-add="${side}" aria-expanded="${open(side)}" title="Poner y quitar Pokémon">${open(side) ? '✓' : '+'}</button></div>${S[side].length ? `<button class="cadd" data-cclear="${side}" title="${side === 'me' ? 'Quitar todos tus Pokémon' : 'Quitar a todos los rivales'}">Vaciar</button>` : ''}</div>`;
+    return `<div class="sprline" title="Pulsa un Pokémon de la arena y luego uno de arriba para cambiarlo. La × lo quita.">${row('me')}${row('foe')}</div>${pickPanel()}`;
+  }
+  /* ---------- poner y quitar Pokémon (0.36.7): panel en la propia página, que sigue abierto ---------- */
+  const baseId = sp => toID(P.baseSpecies(sp));
+  const PICK_MAX = 120;
+  /** Lo que se puede poner: [{ key, species, sub, set }]; set = null → el más usado. Con texto, se busca en todo a la vez. */
+  function pickItems() {
+    const { side, tab, q, pc } = S.pick, seen = new Set(), own = [], box = [];
+    const add = (L, key, set, sub) => { const k = P.exportSet(P.cleanSet(set)); if (seen.has(k)) return; seen.add(k); L.push({ key, species: set.species, sub, set }); };
+    const mine = side === 'me' ? S.teamMe : S.teamFoe;
+    for (const t of TEAMS.filter(x => x.side === side && (x.id === mine || P.inReg(x, P.regView()))).sort((a, b) => (b.id === mine) - (a.id === mine))) P.parseTeam(t.text).sets.forEach((m, i) => add(own, `t:${t.id}|${i}`, m, `${m.item || 'Sin objeto'} · ${t.name}`));
+    seen.clear();
+    for (const x of pc || []) { const m = P.parseSet(x.text); if (m && !m.bad) add(box, `pc:${x.id}`, m, `${m.item || 'Sin objeto'} · ${x.name || m.species}`); }
+    const sp = n => ({ key: `sp:${n}`, species: n, sub: P.typesOf(n).map(t => P.TYPES_ES[t]).join(' / '), set: null });
+    const top = () => [...new Set((TT ? P.tourRank(TT) : P.usageRank(U)).map(n => P.calcSpecies(n)).filter(Boolean))].map(sp);
+    if (q) {
+      const w = q.toLowerCase(), at = o => { const n = o.species.toLowerCase(); return n.startsWith(w) ? 0 : n.includes(w) ? 1 : 2; };
+      const by = L => L.filter(o => at(o) < 2).sort((a, b) => at(a) - at(b));
+      return [...by(P.SPECIES.map(sp)), ...by(own), ...by(box)];
+    }
+    return tab === 'own' ? own : tab === 'pc' ? box : tab === 'tour' ? top() : P.SPECIES.map(sp);
+  }
+  /** ¿Está puesto? Una especie, con cualquier set; un set tuyo, solo ese. */
+  const pickOn = o => S[S.pick.side].findIndex(m => baseId(m.species) === baseId(o.species) && (!o.set || sameSet(m, o.set)));
+  function pickCells() {
+    const L = pickItems();
+    return L.slice(0, S.pick.q || S.pick.tab !== 'all' ? PICK_MAX : L.length).map(o => { const on = pickOn(o) >= 0; return `<button class="pkcell${on ? ' on' : ''}" data-cpk="${esc(o.key)}" aria-pressed="${on}" title="${esc(`${o.species} · ${o.sub}`)}">${spr(o.species)}<b class="nolang">${esc(o.species)}</b><small>${esc(o.sub)}</small></button>`; }).join('') || `<p class="note">${S.pick.tab === 'pc' && !S.pick.pc ? 'Cargando…' : S.pick.q ? 'Nada coincide con esa búsqueda.' : 'No hay ninguno guardado.'}</p>`;
+  }
+  function pickPanel() {
+    if (LIVE || !S.pick) return '';
+    const { side, tab, q } = S.pick;
+    const tabs = [['own', side === 'me' ? 'Tus equipos' : 'Equipos rivales'], ['pc', 'Mi PC'], ['tour', 'Más usados'], ['all', 'Todos los Pokémon']];
+    return `<div class="cpkpanel ${side}"><div class="cpkbar"><b>${side === 'me' ? 'Tus Pokémon' : 'Sus Pokémon'}</b><input type="search" id="cpkQ" placeholder="Buscar por nombre…" autocomplete="off" value="${esc(q)}"><div class="seg">${tabs.map(([k, l]) => `<button data-cpktab="${k}" aria-pressed="${!q && tab === k}">${l}</button>`).join('')}</div><button class="btn sm" data-cpkpaste="1">Pegar un set…</button><button class="btn sm primary" data-cpkclose="1">Listo</button></div>
+      <p class="note">Pulsa uno para ponerlo y otra vez para quitarlo. Con Intro se pone el primero.</p>
+      <div class="pkgrid">${pickCells()}</div></div>`;
+  }
+  function openPick(side) {
+    if (S.pick && S.pick.side === side) { S.pick = null; render(); return; }
+    const own = TEAMS.some(t => t.side === side && P.inReg(t, P.regView()));
+    S.pick = { side, tab: side === 'me' && own ? 'own' : 'all', q: '', pc: S.pick ? S.pick.pc : null };
+    render(); focusPick();
+    P.pcReg().then(L => { if (S.pick) { S.pick.pc = L || []; if (S.pick.tab === 'pc' || S.pick.q) refreshPick(); } }).catch(() => {});
+  }
+  function focusPick() { const i = q1('#cpkQ'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }
+  function refreshPick() { const g = q1('.cpkpanel .pkgrid'); if (g) { g.innerHTML = pickCells(); g.scrollTop = 0; } }
+  /** Pone o quita el de esa casilla. */
+  function togglePick(key) {
+    const side = S.pick.side, o = pickItems().find(x => x.key === key);
+    if (!o) return;
+    const on = pickOn(o);
+    if (on >= 0) { removeMon(side, on); return; }
+    const set = o.set ? { ...o.set, src: key.startsWith('pc:') ? 'pc' : 'equipo' } : side === 'foe' ? defaultFoeSet(o.species) : P.tourSet(TT, U, o.species) || P.usageSet(U, o.species) || P.blankMon(o.species);
+    addManual(side, { ...P.blankMon(set.species), ...P.clone(set), hp: 100, status: '', boosts: {} });
   }
   function strip(side) {
     const canAdd = !LIVE;
@@ -278,6 +332,20 @@ ${x.desc}` : head;
     return `<div class="strip ${side}"><span class="lbl">${side === 'me' ? 'Tus Pokémon' : 'Sus Pokémon'}${canAdd ? `<button class="cadd" data-add="${side}" title="Añadir un Pokémon a mano">+ Añadir</button>` : ''}</span><div class="chips">${S[side].map((m, i) => monChip(m, i, side)).join('')}${empty}</div></div>`;
   }
   const SRC = { dex: 'Macar Dex', exacto: 'exacto', uso: 'Smogon', torneo: 'de torneo', pegado: 'pegado', equipo: 'de tu equipo', manual: 'a mano', combate: 'combate', 'sin datos': 'sin datos', pc: 'Mi PC', hoja: 'hoja de equipo' };
+  /**
+   * Objetivos de un ataque de área: 0 = no es de área · 1 (daño entero) · 2 (×0,75). Lo que elijas (S.field.tg) manda;
+   * si no, en un combate se cuentan los que siguen en pie en el campo (y tu compañero, si también le da) y en estudio son 2.
+   */
+  function targetsOf(mv, attSide) {
+    const tg = P.areaOf(mv, S.field);
+    if (!tg) return 0;
+    if (S.field.tg) return S.field.tg;
+    if (!LIVE || !S.battleId) return 2;
+    const up = side => { const act = side === 'me' ? S.meActive : S.foeActive; return act.length ? act.filter(i => S[side][i] && !S[side][i].fainted && S[side][i].hp > 0).length : 2; };
+    const n = Math.max(1, up(attSide === 'me' ? 'foe' : 'me')) + (tg === 'allAdjacent' ? Math.max(0, up(attSide) - 1) : 0);
+    return n > 1 ? 2 : 1;
+  }
+  const dmg = (att, def, mv, side) => P.damage(att, def, mv, S.field, side, { single: targetsOf(mv, side) === 1 });
   /** Cómo sale el daño del movimiento marcado: las 16 tiradas, PS que le quedan y qué lo cambia. */
   function detail() {
     if (!S.det) return '';
@@ -285,7 +353,7 @@ ${x.desc}` : head;
     const defSide = attSide === 'me' ? 'foe' : 'me';
     const att = S[attSide][+ai], def = S[defSide][+di];
     if (!att || !def) return '';
-    const r = P.damage(att, def, mv, S.field, attSide);
+    const r = dmg(att, def, mv, attSide);
     if (!r || r.err || !r.rolls) return '';
     const rolls = r.rolls.slice().sort((a, b) => a - b);
     const hits = d => (d > 0 ? Math.ceil(r.cur / d) : '∞');
@@ -329,7 +397,7 @@ ${x.desc}` : head;
     const seen = att.seenMoves || [];
     return `<div class="sdmvs ${attSide}"><h4 class="c2who">${spr(att.species, 'sm')}<span class="nolang">${esc(P.baseSpecies(att.species))}</span>${def ? `<small>→ <span class="nolang">${esc(P.baseSpecies(def.species))}</span></small>` : ''}</h4>${att.moves.map(mv => {
       if (!mv) return '<span class="sdmv empty">—</span>';
-      const d = P.moveOf(mv), r = def ? P.damage(att, def, mv, S.field, attSide) : null;
+      const d = P.moveOf(mv), r = def ? dmg(att, def, mv, attSide) : null;
       const on = S.selMove && S.selMove[0] === attSide && S.selMove[1] === mv;
       const val = d && d.category === 'Status' ? '<small>estado</small>' : r && !r.err ? `${P.pct(r.pLo)} - ${P.pct(r.pHi)}%` : '';
       const tag = attSide === 'foe' && seen.length && !seen.includes(mv) ? '<em title="No lo ha usado todavía">?</em>' : '';
@@ -348,15 +416,17 @@ ${x.desc}` : head;
     }
     const att = cur(side), def = cur(side === 'me' ? 'foe' : 'me');
     if (!def) return '<div class="sdmain"><p class="note">Falta el otro Pokémon.</p></div>';
-    const r = P.damage(att, def, mv, S.field, side);
+    const r = dmg(att, def, mv, side);
     if (!r) return `<div class="sdmain"><p class="sddesc nolang">${esc(mv)}</p><p class="note">Movimiento de estado: no hace daño.</p></div>`;
     if (r.err) return `<div class="sdmain"><p class="note">No se puede calcular: ${esc(r.err)}</p></div>`;
+    const nt = targetsOf(mv, side);
+    const tgt = nt ? `<div class="ctgt" title="Un ataque de área hace un 25 % menos a cada uno si da a 2 o más; si solo queda uno, el daño entero"><span>Ataque de área, da a:</span><div class="seg">${[[2, '2 objetivos'], [1, '1 objetivo']].map(([k, l]) => `<button data-ctg="${k}" aria-pressed="${nt === k}">${l}</button>`).join('')}</div></div>` : '';
     const rolls = r.rolls.slice().sort((x, y) => x - y);
     S.det = [side, side === 'me' ? S.selMe : S.selFoe, side === 'me' ? S.selFoe : S.selMe, mv];
     S.lastDesc = r.desc || `${att.species} ${mv} vs ${def.species}`;
     S.lastPair = [att.species, def.species];
     S.lastAtt = side;
-    return `<div class="sdmain"><p class="sddesc nolang">${esc(S.lastDesc)}</p>
+    return `<div class="sdmain"><p class="sddesc nolang">${esc(S.lastDesc)}</p>${tgt}
       <div class="sdko"><b class="${P.koClass(r.ko)}">${esc(P.koEs(r.ko)) || 'Sin KO'}</b>${P.bar(r)}<span>${P.pct(r.pLo)} - ${P.pct(r.pHi)}% · ${r.lo}-${r.hi} de ${r.cur}/${r.max} PS</span></div>
       <p class="sdrolls"><span class="note">Posibles daños:</span> <span class="nolang">(${rolls.join(', ')})</span></p>
       <div class="row-btns"><button class="btn sm" data-sdroll="1">${S.showRolls ? 'Ocultar tiradas' : 'Cómo sale el daño'}</button><span class="note">Cálculo a Mi PC:</span><button class="btn sm" data-sdkeep="${side}" title="Lo guarda en Mi PC, en este Pokémon (si no está, lo guarda primero)"><span class="nolang">${esc(P.baseSpecies(att.species))}</span></button><button class="btn sm" data-sdkeep="${side === 'me' ? 'foe' : 'me'}" title="Lo guarda en Mi PC, en este Pokémon (si no está, lo guarda primero)"><span class="nolang">${esc(P.baseSpecies(def.species))}</span></button><span class="note sdkeepmsg">${esc(S.keepMsg || '')}</span></div>${S.showRolls ? detail() : ''}</div>`;
@@ -404,7 +474,7 @@ ${x.desc}` : head;
   }
   function arena() {
     const pickAct = (side, act, sel) => { const ids = act.length ? act.slice(0, 2) : [sel]; if (!ids.includes(sel)) ids[0] = sel; return ids.filter(i => S[side][i]).map(i => ({ m: S[side][i], i })); };
-    return arenaHTML({ me: pickAct('me', S.meActive, S.selMe), foe: pickAct('foe', S.foeActive, S.selFoe), sel: { me: S.selMe, foe: S.selFoe }, field: S.field, pick: true });
+    return arenaHTML({ me: pickAct('me', S.meActive, S.selMe), foe: pickAct('foe', S.foeActive, S.selFoe), sel: { me: S.selMe, foe: S.selFoe }, field: S.field, pick: true, out: !LIVE });
   }
 
   /** Tu Pokémon como está en tu equipo (el elegido o el de la sesión), para poder volver a él. */
@@ -470,13 +540,13 @@ ${x.desc}` : head;
     const teamOpt = (side, v) => `<option value="">${side === 'me' ? 'Tu equipo…' : 'Equipo rival…'}</option>${TEAMS.filter(t => t.side === side && (t.id === v || P.inReg(t, LIVE ? P.regCur() : P.regView()))).map(t => `<option value="${esc(t.id)}"${t.id === v ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}`;
     return `<div class="ctop"><span class="pill">ESTUDIO</span><span>Tus equipos, Mi PC y los rivales de tus partidas</span><span style="flex:1"></span><button class="btn sm" data-dex="1" title="Info Pokémon: busca por nombre o número">Pokédex</button></div>
       <div class="cmode"><span class="note">Tus Pokémon:</span><div class="seg">${[['team', 'Tu equipo'], ['free', 'Los que tú elijas']].map(([k, l]) => `<button data-cmode="${k}" aria-pressed="${(S.meMode || 'team') === k}" title="${k === 'team' ? 'Un equipo tuyo: por defecto, el de tu sesión' : 'Empieza vacío y añade con + los Pokémon que quieras: de Mi PC, de tus equipos o nuevos'}">${l}</button>`).join('')}</div>
-        ${S.meMode === 'free' ? `<span class="note">Añade los tuyos con + en «Tus Pokémon».</span>${S.manual.me.length ? '<button class="btn sm" data-cclear="me" title="Quitar todos tus Pokémon">Vaciar los tuyos</button>' : ''}` : ''}</div>
+        ${S.meMode === 'free' ? `<span class="note">Añade los tuyos con + en «Tus Pokémon».</span>` : ''}</div>
       ${buildBar()}
       <div class="cteams">${S.meMode === 'free' ? '' : `<select data-cteam="me" title="Tu equipo">${teamOpt('me', S.teamMe)}</select>${teamBar()}`}
         <select data-cteam="foe" title="Equipo del rival: sus sets mandan sobre los más usados">${teamOpt('foe', S.teamFoe)}</select>
         <button class="btn sm" data-cmatch="1" title="Los rivales de una partida tuya: su hoja de equipo (OTS) con el reparto más común">De una partida</button>
         <button class="btn sm" data-cpaste="1" title="Pegar o traer de Pokepaste un equipo rival">Pegar rival</button>
-        ${S.manual.foe.length || S.teamFoe ? '<button class="btn sm" data-cclear="foe" title="Quitar a todos los rivales">Vaciar rivales</button>' : ''}${LIVE ? '' : P.regSel()}</div>
+        ${LIVE ? '' : P.regSel()}</div>
       ${srcSeg}`;
   }
 
@@ -500,7 +570,10 @@ ${x.desc}` : head;
     const el = root();
     if (!el) return;
     P.datalists();
+    const g = q1('.cpkpanel .pkgrid'), top = g ? g.scrollTop : 0, f = document.activeElement && document.activeElement.id === 'cpkQ';
     keepScroll(el, () => paintInto(el));
+    const g2 = q1('.cpkpanel .pkgrid');
+    if (g2) { g2.scrollTop = top; if (f) focusPick(); }
   }
   function paintInto(el) {
     const back = S.tab === 'dmg' ? '' : '<button class="btn sm" data-ctab="dmg" title="Volver a la pestaña Daño">← Daño</button>';
@@ -535,26 +608,30 @@ ${x.desc}` : head;
 
   /* ---------- editar / añadir ---------- */
   function addManual(side, m) {
-    if (side === 'foe' || side === 'me') {
-      const base = toID(P.baseSpecies(m.species));
-      const k = man(side).findIndex(x => toID(P.baseSpecies(x.species)) === base);
-      if (k >= 0) man(side).splice(k, 1);
-    }
-    man(side).push(P.clone(m));
+    const base = baseId(m.species), acts = side === 'me' ? 'meActive' : 'foeActive', sel = side === 'me' ? 'selMe' : 'selFoe';
+    // Los que están en el campo se recuerdan por especie: al poner uno, los números de la fila pueden moverse.
+    const had = S[acts].map(i => S[side][i]).filter(Boolean).map(x => baseId(x.species)), was = S[side][S[sel]] && baseId(S[side][S[sel]].species);
+    const L = man(side), k = L.findIndex(x => baseId(x.species) === base);
+    if (k >= 0) L.splice(k, 1);
+    for (const sp of Object.keys(S.edits[side])) if (baseId(sp) === base) delete S.edits[side][sp];
+    // Si ya está en el equipo elegido: el mismo set vuelve a su sitio; con otro set, el nuevo lo sustituye.
+    const t = LIVE ? null : teamById(side === 'me' ? (freeMe() ? '' : S.teamMe) : S.teamFoe);
+    const own = t && P.parseTeam(t.text).sets.find(x => baseId(x.species) === base);
+    if (!LIVE) S.hide[side] = S.hide[side].filter(x => baseId(x) !== base);
+    if (!own || !sameSet(own, m)) { if (own) S.hide[side].push(own.species); L.push(P.clone(m)); }
+    S[acts] = [];
     applyManual();
-    const i = S[side].findIndex(x => x.species === m.species);
-    if (side === 'me') S.selMe = Math.max(0, i); else S.selFoe = Math.max(0, i);
-    persist(); lastHash = ''; render();
+    const at = b => S[side].findIndex(x => baseId(x.species) === b);
+    S[acts] = had.map(at).filter(i => i >= 0);
+    S[sel] = Math.max(0, at(was));
+    lastHash = '';
+    toArena(side, Math.max(0, at(base)));
   }
-  function edit(side, idx, isNew) {
-    if (LIVE && isNew) return;
-    if (isNew) {
-      P.pickMon({ side, title: side === 'me' ? 'Elegir tu Pokémon' : 'Elegir rival', onPick: m => {
-        m.src = ['pc', 'torneo', 'uso', 'dex'].includes(m.src) ? m.src : 'manual';
-        addManual(side, m);
-      } });
-      return;
-    }
+  /** Pegar o escribir un set a mano y ponerlo. */
+  function pasteNew(side) {
+    P.openEditor({ set: P.blankMon(''), side, title: side === 'me' ? 'Elegir tu Pokémon' : 'Elegir rival', live: true, onSave: m => addManual(side, { ...m, src: 'manual' }) });
+  }
+  function edit(side, idx) {
     const was = S[side][idx];
     if (!was) return;
     P.openEditor({
@@ -697,8 +774,22 @@ ${x.desc}` : head;
       // × en un Pokémon de las filas: se quita (luego puedes añadir otro con +).
       const x = e.target.closest('[data-cx]');
       if (x) { e.stopPropagation(); const [side, i] = x.dataset.cx.split(':'); removeMon(side, +i); return; }
+      // × en la arena: sale del campo, pero sigue en la fila.
+      const o = e.target.closest('[data-cout]');
+      if (o) {
+        e.stopPropagation();
+        const [side, i] = o.dataset.cout.split(':'), key = side === 'me' ? 'meActive' : 'foeActive', sel = side === 'me' ? 'selMe' : 'selFoe';
+        S[key] = S[key].filter(k => k !== +i);
+        if (S[sel] === +i && S[key].length) S[sel] = S[key][0];
+        autoWeather(); persist(); render(); return;
+      }
       const t = e.target.closest('button');
       if (!t) return;
+      if (t.dataset.cpk) { togglePick(t.dataset.cpk); focusPick(); return; }
+      if (t.dataset.cpktab) { S.pick.tab = t.dataset.cpktab; S.pick.q = ''; render(); refreshPick(); focusPick(); return; }
+      if (t.dataset.cpkclose) { S.pick = null; render(); return; }
+      if (t.dataset.cpkpaste) { pasteNew(S.pick.side); return; }
+      if (t.dataset.ctg) { S.field.tg = +t.dataset.ctg; persist(); render(); return; }
       if (t.dataset.info) { P.openInfo(t.dataset.info); return; }
       if (t.dataset.dex) { P.openInfo((S.foe[S.selFoe] || S.me[S.selMe] || {}).species || 'Garchomp'); return; }
       if (t.dataset.cwide) { if (window.CalcDrawer) CalcDrawer.toggleWide(); render(); return; }
@@ -711,7 +802,7 @@ ${x.desc}` : head;
       if (t.dataset.cbo) { const [side, k, d] = t.dataset.cbo.split(':'); const m = cur(side); if (m) { applyEdit(side, 'boost', Math.max(-6, Math.min(6, ((m.boosts || {})[k] || 0) + (+d))), k); render(); } return; }
       if (t.dataset.cmatch) { fromMatch(); return; }
       if (t.dataset.cpaste) { quickRival(); return; }
-      if (t.dataset.cclear === 'me') { S.hide.me = []; S.manual.me = []; S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); return; }
+      if (t.dataset.cclear === 'me') { const tm = freeMe() ? null : teamById(S.teamMe); S.hide.me = tm ? P.parseTeam(tm.text).sets.map(m => m.species) : []; man('me').length = 0; S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); return; }
       if (t.dataset.cclear) { S.hide.foe = []; S.teamFoe = ''; S.manual.foe = []; S.edits.foe = {}; S.foeActive = []; persist(); lastHash = ''; tick(true); return; }
       if (t.dataset.csavego) {
         // Guardar el equipo que estás montando: la primera vez, como equipo nuevo; luego, sus cambios en ese mismo.
@@ -760,7 +851,7 @@ ${x.desc}` : head;
         if (S.meMode === 'team' && !S.teamMe && typeof SET !== 'undefined' && SET.teamId) S.teamMe = SET.teamId;
         S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); return;
       }
-      if (t.dataset.medit) { const [side, i] = t.dataset.medit.split(':'); if (+i >= 0) edit(side, +i, false); return; }
+      if (t.dataset.medit) { const [side, i] = t.dataset.medit.split(':'); if (+i >= 0) edit(side, +i); return; }
       if (t.dataset.cmv) { const [side, i] = t.dataset.cmv.split(':'); S.mvPick = S.mvPick && S.mvPick[0] === side && S.mvPick[1] === +i ? null : [side, +i]; S.mvQ = ''; render(); setTimeout(() => { const q = q1('#mvQ'); if (q) q.focus(); }, 30); return; }
       if (t.dataset.mvclose) { S.mvPick = null; render(); return; }
       if (t.dataset.citem) { S.itPick = S.itPick === t.dataset.citem ? null : t.dataset.citem; S.itQ = ''; render(); setTimeout(() => { const q = q1('#itQ'); if (q) q.focus(); }, 30); return; }
@@ -785,15 +876,25 @@ ${x.desc}` : head;
       if (t.dataset.tuse) { Multi.click(t, api_state()); S.tab = 'multi'; persist(); render(); return; }
       if (t.dataset.strip) { const [side, i] = t.dataset.strip.split(':'); toArena(side, +i); return; }
       if (t.dataset.pick) { const [side, i] = t.dataset.pick.split(':'); if (side === 'me') S.selMe = +i; else S.selFoe = +i; render(); }
-      else if (t.dataset.add) edit(t.dataset.add, -1, true);
-      else if (t.dataset.edit) edit(t.dataset.edit, t.dataset.edit === 'me' ? S.selMe : S.selFoe, false);
+      else if (t.dataset.add) { if (!LIVE) openPick(t.dataset.add); }
+      else if (t.dataset.edit) edit(t.dataset.edit, t.dataset.edit === 'me' ? S.selMe : S.selFoe);
       else if (t.dataset.ctab) { S.tab = t.dataset.ctab; persist(); render(); const b = q1('.ctabbar'); if (b && b.getBoundingClientRect().top < 0) b.scrollIntoView({ block: 'start' }); }
       else if (t.dataset.csrc) { S.setSrc = t.dataset.csrc; persist(); lastHash = ''; tick(true); }
       else if (Multi.click(t, api_state())) render();
     });
     el.addEventListener('click', e => { const c = e.target.closest('[data-det]'); if (c) { S.det = c.dataset.det.split('|'); render(); setTimeout(() => { const d = q1('.ddet'); if (d) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30); } });
+    el.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.target.id !== 'cpkQ' || !S.pick) return;
+      e.preventDefault();
+      const o = S.pick.q && pickItems()[0];
+      if (!o) return;
+      S.pick.q = '';
+      if (pickOn(o) < 0) togglePick(o.key); else render();
+      focusPick();
+    });
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && /^cPcName-/.test(e.target.id || '')) { e.preventDefault(); toPC(e.target.id.split('-')[1]); } });
     el.addEventListener('input', e => {
+      if (e.target.id === 'cpkQ' && S.pick) { S.pick.q = e.target.value.trim(); refreshPick(); return; }
       if (e.target.id === 'cTeamName') { S.buildName = e.target.value; return; }
       if (e.target.id === 'itQ' && S.itPick) {
         S.itQ = e.target.value;
