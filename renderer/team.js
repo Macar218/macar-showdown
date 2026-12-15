@@ -106,7 +106,7 @@ const Team = (() => {
     const it = m.item && P.itemInfo(m.item);
     return `<div class="tbinfo"><h3>Objeto, habilidad y movimientos</h3>
       <label class="field">Objeto<span class="itfield">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<input list="dlItems" id="tbIt" value="${esc(m.item)}" autocomplete="off" placeholder="Sin objeto"><button class="btn sm" id="tbItPick">${T.itOpen ? 'Cerrar' : 'Elegir'}</button></span></label>
-      <label class="field">Habilidad<select id="tbAb">${[...new Set([m.ability, ...P.abilitiesOf(m.species)].filter(Boolean))].map(a => `<option${a === m.ability ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+      <label class="field">Habilidad<select id="tbAb">${[...new Set([m.ability, ...P.abilitiesOf(m.species)].filter(Boolean))].map(a => `<option${a === m.ability ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></label>${abTxt(m, P.megaAbility(m))}
       <div class="field">Movimientos <span class="note">· pulsa uno para cambiarlo</span><div class="tbmoves">${m.moves.map((x, i) => { const d = x && P.moveOf(x); const info = x && P.moveInfo(x); return `<button class="tbmv tbmvd${T.mvOpen === i ? ' on' : ''}${d ? ` t-${esc(d.type)}` : ''}" data-tmvpick="${i}">${x ? `<span class="tbmvt"><b class="nolang">${d ? P.catIcon(d.category) : ''}${esc(x)}</b><small>${d && d.basePower ? d.basePower : ''}${info && info.a ? ` · ${info.a}%` : ''}</small></span>${info ? `<span class="tbmvx nolang">${esc(info.desc)}</span>` : ''}` : `<span>Movimiento ${i + 1}</span>`}</button>`; }).join('')}</div></div></div>`;
   }
   /**
@@ -117,15 +117,34 @@ const Team = (() => {
   const srcUrl = v => (String(v || '').match(/https:\/\/[^\s<>"]+/i) || [''])[0];
   /** Qué hace su habilidad (y la de la Mega), en el idioma de la app. */
   const abTxt = (m, mega) => { const L = [...new Set([m.ability, mega].filter(Boolean))].map(a => [a, P.abilityDesc(a)]).filter(x => x[1]); return L.map(([a, d]) => `<span class="tbovad nolang">${L.length > 1 ? `<b>${esc(a)}:</b> ` : ''}${esc(d)}</span>`).join(''); };
+  const isEn = () => typeof I18N !== 'undefined' && I18N.lang === 'en';
+  /** Lo que sale al pasar el ratón en el Resumen: nombre y, debajo, qué hace. */
+  const tip = (name, desc) => (name ? ` data-tip="${esc(desc ? `${name}\n${desc}` : name)}"` : '');
+  /** La ficha flotante de [data-tip]: sale al momento, dentro de la ventana, y se va al salir, pulsar o mover la página. */
+  function tipBox(el) {
+    let b = document.querySelector('#msTip');
+    if (!el) { if (b) b.classList.remove('on'); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'msTip'; b.className = 'nolang'; b.setAttribute('role', 'tooltip'); document.body.append(b); }
+    const [h, ...t] = el.dataset.tip.split('\n');
+    b.innerHTML = `<b>${esc(h)}</b>${t.length ? `<span>${esc(t.join(' '))}</span>` : ''}`;
+    b.classList.add('on');
+    const r = el.getBoundingClientRect(), w = b.offsetWidth, hh = b.offsetHeight;
+    b.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+    b.style.top = `${r.bottom + 6 + hh > innerHeight - 8 ? Math.max(8, r.top - hh - 6) : r.bottom + 6}px`;
+  }
+  document.addEventListener('pointerover', e => tipBox(e.target.closest ? e.target.closest('[data-tip]') : null));
+  document.addEventListener('pointerdown', () => tipBox(null), true);
+  document.addEventListener('scroll', () => tipBox(null), true);
+  document.documentElement.addEventListener('pointerleave', () => tipBox(null));
   function overview(S, team) {
     const card = (m, i) => {
       const it = m.item && P.itemInfo(m.item), note = P.monNote(team, m.species), nat = P.NAT[m.nature], mega = P.megaAbility(m);
-      return `<button class="tbovc" data-tslot="${i}" title="${typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'Edit' : 'Editar'} ${esc(m.species)}"><span class="tbovh">${spr(m.species)}<span><b class="nolang">${esc(m.nick && m.nick !== m.species ? m.nick : m.species)}</b><span class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</span></span></span>
-        <span class="tbovk nolang">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<b>${esc(m.item || '—')}</b></span>
-        <span class="tbovab nolang">${esc(m.ability || '—')}${mega && mega !== m.ability ? `<i>→</i>${esc(mega)}` : ''}</span>${abTxt(m, mega)}
+      return `<button class="tbovc" data-tslot="${i}" ><span class="tbovh">${spr(m.species)}<span><b class="nolang">${esc(m.nick && m.nick !== m.species ? m.nick : m.species)}</b><span class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</span></span></span>
+        <span class="tbovk nolang"${tip(m.item, it && (isEn() ? it.d : it.dEs || it.d))}>${it && it.img ? `<img src="${it.img}" alt="">` : ''}<b>${esc(m.item || '—')}</b></span>
+        <span class="tbovab nolang"><span${tip(m.ability, P.abilityDesc(m.ability))}>${esc(m.ability || '—')}</span>${mega && mega !== m.ability ? `<i>→</i><span${tip(mega, P.abilityDesc(mega))}>${esc(mega)}</span>` : ''}</span>
         <span class="tbovna"><b class="nolang">${esc(m.nature || '—')}</b>${nat && nat.plus && nat.plus !== nat.minus ? `<em class="up">▲ <span>${P.SL[nat.plus]}</span></em><em class="dn">▼ <span>${P.SL[nat.minus]}</span></em>` : '<em>neutra</em>'}</span>
         <span class="tbovsp">${P.STATS.map((k, j) => { const v = m.sp[j] || 0, n = P.natMult(m.nature, k); return `<span class="${n > 1 ? 'up' : n < 1 ? 'dn' : ''}${v ? '' : ' z'}"><small>${P.SL[k]}</small><b>${v || '–'}</b></span>`; }).join('')}</span>
-        <span class="tbovm">${m.moves.filter(Boolean).map(x => { const d = P.moveOf(x); return `<span class="tbovmv${d ? ` t-${esc(d.type)}` : ''}${d && d.category === 'Status' ? ' st' : ''}" title="${esc(x)}">${d ? P.catIcon(d.category) : ''}<span class="nolang">${esc(x)}</span></span>`; }).join('')}</span>
+        <span class="tbovm">${m.moves.filter(Boolean).map(x => { const d = P.moveOf(x); return `<span class="tbovmv${d ? ` t-${esc(d.type)}` : ''}${d && d.category === 'Status' ? ' st' : ''}" data-tip="${esc(P.moveTip(x))}">${d ? P.catIcon(d.category) : ''}<span class="nolang">${esc(x)}</span></span>`; }).join('')}</span>
         ${note ? `<span class="tbovn nolang">📝 ${esc(note).split('\n').join('<br>')}</span>` : ''}</button>`;
     };
     return `<div class="tbed tbov"><div class="tbovg">${S.map(card).join('')}</div>

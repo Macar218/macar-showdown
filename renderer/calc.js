@@ -46,14 +46,7 @@ function makeCalc(cfg) {
   const { toID, STATS, SL, WEATHERS, TERRAINS, SIDE_FX } = P;
   const { hpCls, arenaHTML } = CalcParts;
   /** Lo que hace un movimiento (al pasar el ratón): tipo, categoría, potencia, precisión, prioridad y su descripción de la Macar Dex. */
-  function mvTip(mv) {
-    const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
-    const d = P.moveOf(mv) || {}, x = P.moveInfo(mv), cat = en ? d.category || '' : { Physical: 'Físico', Special: 'Especial', Status: 'Estado' }[d.category] || '';
-    const acc = d.accuracy === true || d.accuracy == null ? '' : `${d.accuracy}%`;
-    const head = [mv, d.type, cat, d.basePower ? `${d.basePower} BP` : '', acc, d.priority ? `${en ? 'priority' : 'prioridad'} ${d.priority > 0 ? '+' : ''}${d.priority}` : ''].filter(Boolean).join(' · ');
-    return x && x.desc ? `${head}
-${x.desc}` : head;
-  }
+  const mvTip = mv => P.moveTip(mv);
   const LIVE = !!cfg.live;
   const root = () => cfg.root;
   const q1 = sel => cfg.root.querySelector(sel);

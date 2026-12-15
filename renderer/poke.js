@@ -1144,6 +1144,15 @@ const P = (() => {
     const es = lang() === 'es' && DEXD.es && DEXD.es.md ? DEXD.es.md[d.n] : null;
     return { ...d, desc: es || d.d };
   }
+  /** Un movimiento en dos líneas: tipo, categoría, potencia, precisión y prioridad, y lo que hace. */
+  function moveTip(mv) {
+    const en = typeof I18N !== 'undefined' && I18N.lang === 'en';
+    const d = moveOf(mv) || {}, x = moveInfo(mv), cat = en ? d.category || '' : { Physical: 'Físico', Special: 'Especial', Status: 'Estado' }[d.category] || '';
+    const acc = d.accuracy === true || d.accuracy == null ? '' : `${d.accuracy}%`;
+    const head = [mv, d.type, cat, d.basePower ? `${d.basePower} BP` : '', acc, d.priority ? `${en ? 'priority' : 'prioridad'} ${d.priority > 0 ? '+' : ''}${d.priority}` : ''].filter(Boolean).join(' · ');
+    return x && x.desc ? `${head}
+${x.desc}` : head;
+  }
   /** Qué hace una habilidad (Macar Dex; en español si la app está en español). */
   function abilityDesc(name) {
     if (!DEXD || !name) return '';
@@ -1386,7 +1395,7 @@ const P = (() => {
   return {
     megaAbility, openInfo, itemInfo, calcRole, myCalcs, calcsVs, calcSide, calcHas, calcSets, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
-    NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, setNature, usageSrc, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
+    NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, setNature, usageSrc, moveTip, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
     blankSide, blankField, mkPoke, mkField, damage, areaOf, speed, autoField, megaOf,
     pct, koClass, koEs, bar, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sharedCalcs, calcWhere, sheetCard, statBlock, spLine,
