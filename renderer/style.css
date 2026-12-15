@@ -3131,3 +3131,10 @@ body.navmini .side .brandtx{align-items:center}
 .edused{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(56,212,255,.05)}.edused>.flabel{margin-top:0!important}
 #msTip{position:fixed;z-index:200;display:none;flex-direction:column;gap:3px;max-width:min(320px,calc(100vw - 16px));padding:8px 10px;border:1px solid var(--accent);border-radius:10px;background:#081639;color:var(--ink);font-size:12.5px;line-height:1.4;box-shadow:0 8px 22px rgba(2,8,30,.55);pointer-events:none}#msTip.on{display:flex}#msTip span{color:var(--muted)}
 #appZoom{position:fixed;z-index:210;top:14px;left:50%;transform:translateX(-50%);display:none;padding:6px 16px;border:1px solid var(--accent);border-radius:999px;background:#081639;color:var(--ink);font-weight:700;pointer-events:none}#appZoom.on{display:block}
+.uslist{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.usrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.usrow.on{border-color:var(--accent);background:rgba(56,212,255,.08)}
+.usname{font-weight:700;min-width:0;overflow-wrap:anywhere}.usnum{flex:1 1 170px;color:var(--muted);font-size:12.5px}
+.usnow{padding:1px 8px;border:1px solid var(--good);border-radius:999px;color:var(--good);font-size:11px;font-weight:600}
+.usrow .btn[data-usact]{min-width:112px;justify-content:center}.usrow .btn[disabled]{opacity:1;cursor:default}.usdel{flex:none;width:30px;padding-left:0;padding-right:0;justify-content:center}
+.usadd{display:flex;flex-wrap:wrap;gap:8px}.usadd input{flex:1 1 180px;min-width:0}.usmsg{min-height:20px;margin-top:6px}

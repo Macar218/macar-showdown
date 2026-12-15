@@ -109,9 +109,9 @@ class Store {
     return true;
   }
 
-  /** Mis nombres: los de ajustes (separados por comas) y el del cliente en el momento de la partida. */
+  /** Mis nombres: el del cliente en el momento de la partida (ese manda) y los de ajustes (separados por comas). */
   myNames(match) {
-    return this.settings().showdownName.split(',').map(x => x.trim()).filter(Boolean).concat(match && match.clientName ? [match.clientName] : []);
+    return (match && match.clientName ? [match.clientName] : []).concat(this.settings().showdownName.split(',').map(x => x.trim()).filter(Boolean));
   }
 
   /** Guarda una partida y apunta su fecha de modificación (para no releerla al volver a la ventana). */

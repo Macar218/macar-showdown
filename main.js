@@ -301,7 +301,8 @@ function registerIpc() {
   ipcMain.handle('ms:settings', () => { const s = store.settings(); return { ...s, reg: regOf(s), regs: REGS, dataDir: store.dir, version: app.getVersion() }; });
   ipcMain.handle('ms:setSettings', (_e, patch) => {
     const clean = {};
-    if (patch && typeof patch.showdownName === 'string') clean.showdownName = patch.showdownName.slice(0, 200);
+    if (patch && typeof patch.showdownName === 'string') clean.showdownName = patch.showdownName.slice(0, 1000);
+    if (patch && typeof patch.userActive === 'string') clean.userActive = patch.userActive.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40);
     if (patch && typeof patch.teamId === 'string') clean.teamId = patch.teamId.slice(0, 60);
     if (patch && typeof patch.autoReplay === 'boolean') clean.autoReplay = patch.autoReplay;
     if (patch && typeof patch.sessionId === 'string') clean.sessionId = patch.sessionId.slice(0, 60);

@@ -161,7 +161,8 @@ function parseLog(log, opts = {}) {
   // Quién soy: por el nombre que me pasen (usuario de Showdown de los ajustes o el del cliente).
   let me = null;
   const names = [].concat(opts.me || []).map(toID).filter(Boolean);
-  for (const sd of ['p1', 'p2']) if (names.includes(toID(S[sd].name))) me = sd;
+  // Si los dos jugadores están en la lista, el primero de ella (el conectado al jugar).
+  for (const n of names) { me = ['p1', 'p2'].find(sd => toID(S[sd].name) === n) || null; if (me) break; }
   const opp = me ? (me === 'p1' ? 'p2' : 'p1') : null;
   let result = null;
   if (me) result = tie ? 'tie' : winner ? (toID(winner) === toID(S[me].name) ? 'win' : 'loss') : null;

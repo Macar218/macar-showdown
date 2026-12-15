@@ -86,6 +86,8 @@ t('estadísticas', () => {
   assert.strictEqual(Stats.filter([s, sN], { reg: 'gen9championsvgc2026regmc' }).length, 1);
   assert.strictEqual(Stats.filter([s, sN], { reg: 'gen9championsvgc2027regma' })[0].id, 'n');
   assert.strictEqual(Stats.filter([s, sN], { reg: 'all' }).length, 2);
+  // Si los dos jugadores son usuarios tuyos, manda el primero de la lista (el conectado al jugar).
+  { const o = s.me === 'p1' ? 'p2' : 'p1', on = s[o].name; assert.strictEqual(parseLog(LOG, { me: [on, 'Macar Test'] }).me, o); assert.strictEqual(parseLog(LOG, { me: ['Macar Test', on] }).me, s.me); assert.strictEqual(parseLog(LOG, { me: ['nadie'] }).me, null); }
   // Usuario de Showdown (0.36.5): sin mayúsculas ni espacios, como Showdown; «all» = todos.
   const sU = { ...s, id: 'u', [s.me]: { ...s[s.me], name: 'Otro Nombre' } };
   assert.strictEqual(Stats.userOf(s), 'macartest');

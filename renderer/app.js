@@ -196,16 +196,18 @@ function eloChart(pts) {
 }
 /* Qué equipo usaste en cada partida: el que elegiste a mano o, si no, el de tu Team Box que más se parece. */
 let TEAMS_ME = [], MATCH_TEAM = {}, SESS = [];
-let LADDER = null, LADDER_T = 0;
-/** Tu ELO y GXE del ladder (como mucho una vez cada 10 minutos). */
+let LADDER = null;
+const LADDERS = {}; // por usuario: { t, best }
+/** ELO y GXE del ladder del usuario que se mira (cada uno, como mucho una vez cada 10 minutos). */
 async function loadLadder() {
-  const name = (SET.showdownName || '').split(',')[0].trim();
-  if (!name || Date.now() - LADDER_T < 600000) return;
-  LADDER_T = Date.now();
+  const name = Users.nameOf(F.user), k = Stats.toID(name);
+  LADDER = (LADDERS[k] && LADDERS[k].best) || null;
+  if (!k || (LADDERS[k] && Date.now() - LADDERS[k].t < 600000)) return;
+  const c = LADDERS[k] = { t: Date.now(), best: LADDER };
   const r = await api.ladder(name).catch(() => null);
   if (!r || !r.ok || !r.ratings.length) return;
   const best = r.ratings.filter(x => !/bo3/.test(x.format)).sort((a, b) => (b.w + b.l) - (a.w + a.l))[0] || r.ratings[0];
-  LADDER = best;
+  c.best = best;
   if (VIEW === 'dash') Dash.render();
 }
 async function loadTeams() {
@@ -244,9 +246,12 @@ function sessionMatches() {
 }
 /** Usuario de Showdown por defecto en el Dashboard (0.36.5): con el que estás conectado si tiene partidas; si no, el de tu última partida. */
 function defaultUser() {
+  const a = SET && SET.userActive; // el que has puesto activo (renderer/users.js)
+  if (a === 'all' || (a && Users.list().some(u => u.id === a))) return a;
   const cnt = new Map();
   for (const s of M) { const u = s.me && Stats.userOf(s); if (u) cnt.set(u, (cnt.get(u) || 0) + 1); }
-  if (cnt.size < 2) return 'all';
+  if (cnt.size === 1) return [...cnt.keys()][0];
+  if (!cnt.size) { const L = Users.list(); return L.length ? L[0].id : 'all'; }
   const now = Stats.toID(window.SD_ME || '');
   if (now && cnt.has(now)) return now;
   const last = M.filter(s => s.me && Stats.userOf(s)).sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0))[0];
@@ -529,7 +534,7 @@ function importModal() {
   const box = $('#modalBox');
   box.onclick = box.onchange = box.oninput = null;
   box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>Importar replays de Showdown</h2>
-    ${SET.showdownName ? '' : '<div class="warnbox"><span>Primero pon tu usuario de Showdown para saber qué jugador eres en cada replay.</span><button class="btn" data-go="equipo">Ir a Equipo</button></div>'}
+    ${SET.showdownName ? '' : '<div class="warnbox"><span>Primero pon tu usuario de Showdown para saber qué jugador eres en cada replay.</span><button class="btn" data-usopen>Tus usuarios</button></div>'}
     <p class="note">Un enlace por línea. Para replays privados copia el enlace completo (incluye la contraseña al final).</p>
     <textarea id="riUrls" rows="6" placeholder="https://replay.pokemonshowdown.com/…"></textarea>
     <div class="row-btns"><button class="btn" id="riFiles">Elegir archivos .html…</button><span class="note" id="riMsg"></span><span style="flex:1"></span><button class="btn primary" id="riGo">Importar enlaces</button></div>`;
@@ -651,10 +656,7 @@ async function renderSettings() {
   const el = $('#v-ajustes');
   const [st, dd, ex] = await Promise.all([api.status(), api.dataDir(), api.extList()]);
   el.innerHTML = head('Aj<span>ustes</span>', `Macar Showdown ${esc(SET.version || '')}`) + `<div class="grid">
-    <div class="card"><h2>Tu usuario de Showdown</h2>
-      <p class="note" style="margin-bottom:10px">Sirve para saber qué jugador eres en cada partida. Si tienes varias cuentas, sepáralas con comas. El usuario con el que estés conectado en Showdown se detecta solo.</p>
-      <div style="display:flex;gap:8px"><input type="text" id="sName" style="flex:1" value="${esc(SET.showdownName || '')}" placeholder="Por ejemplo: toto110"><button class="btn primary" id="sSave">Guardar</button></div>
-      <p id="sMsg" class="okmsg" style="margin-top:8px"></p></div>
+    <div class="card"><h2>Tus usuarios de Showdown</h2><div data-usbox>${Users.html()}</div></div>
     <div class="card"><h2>Importar replays</h2>
       <p class="note" style="margin-bottom:10px">Archivos de replay descargados de Showdown (.html) o enlaces de replay.pokemonshowdown.com. Si una partida ya estaba, no se duplica.</p>
       <button class="btn primary" id="iFiles">Elegir archivos…</button>
@@ -744,7 +746,6 @@ async function renderSettings() {
   if ($('#dOne')) $('#dOne').onclick = () => setDir('onedrive');
   if ($('#dPick')) $('#dPick').onclick = () => setDir('pick');
   if ($('#dDef')) $('#dDef').onclick = () => setDir('default');
-  $('#sSave').onclick = async () => { SET = { ...SET, ...(await api.setSettings({ showdownName: $('#sName').value.trim() })) }; $('#sMsg').textContent = 'Guardado. Partidas actualizadas.'; M = await api.list(); };
   $('#iFiles').onclick = async () => {
     const r = await api.importFiles();
     const m = $('#iMsg');
