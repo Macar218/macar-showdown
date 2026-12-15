@@ -9,11 +9,12 @@ App de escritorio para Windows: juegas en Pokémon Showdown desde dentro y cada 
 
 Cada cambio en `main` también genera el instalador en **Actions** (artefacto `macar-showdown-instalador`).
 
-## Qué hace (versión 0.11)
+## Qué hace (versión 1.0)
 
 - **Dos calculadoras independientes**: la de **Jugar** sigue el combate (tus Pokémon con sus stats reales y la naturaleza de tu equipo; los del rival con su **hoja de equipo (OTS)**: objeto, habilidad, naturaleza y movimientos, y el reparto más común con esa naturaleza) y se vacía al acabar. La página **Calculadora** es para estudiar: tus equipos, Mi PC, el Teambuilder y los **rivales de tus partidas** («De una partida»). Arena con el rival arriba y tú abajo, cada lado en su franja; editar cada Pokémon también desde la Multicalc y «← Daño» para volver.
 - **Visor de replays**: sin hueco entre la partida y los turnos; **hoja de equipo** del rival a la vista (pestaña para ver la tuya); la transcripción se pone sola en el turno que ves; en las notas, la marca del turno en amarillo y lo tuyo en blanco.
 - **Jugar**: notas más grandes y «+ Nota del turno».
+- **1.0.0**: Nuevo: primera versión completa de Macar Showdown. Inicio con tu plan de temporada, Showdown con captura automática, Dashboard por usuario, Equipo (construir, matchups, estudiar, repartos y documento), Mi PC, Calculadora y Macar Dex, al día con la Reg M-D.
 - **0.36.12**: Arreglado: si Showdown se cierra de golpe (pantalla gris en Jugar), la app lo vuelve a abrir sola y lo dice con palabras claras abajo a la izquierda, en vez de un error en inglés. Nuevo: cada cierre de golpe queda apuntado con su motivo.
 - **0.36.11**: Nuevo: lista de tus usuarios de Showdown (en Ajustes y con el botón «Usuarios» del Dashboard), con las partidas y victorias de cada uno; pones uno activo, o todos, y el Dashboard se abre con él. Arreglado: el ELO y el GXE del Dashboard son los del usuario que estás mirando, no siempre los del primero.
 - **0.36.10**: Nuevo: Ctrl + y Ctrl − acercan y alejan toda la app, y Ctrl 0 la deja al 100 %; se recuerda. Con el cursor dentro de Showdown, cambian solo Showdown, como siempre. Cambiado: en pantalla grande, los puntos (SP) del Resumen del equipo salen juntos, sin estirarse.
