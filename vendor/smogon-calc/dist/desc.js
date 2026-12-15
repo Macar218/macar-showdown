@@ -784,6 +784,9 @@ function buildDescription(description, attacker, defender) {
     if (description.isSwordOfRuin) {
         output += 'Sword of Ruin ';
     }
+    if (description.attackerAbility !== 'Libero' && description.attackerAbility !== 'Protean') {
+        output = appendIfSet(output, getOverriddenTypes(attacker));
+    }
     output += description.attackerName + ' ';
     if (description.isHelpingHand) {
         output += 'Helping Hand ';
@@ -858,6 +861,7 @@ function buildDescription(description, attacker, defender) {
     if (description.defenderTera) {
         output += "Tera ".concat(description.defenderTera, " ");
     }
+    output = appendIfSet(output, getOverriddenTypes(defender));
     output += description.defenderName;
     if (description.weather && description.terrain) {
         output += ' in ' + description.weather + ' and ' + description.terrain + ' Terrain';
@@ -922,6 +926,17 @@ function serializeText(arr) {
         }
         return text + 'and ' + arr[arr.length - 1];
     }
+}
+function getOverriddenTypes(pokemon) {
+    var _a, _b;
+    var expect = (_b = (_a = pokemon.gen.species.get(pokemon.species.id)) === null || _a === void 0 ? void 0 : _a.types) === null || _b === void 0 ? void 0 : _b.filter(Boolean);
+    if (!expect)
+        return undefined;
+    var actual = pokemon.species.types.filter(Boolean);
+    if (expect.length !== actual.length || actual.some(function (t, i) { return t !== expect[i]; })) {
+        return "".concat(actual.join('/'), "-type");
+    }
+    return undefined;
 }
 function appendIfSet(str, toAppend) {
     return toAppend ? "".concat(str).concat(toAppend, " ") : str;

@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 
+const { datesOf } = require('./regs');
 const API = 'https://play.limitlesstcg.com/api';
 const FORMAT = 'M-D';
 const DAYS = 30, MIN_PLAYERS = 16, MAX_TOURS = 30, TOP = 8, REFRESH = 12 * 3600 * 1000;
@@ -28,7 +29,24 @@ async function pool(items, n, fn) {
   return out;
 }
 const pct = (n, tot) => Math.round((n / tot) * 1000) / 10;
-const top = (m, n, tot) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [k, pct(v, tot)]);
+/** Limitless escribe algunos nombres de dos formas («Flash Fire», «flash fire»): se suman en la más usada. */
+const merge = m => { const g = new Map(); for (const [k, v] of [...m.entries()].sort((a, b) => b[1] - a[1])) { const x = g.get(toID(k)); if (x) x[1] += v; else g.set(toID(k), [k, v]); } return new Map(g.values()); };
+const top = (m, n, tot) => [...merge(m).entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [k, pct(v, tot)]);
+
+/**
+ * ¿Es de esta regulación? Limitless no tiene etiqueta para la M-D: los organizadores ponen «CUSTOM» o dejan «M-C». Manda el
+ * nombre del torneo si dice una regulación; si no, la fecha, cuando se sabe cuándo empieza la regulación; si no, la etiqueta.
+ */
+function isReg(t, code, dates = datesOf(code)) {
+  const named = [...String(t.name || '').matchAll(/\bM[-/ ]?([A-Z])\b/gi)].map(x => `M-${x[1].toUpperCase()}`).filter(x => /^M-[A-F]$/.test(x));
+  if (named.length) return named.includes(code);
+  const d = String(t.date || '').slice(0, 10);
+  if (dates.from || dates.to) return (!dates.from || d >= dates.from) && (!dates.to || d <= dates.to) && (t.format === code || /^(|CUSTOM|M-[A-Z])$/.test(t.format || ''));
+  return t.format === code;
+}
+/** Solo Champions: la mayoría de equipos lleva una megapiedra (Escarlata y Púrpura no tienen). */
+const isStone = it => /ite( [XYZ])?$/i.test(String(it || '')) && !/^eviolite$/i.test(it);
+const isChampions = st => { const L = (st || []).filter(p => Array.isArray(p.decklist) && p.decklist.length); return L.length > 0 && L.filter(p => p.decklist.some(d => isStone(d.item))).length >= L.length / 2; };
 
 /** De las hojas de equipo a sets por Pokémon y equipos del top. */
 function summarize(tours) {
@@ -86,24 +104,30 @@ class Tournaments {
   async download() {
     const FORMAT = this.code();
     if (!FORMAT) throw new Error('Pon el código de Limitless de tu regulación en Ajustes');
-    const list = await getJSON(`${API}/tournaments?game=VGC&format=${encodeURIComponent(FORMAT)}&limit=150`);
-    const since = Date.now() - DAYS * 86400000;
-    const chosen = (Array.isArray(list) ? list : [])
-      .filter(t => t.format === FORMAT && (t.players || 0) >= MIN_PLAYERS && new Date(t.date).getTime() >= since && new Date(t.date).getTime() <= Date.now())
+    const since = Date.now() - DAYS * 86400000, list = [];
+    for (let page = 1; page <= 6; page++) {
+      const L = await getJSON(`${API}/tournaments?game=VGC&limit=100&page=${page}`);
+      if (!Array.isArray(L) || !L.length) break;
+      list.push(...L);
+      if (new Date(L[L.length - 1].date).getTime() < since) break;
+    }
+    const chosen = list
+      .filter(t => isReg(t, FORMAT) && (t.players || 0) >= MIN_PLAYERS && new Date(t.date).getTime() >= since && new Date(t.date).getTime() <= Date.now())
       .sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, MAX_TOURS);
     const full = await pool(chosen, 4, async t => ({ ...t, standings: await getJSON(`${API}/tournaments/${t.id}/standings`) }));
-    const s = summarize(full.filter(Boolean));
-    const out = { format: FORMAT, checked: Date.now(), tours: chosen.length, days: DAYS, ...s };
+    const good = full.filter(t => t && isChampions(t.standings));
+    const s = summarize(good);
+    const out = { format: FORMAT, v: 2, checked: Date.now(), tours: good.length, days: DAYS, ...s };
     fs.writeFileSync(this.file, JSON.stringify(out));
     this.mem = out;
     return out;
   }
   async get(force) {
-    const r = this.read(), c = r && r.format === this.code() ? r : null; // los de otra regulación no sirven
+    const r = this.read(), c = r && r.format === this.code() && r.v === 2 ? r : null; // los de otra regulación no sirven
     if (c && !force && Date.now() - (c.checked || 0) < REFRESH) return c;
     if (!this.pending) this.pending = this.download().finally(() => { this.pending = null; });
     try { return await this.pending; } catch (e) { if (c) return c; throw e; }
   }
 }
 
-module.exports = { Tournaments, summarize };
+module.exports = { Tournaments, summarize, isReg, isChampions };

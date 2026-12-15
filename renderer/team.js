@@ -115,12 +115,14 @@ const Team = (() => {
    */
   /** El primer enlace https de la fuente del equipo (team.src, 0.36.7). */
   const srcUrl = v => (String(v || '').match(/https:\/\/[^\s<>"]+/i) || [''])[0];
+  /** Qué hace su habilidad (y la de la Mega), en el idioma de la app. */
+  const abTxt = (m, mega) => { const L = [...new Set([m.ability, mega].filter(Boolean))].map(a => [a, P.abilityDesc(a)]).filter(x => x[1]); return L.map(([a, d]) => `<span class="tbovad nolang">${L.length > 1 ? `<b>${esc(a)}:</b> ` : ''}${esc(d)}</span>`).join(''); };
   function overview(S, team) {
     const card = (m, i) => {
       const it = m.item && P.itemInfo(m.item), note = P.monNote(team, m.species), nat = P.NAT[m.nature], mega = P.megaAbility(m);
       return `<button class="tbovc" data-tslot="${i}" title="${typeof I18N !== 'undefined' && I18N.lang === 'en' ? 'Edit' : 'Editar'} ${esc(m.species)}"><span class="tbovh">${spr(m.species)}<span><b class="nolang">${esc(m.nick && m.nick !== m.species ? m.nick : m.species)}</b><span class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</span></span></span>
         <span class="tbovk nolang">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<b>${esc(m.item || '—')}</b></span>
-        <span class="tbovab nolang">${esc(m.ability || '—')}${mega && mega !== m.ability ? `<i>→</i>${esc(mega)}` : ''}</span>
+        <span class="tbovab nolang">${esc(m.ability || '—')}${mega && mega !== m.ability ? `<i>→</i>${esc(mega)}` : ''}</span>${abTxt(m, mega)}
         <span class="tbovna"><b class="nolang">${esc(m.nature || '—')}</b>${nat && nat.plus && nat.plus !== nat.minus ? `<em class="up">▲ <span>${P.SL[nat.plus]}</span></em><em class="dn">▼ <span>${P.SL[nat.minus]}</span></em>` : '<em>neutra</em>'}</span>
         <span class="tbovsp">${P.STATS.map((k, j) => { const v = m.sp[j] || 0, n = P.natMult(m.nature, k); return `<span class="${n > 1 ? 'up' : n < 1 ? 'dn' : ''}${v ? '' : ' z'}"><small>${P.SL[k]}</small><b>${v || '–'}</b></span>`; }).join('')}</span>
         <span class="tbovm">${m.moves.filter(Boolean).map(x => { const d = P.moveOf(x); return `<span class="tbovmv${d ? ` t-${esc(d.type)}` : ''}${d && d.category === 'Status' ? ' st' : ''}" title="${esc(x)}">${d ? P.catIcon(d.category) : ''}<span class="nolang">${esc(x)}</span></span>`; }).join('')}</span>
@@ -252,17 +254,6 @@ const Team = (() => {
     const left = P.SP_TOTAL - spTotal(m), l = $('#tbLeft');
     if (l) { l.textContent = `Quedan ${left} de ${P.SP_TOTAL}`; l.className = `tbleft ${left < 0 ? 'over' : left === 0 ? 'full' : ''}`; }
   }
-  /** + / − de naturaleza, como en Showdown: pulsar el que ya está no cambia nada; si chocan, se intercambian. */
-  function setNature(m, plus, minus) {
-    const cur = natOf(m.nature), neutral = cur.plus === cur.minus;
-    let p = neutral ? null : cur.plus, n = neutral ? null : cur.minus;
-    if (plus) { if (p === plus) return; if (n === plus) n = p; p = plus; }
-    if (minus) { if (n === minus) return; if (p === minus) p = n; n = minus; }
-    if (!p) p = n === 'atk' ? 'spa' : 'atk';
-    if (!n) n = p === 'spa' ? 'atk' : 'spa';
-    const nat = p !== n ? P.NATURES.find(x => x.plus === p && x.minus === n) : null;
-    m.nature = nat ? nat.name : 'Hardy';
-  }
   /** El equipo en formato Showdown (0.35.7): se lee, se copia y se cambia a mano; «Guardar» lo pone en el equipo. */
   async function sdModal(id, after) {
     const team = await P.teamById(id || T.id);
@@ -373,7 +364,7 @@ const Team = (() => {
     else if (!m || !m.species) return;
     else if (t.id === 'tbSp0') { m.sp = [0, 0, 0, 0, 0, 0]; await saveSets(team, S); refresh(); }
     else if (d.tbspr != null) { const s = P.spreadChoices(T.U, m.species)[+d.tbspr]; if (!s) return; readEditor(m); m.nature = s.nature; m.sp = s.sp.slice(); await saveSets(team, S); refresh(); }
-    else if (d.natp || d.natm) { readEditor(m); setNature(m, d.natp, d.natm); await saveSets(team, S); refresh(); }
+    else if (d.natp || d.natm) { readEditor(m); P.setNature(m, d.natp, d.natm); await saveSets(team, S); refresh(); }
     else if (t.id === 'tbItPick') { readEditor(m); T.itOpen = !T.itOpen; T.itQ = ''; T.mvOpen = null; refresh(); }
     else if (d.spdec != null || d.spinc != null) {
       const i = +(d.spdec ?? d.spinc), step = (e.shiftKey ? 4 : 1) * (d.spdec != null ? -1 : 1);

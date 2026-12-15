@@ -148,6 +148,18 @@ t('sets más usados de Smogon (resumen)', () => {
   assert.strictEqual(c.Sneasler.abilities[0][1], 70);
 });
 
+t('torneos: cuáles son de la regulación', () => {
+  const { isReg, isChampions } = require('../src/tournaments');
+  const T = (name, date, format) => ({ name, date: `${date}T18:00:00Z`, format });
+  assert.ok(isReg(T('Copa #3', '2026-12-10', 'CUSTOM'), 'M-D'));
+  assert.ok(isReg(T('METAVGC | REG M-D | $10', '2026-12-05', 'M-C'), 'M-D'));
+  assert.ok(isReg(T('Grim Challenge', '2026-12-08', 'M-C'), 'M-D'));
+  assert.ok(!isReg(T('Last dance Reg M-C', '2026-12-08', 'M-C'), 'M-D'));
+  assert.ok(!isReg(T('Copa #2', '2026-11-28', 'CUSTOM'), 'M-D'));
+  assert.ok(isReg(T('Copa #2', '2026-11-28', 'M-C'), 'M-C') && !isReg(T('Copa #3', '2026-12-10', 'M-C'), 'M-C'));
+  assert.ok(isReg(T('Copa', '2027-04-01', 'M-E'), 'M-E') && !isReg(T('Copa', '2027-04-01', 'CUSTOM'), 'M-E'));
+  assert.ok(isChampions([{ decklist: [{ item: 'Charizardite Y' }] }]) && !isChampions([{ decklist: [{ item: 'Eviolite' }] }]));
+});
 t('torneos: sets y equipos del top', () => {
   const { summarize } = require('../src/tournaments');
   const mon = (id, item, nature, attacks) => ({ id, name: id, item, ability: 'X', nature, attacks });

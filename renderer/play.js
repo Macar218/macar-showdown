@@ -145,7 +145,7 @@ const Play = (() => {
   }
 
   /* ---------- rival conocido: si ya has jugado contra él, qué pasó ---------- */
-  const base = n => Stats.toID(String(n || '').split('-')[0]);
+  const base = n => Stats.toID(Stats.baseName(n || ''));
   const day = t => new Date(t).toLocaleDateString((typeof I18N !== 'undefined' && I18N.lang === 'en') ? 'en-GB' : 'es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const resTxt = r => (r === 'win' ? 'Victoria' : r === 'loss' ? 'Derrota' : 'Empate');
   function knownRival(c) {

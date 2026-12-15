@@ -101,31 +101,35 @@ function calculateDPP(gen, attacker, defender, move, field) {
         desc.attackerAbility = attacker.ability;
     }
     var isGhostRevealed = attacker.hasAbility('Scrappy') || field.defenderSide.isForesight;
-    var typeEffectivenessPrecedenceRules = [
-        'Normal',
-        'Fire',
-        'Water',
-        'Electric',
-        'Grass',
-        'Ice',
-        'Fighting',
-        'Poison',
-        'Ground',
-        'Flying',
-        'Psychic',
-        'Bug',
-        'Rock',
-        'Ghost',
-        'Dragon',
-        'Dark',
-        'Steel',
-    ];
+    function getTypePrecedence(type) {
+        if ((move.hasType('Ice') && type === 'Fire') ||
+            (move.hasType('Normal', 'Fighting', 'Ghost') && type === 'Ghost')) {
+            return 17;
+        }
+        return [
+            'Normal',
+            'Fire',
+            'Water',
+            'Electric',
+            'Grass',
+            'Ice',
+            'Fighting',
+            'Poison',
+            'Ground',
+            'Flying',
+            'Psychic',
+            'Bug',
+            'Rock',
+            'Ghost',
+            'Dragon',
+            'Dark',
+            'Steel',
+        ].indexOf(type);
+    }
     var firstDefenderType = defender.types[0];
     var secondDefenderType = defender.types[1];
     if (secondDefenderType && firstDefenderType !== secondDefenderType) {
-        var firstTypePrecedence = typeEffectivenessPrecedenceRules.indexOf(firstDefenderType);
-        var secondTypePrecedence = typeEffectivenessPrecedenceRules.indexOf(secondDefenderType);
-        if (firstTypePrecedence > secondTypePrecedence) {
+        if (getTypePrecedence(firstDefenderType) > getTypePrecedence(secondDefenderType)) {
             _a = __read([secondDefenderType, firstDefenderType], 2), firstDefenderType = _a[0], secondDefenderType = _a[1];
         }
     }

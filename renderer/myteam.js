@@ -433,6 +433,7 @@ const MyTeam = (() => {
       ${m ? `<div class="tsdmon">${spr(m.species)}<div><b class="nolang">${esc(nm(m))}</b><div class="tytags">${P.typesOf(m.species).map(P.typeBadge).join('')}</div>
           <div class="tsdinfo">${it && it.img ? `<img src="${it.img}" alt="">` : ''}<span class="nolang">${esc(m.item || '—')} · ${esc(m.ability || '—')}</span> · <span>${esc(P.natLabel(m.nature))}</span></div></div></div>
         ${it ? `<p class="note tsditem nolang">${esc(en ? it.d : it.dEs || it.d)}</p>` : ''}
+        ${[...new Set([m.ability, P.megaAbility(m)].filter(Boolean))].map(a => [a, P.abilityDesc(a)]).filter(x => x[1]).map(([a, d]) => `<p class="note tsditem nolang"><b>${esc(a)}:</b> ${esc(d)}</p>`).join('')}
         ${P.monNote(team, m.species) ? `<div class="tsdnote nolang">📝 ${esc(P.monNote(team, m.species)).split('\n').join('<br>')}</div>` : ''}
         ${P.statBlock(m)}
         <div class="mtmoves">${m.moves.map(x => P.moveTile(x)).join('')}</div>

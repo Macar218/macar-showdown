@@ -12,7 +12,7 @@ const vm = require('vm');
 
 const BASE = 'https://macar218.github.io/macar-dex/';
 const FILES = ['moves.js', 'sets.js', 'items.js', 'meta.js', 'es.js', 'data.js'];
-const DAY = 24 * 3600 * 1000;
+const DAY = 6 * 3600 * 1000; // la Dex cambia los lunes: se mira cada 6 horas para tenerlo el mismo día
 
 function readData(src) {
   const sandbox = { window: {} };

@@ -19,18 +19,24 @@ const CalcParts = (() => {
     const f = opts.field || {};
     const W = { Sun: '☀️', 'Harsh Sunshine': '☀️', Rain: '🌧️', 'Heavy Rain': '🌧️', Sand: '🌪️', Snow: '❄️' };
     const tags = [f.weather && `${W[f.weather] || ''} <em>${esc((WEATHERS.find(w => w[0] === f.weather) || [])[1] || f.weather)}</em>`, f.terrain && esc(`Campo ${(TERRAINS.find(t => t[0] === f.terrain) || [])[1] || f.terrain}`), f.tr && 'Trick Room', f.me && f.me.tw && 'Tailwind tuyo', f.foe && f.foe.tw && 'Tailwind rival'].filter(Boolean);
-    const mon = (x, side) => {
-      if (!x || !x.m) return opts.out ? `<button class="armon empty put" data-add="${side}" title="Poner otro Pokémon en el campo">+ Poner</button>` : '<div class="armon empty"><span class="arfig"></span></div>';
+    const mon = (x, side, k) => {
+      if (!x || !x.m) {
+        if (!opts.out) return '<div class="armon empty"><span class="arfig"></span></div>';
+        // Hueco: los que esperan en la fila, a un clic; y + para traer otro.
+        const first = k === opts[side].length;
+        if (k === 1 && !opts[side].length) return ''; // los dos huecos, en uno ancho
+        return `<div class="armon empty put${opts[side].length ? '' : ' wide'}">${first ? `<span class="arputl">Poner</span>${((opts.bench || {})[side] || []).map(b => `<button data-strip="${side}:${b.i}" title="${esc(b.m.species)}">${spr(b.m.species, 'xs')}</button>`).join('')}<button class="arputn" data-add="${side}" title="Poner y quitar Pokémon">+</button>` : ''}</div>`;
+      }
       const hp = Math.max(0, Math.min(100, x.hp != null ? x.hp : x.m.hp));
       const on = opts.sel && opts.sel[side] === x.i;
       return `<button class="armon ${side}${on ? ' on' : ''}${hp <= 0 ? ' ko' : ''}" ${opts.pick ? `data-pick="${side}:${x.i}"` : ''} title="${esc(x.m.species)}">
         <span class="arfig">${side === 'me' ? sprBack(x.m.species, 'arspr') : spr(x.m.species, 'arspr')}</span>
-        <span class="arinfo"><b class="nolang">${esc(x.m.species)}</b><span class="arhp"><i class="${hpCls(hp)}" style="width:${hp}%"></i></span><small>${Math.round(hp)}%</small></span>${opts.out && opts[side].length > 1 ? `<span class="mcx" data-cout="${side}:${x.i}" role="button" title="Retirarlo del campo (sigue en la fila)">×</span>` : ''}</button>`;
+        <span class="arinfo"><b class="nolang">${esc(x.m.species)}</b><span class="arhp"><i class="${hpCls(hp)}" style="width:${hp}%"></i></span><small>${Math.round(hp)}%</small></span>${opts.out ? `<span class="mcx" data-cout="${side}:${x.i}" role="button" title="Retirarlo del campo (sigue en la fila)">×</span>` : ''}</button>`;
     };
     return `<div class="arena${f.weather ? ` w-${toID(f.weather)}` : ''}${f.terrain ? ` t-${toID(f.terrain)}` : ''}${f.tr ? ' trroom' : ''}">
-      <div class="arrow foe"><span class="arlbl">Rival</span><div class="arpair">${[0, 1].map(k => mon(opts.foe[k], 'foe')).join('')}</div></div>
+      <div class="arrow foe"><span class="arlbl">Rival</span><div class="arpair">${[0, 1].map(k => mon(opts.foe[k], 'foe', k)).join('')}</div></div>
       <div class="armid">${tags.length ? tags.map(t => `<span>${t}</span>`).join('') : '<span class="arvs">VS</span>'}</div>
-      <div class="arrow me"><span class="arlbl">Tú</span><div class="arpair">${[0, 1].map(k => mon(opts.me[k], 'me')).join('')}</div></div></div>`;
+      <div class="arrow me"><span class="arlbl">Tú</span><div class="arpair">${[0, 1].map(k => mon(opts.me[k], 'me', k)).join('')}</div></div></div>`;
   }
   return { arenaHTML, hpCls };
 })();
@@ -56,6 +62,7 @@ ${x.desc}` : head;
   const S = {
     open: true, tab: 'dmg',
     me: [], foe: [], meActive: [], foeActive: [],
+    off: { me: false, foe: false },   // estudio: has vaciado tú el campo de ese lado (no se llena solo)
     selMe: 0, selFoe: 0,
     field: P.blankField(),
     teamMe: '', teamFoe: '',          // equipos del Team Box elegidos
@@ -233,8 +240,9 @@ ${x.desc}` : head;
     S.me = withEdits('me', fromTeam(freeMe() ? '' : S.teamMe, LIVE ? [] : man('me'), 'me').map(m => ({ ...m, src: m.src === 'pegado' ? 'equipo' : m.src })));
     // En Jugar, sin combate no hay rival: los del combate se van al terminar.
     S.foe = LIVE ? [] : withEdits('foe', fromTeam(S.teamFoe, S.manual.foe, 'foe').map(m => ({ ...m, src: m.src === 'pegado' ? 'equipo' : m.src })));
-    S.meActive = S.meActive && S.meActive.length && S.meActive.every(i => S.me[i]) ? S.meActive : S.me.slice(0, 2).map((_, i) => i);
-    S.foeActive = S.foeActive && S.foeActive.length && S.foeActive.every(i => S.foe[i]) ? S.foeActive : S.foe.slice(0, 2).map((_, i) => i);
+    const keep = (act, side) => S.off[side] && !LIVE && act && !act.length && S[side].length;
+    S.meActive = keep(S.meActive, 'me') ? [] : S.meActive && S.meActive.length && S.meActive.every(i => S.me[i]) ? S.meActive : S.me.slice(0, 2).map((_, i) => i);
+    S.foeActive = keep(S.foeActive, 'foe') ? [] : S.foeActive && S.foeActive.length && S.foeActive.every(i => S.foe[i]) ? S.foeActive : S.foe.slice(0, 2).map((_, i) => i);
     autoWeather();
     if (!S.me[S.selMe]) S.selMe = 0;
     if (!S.foe[S.selFoe]) S.selFoe = 0;
@@ -263,7 +271,7 @@ ${x.desc}` : head;
   /* ---------- pintar ---------- */
   function monChip(m, i, side) {
     const act = (side === 'me' ? S.meActive : S.foeActive).includes(i);
-    const sel = (side === 'me' ? S.selMe : S.selFoe) === i;
+    const sel = !S.off[side] && (side === 'me' ? S.selMe : S.selFoe) === i;
     const hp = Math.max(0, Math.min(100, m.hp));
     if (!LIVE) return `<button class="mspr${sel ? ' sel' : ''}${act ? ' act' : ''}" data-strip="${side}:${i}" title="${esc(m.species)}${act ? ' · en el campo' : ' · pulsa para sacarlo al campo'}">${spr(m.species, 'sm')}<span class="mcx" data-cx="${side}:${i}" role="button" title="Quitarlo (luego añade otro con +)">×</span></button>`;
     return `<button class="mchip${sel ? ' sel' : ''}${act ? ' act' : ''}${m.fainted ? ' fnt' : ''}" data-pick="${side}:${i}" title="${esc(m.species)}${act ? ' · en el campo' : ''}${S.battleId ? '' : ' · clic derecho: sacarlo al campo o retirarlo'}">${spr(m.species, 'sm')}<span class="mcn nolang">${esc(P.baseSpecies(m.species))}</span><i class="hpbar"><i style="width:${hp}%" class="${hpCls(m.hp)}"></i></i><small class="mchp">${m.fainted ? 'KO' : `${Math.round(hp)}%`}</small>${act ? '<em class="mcact" title="En el campo">●</em>' : ''}${LIVE ? '' : `<span class="mcx" data-cx="${side}:${i}" role="button" title="Quitarlo (luego añade otro con +)">×</span>`}</button>`;
@@ -364,7 +372,7 @@ ${x.desc}` : head;
       <p class="note">${rolls.filter(d => d >= r.cur).length} de 16 tiradas lo dejan KO de un golpe${S.field.crit ? ' (con golpe crítico)' : ''}.</p></div>`;
   }
   function speedLine() {
-    const a = S.me[S.selMe], b = S.foe[S.selFoe];
+    const a = cur('me'), b = cur('foe');
     if (!a || !b) return '';
     const sa = P.speed(a, S.field, 'me'), sb = P.speed(b, S.field, 'foe');
     let who;
@@ -389,7 +397,7 @@ ${x.desc}` : head;
   }
 
   /* ---------- pestaña Daño, estilo calculadora de Showdown ---------- */
-  const cur = side => S[side][side === 'me' ? S.selMe : S.selFoe];
+  const cur = side => (S.off[side] ? null : S[side][side === 'me' ? S.selMe : S.selFoe]);
   /** Los 4 movimientos de un lado contra el Pokémon elegido del otro, con su %; pulsar uno lo enseña abajo. */
   function moveCol(attSide) {
     const att = cur(attSide), def = cur(attSide === 'me' ? 'foe' : 'me');
@@ -462,8 +470,8 @@ ${x.desc}` : head;
       </div>
       ${itOpen ? `<div class="citpanel">${P.itemPanel(m.species, U, TT, S.itTab || 'top', S.itQ || '')}<button class="btn sm" data-citem="${side}">Cerrar</button></div>` : ''}
       <table class="sdstats c2stats"><thead><tr><th></th><th title="Lo que da la base a nivel 50 sin puntos ni naturaleza (PS: base + 75; el resto: base + 20)">Base nv. 50</th><th>Puntos (SP)${spGuess ? ' <em title="El reparto del rival no se ve: es el más común. Cámbialo si sabes otro.">?</em>' : ''}</th><th>Stat</th><th>Nivel</th></tr></thead><tbody>
-        ${STATS.map((k, i) => { const nm = P.natMult(m.nature, k), b = (m.boosts && m.boosts[k]) || 0, v = m.sp[i] || 0; return `<tr class="${nm > 1 ? 'up' : nm < 1 ? 'dn' : ''}"><th>${SL[k]}${nm > 1 ? '<span> ▲</span>' : nm < 1 ? '<span> ▼</span>' : ''}</th><td title="${sp ? `Base ${sp.baseStats[k]}` : ''}">${sp ? sp.baseStats[k] + (k === 'hp' ? 75 : 20) : ''}</td>
-          <td><div class="cstep"><button data-csp="${side}:${i}:-1" title="−1 (Mayús: −4)"${v <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0" max="${P.SP_MAX}" value="${v}" data-ce="${side}:sp:${i}" class="${v >= P.SP_MAX ? 'max' : v ? 'set' : ''}"><button data-csp="${side}:${i}:1" title="+1 (Mayús: +4)"${v >= P.SP_MAX || left <= 0 ? ' disabled' : ''}>+</button></div></td><td><b>${st[k] ?? ''}</b></td>
+        ${STATS.map((k, i) => { const nm = P.natMult(m.nature, k), b = (m.boosts && m.boosts[k]) || 0, v = m.sp[i] || 0; return `<tr class="${nm > 1 ? 'up' : nm < 1 ? 'dn' : ''}"><th><span class="c2sn"><span>${SL[k]}</span>${i ? `<span class="snat"><button class="${nm > 1 ? 'on' : ''}" data-natp="${side}:${k}" title="Naturaleza que sube ${SL[k]}">+</button><button class="${nm < 1 ? 'on' : ''}" data-natm="${side}:${k}" title="Naturaleza que baja ${SL[k]}">−</button></span>` : ''}</span></th><td title="${sp ? `Base ${sp.baseStats[k]}` : ''}">${sp ? sp.baseStats[k] + (k === 'hp' ? 75 : 20) : ''}</td>
+          <td><div class="cstep"><button data-csp="${side}:${i}:-1" title="−1 (Mayús: −4)"${v <= 0 ? ' disabled' : ''}>−</button><input type="number" min="0" max="${P.SP_MAX}" value="${v}" data-ce="${side}:sp:${i}"${i ? ' title="Escribe + o − aquí para la naturaleza (p. ej. 32+)"' : ''} class="${v >= P.SP_MAX ? 'max' : v ? 'set' : ''}"><button data-csp="${side}:${i}:1" title="+1 (Mayús: +4)"${v >= P.SP_MAX || left <= 0 ? ' disabled' : ''}>+</button></div></td><td><b>${st[k] ?? ''}</b></td>
           <td>${i ? `<div class="cstep cboost"><button data-cbo="${side}:${k}:-1" title="Bajar un nivel"${b <= -6 ? ' disabled' : ''}>▼</button><span class="${b > 0 ? 'up' : b < 0 ? 'dn' : ''}">${b > 0 ? `+${b}` : b}</span><button data-cbo="${side}:${k}:1" title="Subir un nivel"${b >= 6 ? ' disabled' : ''}>▲</button></div>` : ''}</td></tr>`; }).join('')}
       </tbody><tfoot><tr><td colspan="5"><div class="cspsum">Puntos: ${sum}<span class="note"> · máximo ${P.SP_MAX} por stat</span>${tot ? `<button class="btn sm" data-csp0="${side}" title="Todos los puntos a 0">A 0</button>` : ''}</div></td></tr></tfoot></table>
       <div class="sdhp"><span>PS</span><div class="hpline"><i style="width:${Math.max(0, Math.min(100, m.hp))}%" class="${hpCls(m.hp)}"></i></div><label><input type="number" min="0" max="100" step="1" value="${Math.round(m.hp)}" data-hp="${side}">%</label><span class="note">${st.hp ? `${Math.round((st.hp * m.hp) / 100)}/${st.hp}` : ''}</span></div>
@@ -473,8 +481,9 @@ ${x.desc}` : head;
     </div>`;
   }
   function arena() {
-    const pickAct = (side, act, sel) => { const ids = act.length ? act.slice(0, 2) : [sel]; if (!ids.includes(sel)) ids[0] = sel; return ids.filter(i => S[side][i]).map(i => ({ m: S[side][i], i })); };
-    return arenaHTML({ me: pickAct('me', S.meActive, S.selMe), foe: pickAct('foe', S.foeActive, S.selFoe), sel: { me: S.selMe, foe: S.selFoe }, field: S.field, pick: true, out: !LIVE });
+    const bench = (side, act) => S[side].map((m, i) => ({ m, i })).filter(x => S.off[side] || (!act.includes(x.i) && (act.length || x.i !== (side === 'me' ? S.selMe : S.selFoe))));
+    const pickAct = (side, act, sel) => { if (S.off[side]) return []; const ids = act.length ? act.slice(0, 2) : [sel]; if (!ids.includes(sel)) ids[0] = sel; return ids.filter(i => S[side][i]).map(i => ({ m: S[side][i], i })); };
+    return arenaHTML({ me: pickAct('me', S.meActive, S.selMe), foe: pickAct('foe', S.foeActive, S.selFoe), sel: { me: S.selMe, foe: S.selFoe }, field: S.field, pick: true, out: !LIVE, bench: { me: bench('me', S.meActive), foe: bench('foe', S.foeActive) } });
   }
 
   /** Tu Pokémon como está en tu equipo (el elegido o el de la sesión), para poder volver a él. */
@@ -512,6 +521,15 @@ ${x.desc}` : head;
     S.edits[side][m.species] = { ...(S.edits[side][m.species] || {}), ...patch, ...(m.src === 'manual' ? { src: 'manual' } : {}) };
     // En la de estudio, lo que añadiste a mano se recuerda con el cambio.
     if (!LIVE) { const k = man(side).findIndex(x => x.species === m.species); if (k >= 0) { Object.assign(man(side)[k], patch); persist(); } }
+  }
+  /** + o − de naturaleza en una stat (botón o escrito en sus puntos). */
+  function natTo(side, k, sign) {
+    const m = cur(side);
+    if (!m || k === 'hp') return;
+    const c = { nature: m.nature, moves: m.moves };
+    P.setNature(c, sign === '+' ? k : '', sign === '+' ? '' : k);
+    if (c.nature !== m.nature) applyEdit(side, 'nature', c.nature);
+    lastHash = ''; render();
   }
   /** Campo como en Showdown: botones. */
   function fieldPanel() {
@@ -594,11 +612,12 @@ ${x.desc}` : head;
     const key = side === 'me' ? 'meActive' : 'foeActive', selKey = side === 'me' ? 'selMe' : 'selFoe';
     const act = (S[key] || []).filter(k => S[side][k]);
     if (!act.includes(i)) {
-      if (!act.length && S[side][S[selKey]] && S[selKey] !== i) act.push(S[selKey]);
+      if (!act.length && !S.off[side] && S[side][S[selKey]] && S[selKey] !== i) act.push(S[selKey]);
       if (act.length < 2) act.push(i);
       else { const at = act.indexOf(S[selKey]); act[at >= 0 ? at : 0] = i; }
     }
     S[key] = act;
+    S.off[side] = false;
     S[selKey] = i;
     autoWeather();
     persist(); render();
@@ -610,7 +629,7 @@ ${x.desc}` : head;
   function addManual(side, m) {
     const base = baseId(m.species), acts = side === 'me' ? 'meActive' : 'foeActive', sel = side === 'me' ? 'selMe' : 'selFoe';
     // Los que están en el campo se recuerdan por especie: al poner uno, los números de la fila pueden moverse.
-    const had = S[acts].map(i => S[side][i]).filter(Boolean).map(x => baseId(x.species)), was = S[side][S[sel]] && baseId(S[side][S[sel]].species);
+    const had = S[acts].map(i => S[side][i]).filter(Boolean).map(x => baseId(x.species)), was = !S.off[side] && S[side][S[sel]] && baseId(S[side][S[sel]].species);
     const L = man(side), k = L.findIndex(x => baseId(x.species) === base);
     if (k >= 0) L.splice(k, 1);
     for (const sp of Object.keys(S.edits[side])) if (baseId(sp) === base) delete S.edits[side][sp];
@@ -619,10 +638,12 @@ ${x.desc}` : head;
     const own = t && P.parseTeam(t.text).sets.find(x => baseId(x.species) === base);
     if (!LIVE) S.hide[side] = S.hide[side].filter(x => baseId(x) !== base);
     if (!own || !sameSet(own, m)) { if (own) S.hide[side].push(own.species); L.push(P.clone(m)); }
+    const off = S.off[side];
     S[acts] = [];
     applyManual();
     const at = b => S[side].findIndex(x => baseId(x.species) === b);
     S[acts] = had.map(at).filter(i => i >= 0);
+    S.off[side] = off || !S[acts].length; // sin nadie en el campo, entra solo el nuevo
     S[sel] = Math.max(0, at(was));
     lastHash = '';
     toArena(side, Math.max(0, at(base)));
@@ -656,7 +677,10 @@ ${x.desc}` : head;
     else if (!LIVE && !S.hide[side].includes(m.species)) S.hide[side].push(m.species);
     S[side].splice(idx, 1);
     const sel = side === 'me' ? 'selMe' : 'selFoe', act = side === 'me' ? 'meActive' : 'foeActive';
+    const was = S[act].length;
     S[act] = S[act].filter(i => i !== idx).map(i => (i > idx ? i - 1 : i));
+    if (was && !S[act].length && S[side].length && !LIVE) S.off[side] = true; // era el único del campo: se queda vacío
+    if (S[act].length && !S[act].includes(S[sel] > idx ? S[sel] - 1 : S[sel])) S[sel] = S[act][0]; else if (S[sel] > idx) S[sel]--;
     if (S[sel] >= S[side].length) S[sel] = Math.max(0, S[side].length - 1);
     persist(); lastHash = ''; tick(true);
   }
@@ -719,7 +743,7 @@ ${x.desc}` : head;
           if (seen.length) m.moves = [...seen, ...m.moves.filter(x => x && !seen.includes(x)), '', '', '', ''].slice(0, 4);
           return m;
         });
-      S.teamFoe = ''; S.manual.foe = sets.map(m => ({ ...m, hp: 100, boosts: {} })); S.edits.foe = {}; S.foeActive = [];
+      S.teamFoe = ''; S.manual.foe = sets.map(m => ({ ...m, hp: 100, boosts: {} })); S.edits.foe = {}; S.foeActive = []; S.off.foe = false;
       S.selFoe = 0; persist(); closeModal(); applyManual(); lastHash = ''; render();
     };
     $('#modal').classList.remove('hide');
@@ -780,6 +804,7 @@ ${x.desc}` : head;
         e.stopPropagation();
         const [side, i] = o.dataset.cout.split(':'), key = side === 'me' ? 'meActive' : 'foeActive', sel = side === 'me' ? 'selMe' : 'selFoe';
         S[key] = S[key].filter(k => k !== +i);
+        S.off[side] = !S[key].length;
         if (S[sel] === +i && S[key].length) S[sel] = S[key][0];
         autoWeather(); persist(); render(); return;
       }
@@ -798,12 +823,13 @@ ${x.desc}` : head;
       if (t.dataset.cpc) { S.pcName = S.pcName === t.dataset.cpc ? null : t.dataset.cpc; render(); const i = q1(`#cPcName-${t.dataset.cpc}`); if (i) { i.focus(); i.select(); } return; }
       if (t.dataset.cpcok) { toPC(t.dataset.cpcok); return; }
       if (t.dataset.csp) { const [side, i, d] = t.dataset.csp.split(':'); const m = cur(side); if (m) { applyEdit(side, 'sp', (m.sp[+i] || 0) + (+d) * (e.shiftKey ? 4 : 1), i); lastHash = ''; render(); } return; }
+      if (t.dataset.natp || t.dataset.natm) { const [side, k] = (t.dataset.natp || t.dataset.natm).split(':'); natTo(side, k, t.dataset.natp ? '+' : '-'); return; }
       if (t.dataset.csp0) { const side = t.dataset.csp0, m = cur(side); if (m) { for (let i = 0; i < 6; i++) applyEdit(side, 'sp', 0, i); render(); } return; }
       if (t.dataset.cbo) { const [side, k, d] = t.dataset.cbo.split(':'); const m = cur(side); if (m) { applyEdit(side, 'boost', Math.max(-6, Math.min(6, ((m.boosts || {})[k] || 0) + (+d))), k); render(); } return; }
       if (t.dataset.cmatch) { fromMatch(); return; }
       if (t.dataset.cpaste) { quickRival(); return; }
-      if (t.dataset.cclear === 'me') { const tm = freeMe() ? null : teamById(S.teamMe); S.hide.me = tm ? P.parseTeam(tm.text).sets.map(m => m.species) : []; man('me').length = 0; S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); return; }
-      if (t.dataset.cclear) { S.hide.foe = []; S.teamFoe = ''; S.manual.foe = []; S.edits.foe = {}; S.foeActive = []; persist(); lastHash = ''; tick(true); return; }
+      if (t.dataset.cclear === 'me') { const tm = freeMe() ? null : teamById(S.teamMe); S.hide.me = tm ? P.parseTeam(tm.text).sets.map(m => m.species) : []; man('me').length = 0; S.edits.me = {}; S.meActive = []; S.off.me = false; S.selMe = 0; persist(); lastHash = ''; tick(true); return; }
+      if (t.dataset.cclear) { S.hide.foe = []; S.teamFoe = ''; S.manual.foe = []; S.edits.foe = {}; S.foeActive = []; S.off.foe = false; persist(); lastHash = ''; tick(true); return; }
       if (t.dataset.csavego) {
         // Guardar el equipo que estás montando: la primera vez, como equipo nuevo; luego, sus cambios en ese mismo.
         const upd = t.dataset.csavego === 'upd' && S.built && teamById(S.built.id);
@@ -819,7 +845,7 @@ ${x.desc}` : head;
       }
       if (t.dataset.cteamsave) {
         const k = t.dataset.cteamsave, team = teamById(S.teamMe);
-        const clear = () => { S.edits.me = {}; S.hide.me = []; S.manual.tme = []; S.meActive = []; persist(); lastHash = ''; };
+        const clear = () => { S.edits.me = {}; S.hide.me = []; S.manual.tme = []; S.meActive = []; S.off.me = false; persist(); lastHash = ''; };
         if (k === 'undo' || !team) { clear(); S.teamMsg = ''; tick(true); return; }
         const sets = S.me.slice(0, 6).map(m => { const c = P.clone(m); delete c.hp; delete c.boosts; delete c.status; delete c.src; return c; });
         (async () => {
@@ -849,7 +875,7 @@ ${x.desc}` : head;
         S.meMode = t.dataset.cmode === 'free' ? 'free' : 'team';
         // Con tu equipo, el de la sesión si no habías elegido otro; a mano, empiezas con lo que ya hubieras puesto.
         if (S.meMode === 'team' && !S.teamMe && typeof SET !== 'undefined' && SET.teamId) S.teamMe = SET.teamId;
-        S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); return;
+        S.edits.me = {}; S.meActive = []; S.off.me = false; S.selMe = 0; persist(); lastHash = ''; tick(true); return;
       }
       if (t.dataset.medit) { const [side, i] = t.dataset.medit.split(':'); if (+i >= 0) edit(side, +i); return; }
       if (t.dataset.cmv) { const [side, i] = t.dataset.cmv.split(':'); S.mvPick = S.mvPick && S.mvPick[0] === side && S.mvPick[1] === +i ? null : [side, +i]; S.mvQ = ''; render(); setTimeout(() => { const q = q1('#mvQ'); if (q) q.focus(); }, 30); return; }
@@ -883,6 +909,17 @@ ${x.desc}` : head;
       else if (Multi.click(t, api_state())) render();
     });
     el.addEventListener('click', e => { const c = e.target.closest('[data-det]'); if (c) { S.det = c.dataset.det.split('|'); render(); setTimeout(() => { const d = q1('.ddet'); if (d) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30); } });
+    // En los puntos de una stat, + o − ponen la naturaleza (como «32+» en Showdown) y sigues escribiendo.
+    el.addEventListener('keydown', e => {
+      const [side, key, i] = String((e.target.dataset || {}).ce || '').split(':');
+      if (key !== 'sp' || e.ctrlKey || e.metaKey || !['+', '-', '−'].includes(e.key)) return;
+      e.preventDefault();
+      const v = e.target.value;
+      if (v !== '') applyEdit(side, 'sp', v, i);
+      natTo(side, STATS[+i], e.key === '+' ? '+' : '-');
+      const n = q1(`[data-ce="${side}:sp:${i}"]`);
+      if (n) { n.focus({ preventScroll: true }); n.select(); }
+    });
     el.addEventListener('keydown', e => {
       if (e.key !== 'Enter' || e.target.id !== 'cpkQ' || !S.pick) return;
       e.preventDefault();
@@ -933,7 +970,7 @@ ${x.desc}` : head;
     });
     el.addEventListener('change', e => {
       const t = e.target;
-      if (t.dataset.cteam) { const side = t.dataset.cteam; S.hide[side] = []; S[side === 'me' ? 'teamMe' : 'teamFoe'] = t.value; S.edits[side] = {}; S[side === 'me' ? 'meActive' : 'foeActive'] = []; if (side === 'foe') S.manual.foe = []; S.field.userWT = false; persist(); lastHash = ''; tick(true); return; }
+      if (t.dataset.cteam) { const side = t.dataset.cteam; S.hide[side] = []; S[side === 'me' ? 'teamMe' : 'teamFoe'] = t.value; S.edits[side] = {}; S[side === 'me' ? 'meActive' : 'foeActive'] = []; S.off[side] = false; if (side === 'foe') S.manual.foe = []; S.field.userWT = false; persist(); lastHash = ''; tick(true); return; }
       if (t.dataset.hp) {
         const side = t.dataset.hp, m = S[side][side === 'me' ? S.selMe : S.selFoe];
         m.hp = Math.max(0, Math.min(100, +t.value || 0));
@@ -1015,13 +1052,14 @@ ${x.desc}` : head;
     delete S.edits.foe[r.foe.species];
     S.hide.foe = (S.hide.foe || []).filter(x => base(x) !== base(r.foe.species));
     S.field = { ...r.field, userWT: true };
-    S.meActive = []; S.foeActive = [];
+    S.meActive = []; S.off.me = false; S.foeActive = []; S.off.foe = false;
     applyManual();
     const im = Math.max(0, S.me.findIndex(x => base(x.species) === base(r.me.species))), jf = Math.max(0, S.foe.findIndex(x => base(x.species) === base(r.foe.species)));
     S.selMe = im; S.selFoe = jf;
     S.meActive = [im, ...S.meActive.filter(i => i !== im)].slice(0, 2);
     S.foeActive = [jf, ...S.foeActive.filter(i => i !== jf)].slice(0, 2);
     S.field.userWT = true; Object.assign(S.field, r.field, { userWT: true });
+    S.field.tg = P.areaOf(r.move, S.field) ? r.field.tg || 0 : 0; // como se calculó al guardarlo
     S.selMove = r.move ? [r.att, r.move] : null;
     S.tab = 'dmg';
     persist(); lastHash = 'fromcalc'; render();
@@ -1032,9 +1070,9 @@ ${x.desc}` : head;
     init, tick: () => tick(true), render, load, reloadTeams, fromCalc, reloadPC: () => { PCL = null; if (LIVE) render(); }, state: api_state,
     setOpen(v) { const was = S.open; S.open = v; if (v && !was) { lastHash = ''; tick(true); } },
     /** Vienes de Equipo: «Tu equipo» pasa a ser el que tenías elegido allí (si ya lo era, no se toca nada). */
-    followTeam(id) { if (LIVE || !id) return; followSet = false; if (S.meMode !== 'free' && S.teamMe === id) return; S.meMode = 'team'; S.teamMe = id; S.hide.me = []; S.edits.me = {}; S.meActive = []; S.selMe = 0; persist(); lastHash = ''; tick(true); },
+    followTeam(id) { if (LIVE || !id) return; followSet = false; if (S.meMode !== 'free' && S.teamMe === id) return; S.meMode = 'team'; S.teamMe = id; S.hide.me = []; S.edits.me = {}; S.meActive = []; S.off.me = false; S.selMe = 0; persist(); lastHash = ''; tick(true); },
     setTeams(me, foe) { if (me !== undefined) { S.teamMe = me; S.hide.me = []; } if (foe !== undefined && !LIVE) { S.teamFoe = foe; S.manual.foe = []; S.hide.foe = []; } S.edits = { me: {}, foe: {} }; persist(); lastHash = ''; tick(true); },
-    showRivals(sets) { if (LIVE) return; S.teamFoe = ''; S.manual.foe = sets.map(m => ({ ...m, hp: 100, boosts: {} })); S.edits.foe = {}; S.foeActive = []; S.selFoe = 0; persist(); lastHash = ''; tick(true); }
+    showRivals(sets) { if (LIVE) return; S.teamFoe = ''; S.manual.foe = sets.map(m => ({ ...m, hp: 100, boosts: {} })); S.edits.foe = {}; S.foeActive = []; S.off.foe = false; S.selFoe = 0; persist(); lastHash = ''; tick(true); }
   };
 }
 

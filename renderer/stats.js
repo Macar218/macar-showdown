@@ -5,6 +5,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const toID = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  /** Nombre sin la forma («Ninetales-Alola» → «Ninetales»); en Porygon-Z y Kommo-o el guion es del nombre. */
+  const baseName = n => { const s = String(n == null ? '' : n), m = s.match(/^(porygon-z|kommo-o)\b/i); return m ? m[0] : s.split('-')[0]; };
   const DAY = 864e5;
   // Regulación de una partida: su formato sin «bo3». Las que no lo dicen, de la Reg M-C (como los equipos de antes de la 0.29).
   const REG_OLD = 'gen9championsvgc2026regmc';
@@ -258,7 +260,7 @@
 
   /** Tu equipo: cada Pokémon, cuánto lo llevas, cuánto abre, cómo te va con él y qué movimientos usa. */
   function teamCards(ms, species) {
-    const base = x => toID(String(x).split('-')[0]);
+    const base = x => toID(baseName(x));
     return species.map(sp => {
       const id = toID(sp), b = base(sp);
       const same = x => toID(x) === id || base(x) === b;
@@ -482,5 +484,5 @@
     return { n: G.length, leads: L, bring: B, t1: T, hab, idx, parts, top: top.slice(0, 4), arch, same };
   }
 
-  return { userOf, LIVE, tendencies, predictability, PROT, errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList };
+  return { userOf, LIVE, tendencies, predictability, PROT, errorTrend, byGroup, mondayOf, regOfMatch, toID, leadKey, usable, filter, compute, options, mine, theirs, advanced, leadsVs, wr, isOTS, overview, rival, teamCards, habits, WHY, GOOD, ALL: ALL, tagOf, tagsOf, whyOf, whyCount, predsOf, predCount, fList, baseName };
 });

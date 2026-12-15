@@ -27,6 +27,10 @@ module.exports = {
     c.J(`(() => { const x = document.querySelector('#tbSrc'); x.value = 'Wolfe · https://pokepast.es/abc123'; x.dispatchEvent(new Event('change', { bubbles: true })); x.scrollIntoView({ block: 'center' }); return 1; })()`, 1200),
     c.A(`(async () => { const t = await P.teamById('spdB'); await P.saveTeam({ id: t.id, name: t.name, side: 'me', text: t.text }); const u = await P.teamById('spdB'); return /Wolfe/.test(u.src) && document.querySelector('[data-tbsrc]') ? 'OK fuente guardada y con Abrir' : 'FALLO fuente: ' + u.src; })()`),
     c.C('fuente'),
+    c.A(`(async () => { const x = document.querySelector('#tbNotes'), h = () => x.clientHeight, w = () => new Promise(r => setTimeout(r, 150)); const h0 = h(); x.value = Array.from({ length: 5 }, (_, i) => 'Línea ' + i).join('\\n'); await w(); const h5 = h(); x.value = Array.from({ length: 14 }, (_, i) => 'Línea ' + i).join('\\n'); await w(); const h14 = h(); return h0 === h5 && h14 > h5 * 2 && x.scrollHeight <= x.clientHeight + 1 ? 'OK notas enteras: ' + [h0, h5, h14] : 'FALLO notas: ' + [h0, h5, h14, x.scrollHeight]; })()`),
+    c.C('notas_enteras'),
+    c.A(`(() => { const L = [...document.querySelectorAll('.tbovc')], n = L.filter(x => x.querySelector('.tbovad')).length; L[0].scrollIntoView(); return L.length && n === L.length ? 'OK qué hace cada habilidad: ' + L[0].querySelector('.tbovad').textContent.slice(0, 80) : 'FALLO habilidades: ' + n + '/' + L.length; })()`),
+    c.C('habilidades'),
     c.J(`(() => { document.querySelector('.tbovc[data-tslot="0"]').click(); return 1; })()`, 2500),
     c.A(`(() => { const r = document.querySelectorAll('.spdedit .spdrow'); return r.length === 1 && r[0].querySelector('.mtcfrom') && !r[0].querySelector('[data-spddel]') ? 'OK compartida, solo para ver' : 'FALLO compartida: ' + r.length; })()`),
     // Cambiar los puntos de A: la suya deja de salir y se puede usar con la nueva.

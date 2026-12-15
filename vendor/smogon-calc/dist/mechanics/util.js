@@ -211,22 +211,29 @@ function checkTeraformZero(pokemon, field) {
 exports.checkTeraformZero = checkTeraformZero;
 function checkForecast(pokemon, weather) {
     if (pokemon.hasAbility('Forecast') && pokemon.named('Castform')) {
+        var id = void 0;
         switch (weather) {
             case 'Sun':
             case 'Harsh Sunshine':
-                pokemon.types = ['Fire'];
+                id = (0, util_1.toID)('Castform-Sunny');
                 break;
             case 'Rain':
             case 'Heavy Rain':
-                pokemon.types = ['Water'];
+                id = (0, util_1.toID)('Castform-Rainy');
                 break;
             case 'Hail':
             case 'Snow':
-                pokemon.types = ['Ice'];
+                id = (0, util_1.toID)('Castform-Snowy');
                 break;
             default:
-                pokemon.types = ['Normal'];
+                id = (0, util_1.toID)('Castform');
         }
+        var species = pokemon.gen.species.get(id);
+        if (!species || species.id === pokemon.species.id)
+            return;
+        pokemon.species = species;
+        pokemon.types = species.types;
+        pokemon.name = species.name;
     }
 }
 exports.checkForecast = checkForecast;
@@ -659,10 +666,10 @@ function getStatDescriptionText(gen, pokemon, stat, powerTrickActive, wonderRoom
     }
     var nature = gen.natures.get((0, util_1.toID)(pokemon.nature));
     var desc = pokemon.evs[stat] +
-        (stat === 'hp' || nature.plus === nature.minus ? ''
-            : nature.plus === stat ? '+'
-                : nature.minus === stat ? '-'
-                    : '') + ' ' + stats_1.Stats.displayStat(initialStat);
+        (stat === 'hp' || nature.plus === nature.minus ? ' '
+            : nature.plus === stat ? '+ '
+                : nature.minus === stat ? '- '
+                    : ' ') + stats_1.Stats.displayStat(initialStat);
     if (stat !== initialStat)
         desc += ' (' + stats_1.Stats.displayStat(stat) + ')';
     var iv = pokemon.ivs[stat];

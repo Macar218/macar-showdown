@@ -74,6 +74,23 @@ const P = (() => {
     return String(idOrName);
   };
   const natLabel = n => { const x = NAT[n]; return x && x.plus && x.plus !== x.minus ? `${n} (+${SL[x.plus]} −${SL[x.minus]})` : `${n} (neutra)`; };
+  /**
+   * + / − de naturaleza, como en Showdown (Teambuilder y Calculadora): pulsar el que ya está no cambia nada; si chocan, se
+   * intercambian; y si falta la pareja (venía de una neutra), baja el ataque que no usa o sube el que usa.
+   */
+  function setNature(m, plus, minus) {
+    const cur = NAT[m.nature] || NAT.Hardy, neutral = !cur.plus || cur.plus === cur.minus;
+    let p = neutral ? null : cur.plus, n = neutral ? null : cur.minus;
+    if (plus) { if (p === plus) return; if (n === plus) n = p; p = plus; }
+    if (minus) { if (n === minus) return; if (p === minus) p = n; n = minus; }
+    const cats = (m.moves || []).map(x => x && moveOf(x)).filter(Boolean).map(d => d.category);
+    const special = cats.filter(x => x === 'Special').length > cats.filter(x => x === 'Physical').length;
+    const use = special ? 'spa' : 'atk', dump = special ? 'atk' : 'spa';
+    if (!p) p = n === use ? dump : use;
+    if (!n) n = p === dump ? use : dump;
+    const x = NATURES.find(y => y.plus === p && y.minus === n);
+    if (x && p !== n) m.nature = x.name;
+  }
   const natMult = (n, stat) => { const x = NAT[n]; if (!x || x.plus === x.minus) return 1; return x.plus === stat ? 1.1 : x.minus === stat ? 0.9 : 1; };
   /** Habilidades posibles: las de la Macar Dex (todas) y, si aún no ha cargado, las del motor (solo una). */
   const abilitiesOf = species => {
@@ -127,7 +144,7 @@ const P = (() => {
     if (spOf(base)) return spOf(base).name;
     return null;
   }
-  const baseSpecies = name => { const s = spOf(name); return s && s.baseSpecies ? s.baseSpecies : String(name).split('-')[0]; };
+  const baseSpecies = name => { const s = spOf(name); return s && s.baseSpecies ? s.baseSpecies : Stats.baseName(name); };
 
   const blankMon = species => {
     const m = { species, item: '', ability: '', nature: 'Hardy', sp: [0, 0, 0, 0, 0, 0], boosts: {}, hp: 100, status: '', moves: ['', '', '', ''], src: 'manual' };
@@ -462,9 +479,39 @@ const P = (() => {
     if (!usageCache.has(format)) usageCache.set(format, api.usage(format).then(r => (r && r.ok && r.sets ? r : null)).catch(() => null));
     return usageCache.get(format);
   }
+  /**
+   * Lo más usado de un Pokémon (0.36.8): la Macar Dex, que tiene todas las formas y se renueva los lunes, y si no, la copia de
+   * Smogon de la app. { items, abilities, moves, spreads: [{ nature, sp, pc }], nat?, f, fs, n, of } (f: de dónde sale, `usageSrc`).
+   */
+  const DEX_USE = new Map();
+  function dexUsage(species) {
+    const id = toID(species);
+    if (!DEXD || !DEXD.sets) return null;
+    if (!DEX_USE.has(id)) {
+      const s = DEXD.sets[id], c = (DEXD.csets || {})[id];
+      DEX_USE.set(id, s && c ? { items: c.i || [], abilities: s.a || [], moves: s.m || [], spreads: (c.s || []).map(([nature, sp, pc]) => ({ nature, sp, pc })), nat: c.nat || [], f: s.f || '', fs: c.fs || '', n: s.n || 0, of: s.of || '', dex: true } : null);
+    }
+    return DEX_USE.get(id);
+  }
   function usageOf(U, species) {
-    if (!U || !U.sets) return null;
-    return U.sets[species] || U.sets[String(species).replace(/-Mega(-[XY])?$/, '')] || U.sets[baseSpecies(species)] || null;
+    if (!species) return null;
+    const S = (U && U.sets) || {}, d = dexUsage(species), u = S[species];
+    if (d && (!u || d.spreads.length >= u.spreads.length)) return d; // una Dex antigua trae menos: entonces, Smogon
+    const up = String(species).replace(/-Mega(-[A-Z])?$/, '');
+    return u || dexUsage(up) || S[up] || dexUsage(baseSpecies(species)) || S[baseSpecies(species)] || null;
+  }
+  /** De dónde sale lo más usado, en una frase. */
+  function usageSrc(U, u) {
+    if (!u) return '';
+    const en = lang() === 'en', mon = (DEXD && DEXD.src && DEXD.src.showdown && DEXD.src.showdown.date) || '';
+    const t = {
+      low: en ? `Smogon VGC ladder, ${mon}, every rating` : `Smogon, ladder VGC de todos los niveles (${mon})`,
+      on: en ? `online tournaments of the current regulation, ${u.n} lists` : `torneos online de la regulación actual, ${u.n} listas`,
+      sg: en ? 'Champions singles: nobody brings it in VGC' : 'individuales de Champions: en VGC no lo lleva nadie',
+      form: en ? `data of ${calcSpecies(u.of) || u.of}` : `datos de ${calcSpecies(u.of) || u.of}`
+    }[u.f] || (u.dex ? `Smogon VGC 1760+ (${mon})` : `Smogon${U && U.month ? ` ${U.month}` : ''}`);
+    const sg = u.fs === 'sg' && u.spreads.length ? (en ? ' · spreads from singles (team lists show no SP)' : ' · repartos de individuales (las listas de torneo no traen puntos)') : '';
+    return t + sg + (u.n && u.n < 20 ? (en ? ' · few lists' : ' · pocas listas') : '');
   }
   function usageSet(U, species) {
     const u = usageOf(U, species);
@@ -1064,7 +1111,7 @@ const P = (() => {
       const tourRows = rows.length;
       for (const [k, pc] of (u ? u.items : [])) { const x = itemInfo(nameOf('items', k)); if (x && !seen.has(x.n)) { seen.add(x.n); rows.push(itemRow(x, pc)); } }
       for (const x of megaFor) if (!seen.has(x.n)) rows.push(itemRow(x));
-      body = rows.length ? `${tourRows ? '<div class="itsec">En torneos</div>' : ''}${rows.slice(0, tourRows).join('')}${rows.length > tourRows ? '<div class="itsec">En Smogon y su megapiedra</div>' : ''}${rows.slice(tourRows).join('')}` : '<p class="note">Elige antes un Pokémon para ver sus objetos más usados.</p>';
+      body = rows.length ? `${tourRows ? '<div class="itsec">En torneos</div>' : ''}${rows.slice(0, tourRows).join('')}${rows.length > tourRows ? '<div class="itsec">Más usados y su megapiedra</div>' : ''}${rows.slice(tourRows).join('')}` : '<p class="note">Elige antes un Pokémon para ver sus objetos más usados.</p>';
     } else if (tab === 'group') body = ICAT.map(([c, l]) => { const xs = all.filter(x => x.cat === c && (c !== 'Mega Stone' || !species || megaFor.includes(x))); return xs.length ? `<div class="itsec">${l}</div>${xs.map(x => itemRow(x)).join('')}` : ''; }).join('');
     else if (tab === 'resist') body = all.filter(isResistBerry).map(x => itemRow(x)).join('');
     else if (tab === 'type') body = TYPES.map(ty => { const xs = all.filter(x => typeOfItem(x) === ty); return xs.length ? `<div class="itsec">${typeBadge(ty)}</div>${xs.map(x => itemRow(x)).join('')}` : ''; }).join('');
@@ -1080,10 +1127,12 @@ const P = (() => {
   /* ---------- Macar Dex (se renueva cada día; la Dex se actualiza los lunes) ---------- */
   let dexP = null, DEXD = null;
   function dex(force) {
-    if (!dexP || force) dexP = api.dex(!!force).then(r => { DEXD = r && r.ok ? r : null; SET_CACHE.clear(); return DEXD; }).catch(() => null);
+    if (!dexP || force) dexP = api.dex(!!force).then(r => { DEXD = r && r.ok ? r : null; SET_CACHE.clear(); DEX_USE.clear(); return DEXD; }).catch(() => null);
     return dexP;
   }
   dex();
+  // Con la app abierta varios días, también le llegan los datos del lunes.
+  setInterval(() => { api.dex(false).then(r => { if (r && r.ok && (!DEXD || r.t !== DEXD.t)) { DEXD = r; SET_CACHE.clear(); DEX_USE.clear(); dexP = Promise.resolve(r); } }).catch(() => {}); }, 2 * 3600 * 1000);
   const dexKeys = species => { const k = toID(species); return [k, k.replace(/mega[xyz]?$/, ''), toID(baseSpecies(species))]; };
   const dexOf = (table, species) => { if (!DEXD || !DEXD[table]) return null; for (const k of dexKeys(species)) if (DEXD[table][k]) return DEXD[table][k]; return null; };
   /** Movimientos que puede aprender (de la Macar Dex), o null si no se sabe. */
@@ -1111,6 +1160,7 @@ const P = (() => {
     if (st && st.m) m.moves = [...st.m.slice(0, 4).map(x => nameOf('moves', x[0])), '', '', '', ''].slice(0, 4);
     if (cs && cs.i && cs.i[0]) m.item = nameOf('items', cs.i[0][0]);
     if (cs && cs.s && cs.s[0]) { m.nature = NAT[cs.s[0][0]] ? cs.s[0][0] : m.nature; m.sp = cs.s[0][1].map(x => Math.min(SP_MAX, +x || 0)); }
+    else { const p = spreadChoices(null, species)[0]; if (p) { m.sp = p.sp; m.nature = cs && cs.nat && cs.nat[0] && NAT[cs.nat[0][0]] ? cs.nat[0][0] : p.nature; } } // sin repartos: plantilla
     m.src = 'dex';
     return m;
   }
@@ -1174,6 +1224,7 @@ const P = (() => {
     const side = opts.side || 'me';
     const U = opts.usage === undefined ? await usage() : opts.usage;
     const T = await tour();
+    await dex();
     const PC = await pcReg();
     const box = $('#modalBox');
     let msg = '', itOpen = false, itTab = 'top', itQ = '';
@@ -1194,6 +1245,17 @@ const P = (() => {
           <label class="field">Naturaleza<select id="eNat">${NATURES.map(n => `<option value="${n.name}"${n.name === m.nature ? ' selected' : ''}>${esc(natLabel(n.name))}</option>`).join('')}</select></label>
         </div>
         ${itOpen ? itemPanel(m.species, U, T, itTab, itQ) : (m.item && itemInfo(m.item) ? `<p class="note itdesc">${esc(lang() === 'es' ? itemInfo(m.item).dEs : itemInfo(m.item).d)}</p>` : '')}
+        <div class="edused">${u ? `<div class="flabel" style="margin-top:14px">Más usados <span class="note nolang">· ${esc(usageSrc(U, u))}</span> <span class="note">· pulsa para ponerlo; en verde, lo que ya lleva (pulsa otra vez para quitarlo)</span></div><div class="uset">
+          <div><small>Repartos</small>${spreadChoices(U, m.species).map((s, i) => `<button class="chipbtn${s.nature === m.nature && s.sp.every((v, j) => Math.min(SP_MAX, v || 0) === m.sp[j]) ? ' on' : ''}" data-spread="${i}" title="Pulsa para ponerlo; si está en verde, para quitarlo">${s.lbl ? `<span>${s.lbl}</span> · ` : ''}<span class="nolang">${esc(s.nature)} ${s.sp.join('/')}</span>${s.pc == null ? '' : ` <em>${String(s.pc).replace('.', DEC())}%</em>`}</button>`).join('')}</div>
+          <div><small>Objetos</small>${u.items.map(([k, pc]) => `<button class="chipbtn${isOn('uitem', nameOf('items', k)) ? ' on' : ''}" data-uitem="${esc(nameOf('items', k))}">${esc(nameOf('items', k))} <em>${String(pc).replace('.', DEC())}%</em></button>`).join('')}</div>
+          <div><small>Habilidades</small>${u.abilities.map(([k, pc]) => `<button class="chipbtn${isOn('uab', nameOf('abilities', k)) ? ' on' : ''}" data-uab="${esc(nameOf('abilities', k))}">${esc(nameOf('abilities', k))} <em>${String(pc).replace('.', DEC())}%</em></button>`).join('')}</div>
+          <div><small>Movimientos</small>${u.moves.map(([k, pc]) => `<button class="chipbtn${m.moves.includes(nameOf('moves', k)) ? ' on' : ''}" data-umove="${esc(nameOf('moves', k))}">${esc(nameOf('moves', k))} <em>${String(pc).replace('.', DEC())}%</em></button>`).join('')}</div></div>` : ''}</div>
+        ${m.species && tourOf(T, m.species) ? (() => { const t = tourOf(T, m.species); const ch = (arr, attr, table) => arr.map(([k, pc]) => `<button class="chipbtn${isOn(attr, table ? nameOf(table, k) : k) ? ' on' : ''}" data-${attr}="${esc(table ? nameOf(table, k) : k)}">${esc(table ? nameOf(table, k) : k)} <em>${String(pc).replace('.', DEC())}%</em></button>`).join(''); return `<div class="flabel" style="margin-top:14px">Más llevados en torneos <span class="note">· ${t.n} equipos de los últimos ${T.days} días (Limitless) · pulsa para ponerlo</span></div><div class="uset tourset">
+          <div><small>Objetos</small>${ch(t.items, 'uitem', 'items')}</div>
+          <div><small>Habilidades</small>${ch(t.abilities, 'uab', 'abilities')}</div>
+          <div><small>Naturalezas</small>${ch(t.natures, 'unat', null)}</div>
+          <div><small>Movimientos</small>${ch(t.moves, 'umove', 'moves')}</div>
+          <div><button class="btn sm" data-tourset="1">Poner el set de torneo entero</button></div></div>`; })() : ''}
         <div class="flabel" style="margin-top:12px">Puntos (SP) · <span class="${tot > SP_TOTAL ? 'errmsg' : ''}">${tot}/${SP_TOTAL}</span> · máximo ${SP_MAX} por característica</div>
         <div class="sps">${STATS.map((s, i) => `<label><small>${SL[s]}</small><input type="number" min="0" max="${SP_MAX}" value="${m.sp[i]}" data-sp="${i}"></label>`).join('')}<button class="btn sm" id="eSp0">A 0</button></div>
         <div class="statl">${m.species ? statTiles(m) : ''}</div>
@@ -1202,17 +1264,6 @@ const P = (() => {
         ${opts.live ? `<div class="ed" style="margin-top:12px">
           <label class="field">Estado<select id="eSt">${STATUS.map(([k, l]) => `<option value="${k}"${k === m.status ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="field">PS (%)<input type="number" id="eHp" min="0" max="100" value="${Math.round(m.hp)}"></label></div>` : ''}
-        ${m.species && tourOf(T, m.species) ? (() => { const t = tourOf(T, m.species); const ch = (arr, attr, table) => arr.map(([k, pc]) => `<button class="chipbtn${isOn(attr, table ? nameOf(table, k) : k) ? ' on' : ''}" data-${attr}="${esc(table ? nameOf(table, k) : k)}">${esc(table ? nameOf(table, k) : k)} <em>${String(pc).replace('.', DEC())}%</em></button>`).join(''); return `<div class="flabel" style="margin-top:14px">Más llevados en torneos <span class="note">· ${t.n} equipos de los últimos ${T.days} días (Limitless) · pulsa para ponerlo</span></div><div class="uset tourset">
-          <div><small>Objetos</small>${ch(t.items, 'uitem', 'items')}</div>
-          <div><small>Habilidades</small>${ch(t.abilities, 'uab', 'abilities')}</div>
-          <div><small>Naturalezas</small>${ch(t.natures, 'unat', null)}</div>
-          <div><small>Movimientos</small>${ch(t.moves, 'umove', 'moves')}</div>
-          <div><button class="btn sm" data-tourset="1">Poner el set de torneo entero</button></div></div>`; })() : ''}
-        ${u ? `<div class="flabel" style="margin-top:14px">Más usados en Smogon <span class="note">· pulsa para ponerlo; en verde, lo que ya lleva (pulsa otra vez para quitarlo)</span></div><div class="uset">
-          <div><small>Repartos</small>${u.spreads.map((s, i) => `<button class="chipbtn${s.nature === m.nature && s.sp.every((v, j) => Math.min(SP_MAX, v || 0) === m.sp[j]) ? ' on' : ''}" data-spread="${i}" title="Pulsa para ponerlo; si está en verde, para quitarlo">${esc(s.nature)} ${s.sp.join('/')} <em>${String(s.pc).replace('.', DEC())}%</em></button>`).join('')}</div>
-          <div><small>Objetos</small>${u.items.map(([k, pc]) => `<button class="chipbtn${isOn('uitem', nameOf('items', k)) ? ' on' : ''}" data-uitem="${esc(nameOf('items', k))}">${esc(nameOf('items', k))} <em>${String(pc).replace('.', DEC())}%</em></button>`).join('')}</div>
-          <div><small>Habilidades</small>${u.abilities.map(([k, pc]) => `<button class="chipbtn${isOn('uab', nameOf('abilities', k)) ? ' on' : ''}" data-uab="${esc(nameOf('abilities', k))}">${esc(nameOf('abilities', k))} <em>${String(pc).replace('.', DEC())}%</em></button>`).join('')}</div>
-          <div><small>Movimientos</small>${u.moves.map(([k, pc]) => `<button class="chipbtn${m.moves.includes(nameOf('moves', k)) ? ' on' : ''}" data-umove="${esc(nameOf('moves', k))}">${esc(nameOf('moves', k))} <em>${String(pc).replace('.', DEC())}%</em></button>`).join('')}</div></div>` : ''}
         ${mine.length ? `<div class="flabel" style="margin-top:14px">En Mi PC</div><div class="pcpick">${mine.slice(0, 30).map(x => { const s = parseSet(x.text) || {}; return `<button class="chipbtn" data-pc="${esc(x.id)}" title="${esc(x.notes || '')}">${s.species ? spr(s.species, 'xs') : ''}${esc(x.name || s.species || '')}</button>`; }).join('')}</div>` : ''}
         <details class="pastebox"><summary>Pegar o copiar el set (formato Showdown)</summary>
           <textarea id="ePaste" rows="5" placeholder="Pega aquí un Pokémon exportado de Showdown">${esc(m.species ? exportSet(m) : '')}</textarea>
@@ -1253,7 +1304,7 @@ const P = (() => {
       if (t.dataset.itopen) { readForm(); itOpen = !itOpen; itQ = ''; draw(); return; }
       if (t.dataset.ittab) { readForm(); itTab = t.dataset.ittab; itQ = ''; draw(); return; }
       if (t.dataset.pickitem != null) { readForm(); m.item = t.dataset.pickitem; itOpen = false; draw(); return; }
-      if (t.dataset.spread != null) { readForm(); if (t.classList.contains('on')) { m.sp = [0, 0, 0, 0, 0, 0]; m.nature = 'Hardy'; } else { const s = u.spreads[+t.dataset.spread]; m.nature = NAT[s.nature] ? s.nature : m.nature; m.sp = s.sp.map(x => Math.min(SP_MAX, x || 0)); } draw(); }
+      if (t.dataset.spread != null) { readForm(); if (t.classList.contains('on')) { m.sp = [0, 0, 0, 0, 0, 0]; m.nature = 'Hardy'; } else { const s = spreadChoices(U, m.species)[+t.dataset.spread]; m.nature = NAT[s.nature] ? s.nature : m.nature; m.sp = s.sp.map(x => Math.min(SP_MAX, x || 0)); } draw(); }
       else if (t.dataset.uitem != null) { readForm(); m.item = m.item === t.dataset.uitem ? '' : t.dataset.uitem; draw(); }
       else if (t.dataset.uab != null) { readForm(); if (m.ability !== t.dataset.uab) m.ability = t.dataset.uab; else { const o = abilitiesOf(m.species).find(a => a !== m.ability); if (o) m.ability = o; } draw(); }
       else if (t.dataset.unat != null) { readForm(); if (NAT[t.dataset.unat]) m.nature = m.nature === t.dataset.unat ? 'Hardy' : t.dataset.unat; draw(); }
@@ -1321,7 +1372,7 @@ const P = (() => {
           <div class="card"><h2>Tipos contra él</h2>${eff.map(x => `<span class="dxeff">${typeBadge(x.t)}<b class="${x.e > 1 ? 'badc' : 'okc'}">×${String(x.e).replace('.', DEC())}</b></span>`).join('') || '<p class="note">Todo le hace daño normal.</p>'}</div>
           <div class="card"><h2>Velocidad a nivel 50</h2><table class="lb"><tr><td>Sin puntos, naturaleza que la baja</td><td><b>${speedAt(0, 0.9)}</b></td></tr><tr><td>Sin puntos</td><td><b>${speedAt(0, 1)}</b></td></tr><tr><td>32 SP</td><td><b>${speedAt(32, 1)}</b></td></tr><tr><td>32 SP y naturaleza que la sube</td><td><b>${speedAt(32, 1.1)}</b></td></tr><tr><td>Máxima con Tailwind</td><td><b>${speedAt(32, 1.1) * 2}</b></td></tr><tr><td>Máxima con Pañuelo</td><td><b>${Math.floor(speedAt(32, 1.1) * 1.5)}</b></td></tr></table></div>
           ${t ? `<div class="card"><h2>En torneos</h2><p class="note">${String(t.usage).replace('.', DEC())}% de los equipos · ${t.n} equipos</p><div class="uset"><div><small>Objetos</small>${chips(t.items, 'items')}</div><div><small>Naturalezas</small>${chips(t.natures)}</div><div><small>Movimientos</small>${chips(t.moves, 'moves')}</div><div><small>Suele ir con</small>${chips(t.mates.map(([k, v]) => [calcSpecies(k) || k, v]))}</div></div></div>` : ''}
-          ${u ? `<div class="card"><h2>En Smogon</h2><div class="uset"><div><small>Repartos</small>${u.spreads.slice(0, 3).map(sp => `<span class="chipbtn">${esc(sp.nature)} ${sp.sp.join('/')} <em>${String(sp.pc).replace('.', DEC())}%</em></span>`).join('')}</div><div><small>Habilidades</small>${chips(u.abilities, 'abilities')}</div></div></div>` : ''}
+          ${u ? `<div class="card"><h2>Más usados</h2><p class="note nolang">${esc(usageSrc(U, u))}</p><div class="uset"><div><small>Repartos</small>${u.spreads.slice(0, 3).map(sp => `<span class="chipbtn">${esc(sp.nature)} ${sp.sp.join('/')} <em>${String(sp.pc).replace('.', DEC())}%</em></span>`).join('')}</div><div><small>Habilidades</small>${chips(u.abilities, 'abilities')}</div></div></div>` : ''}
         </div>`;
       $('#mClose').onclick = closeModal;
     };
@@ -1335,7 +1386,7 @@ const P = (() => {
   return {
     megaAbility, openInfo, itemInfo, calcRole, myCalcs, calcsVs, calcSide, calcHas, calcSets, koChance, calcBand, calcBands, calcMove, calcFoe, calcKO, calcDeco, calcLine, spreadOf, spreadScore, parseCalcBlock, calcHTML, groupHead, bandHead,
     G, toID, STATS, SL, PS_STAT, SP_MAX, SP_TOTAL, STATUS, WEATHERS, TERRAINS, SIDE_FX, TYPES, TYPES_ES,
-    NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
+    NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, setNature, usageSrc, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
     blankSide, blankField, mkPoke, mkField, damage, areaOf, speed, autoField, megaOf,
     pct, koClass, koEs, bar, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sharedCalcs, calcWhere, sheetCard, statBlock, spLine,

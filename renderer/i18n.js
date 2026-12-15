@@ -479,7 +479,8 @@ const I18N = (() => {
     '· revisión, debilidades, cobertura y velocidades': '· review, weaknesses, coverage and speeds', 'Debilidades': 'Weaknesses', 'Sin supereficaz contra': 'No super effective hit against', '# res.': '# res.', '# inm.': '# imm.', '# Pañuelo · # Tailwind': '# Scarf · # Tailwind',
     // 0.35.7
     'guardadas con otra velocidad: no salen.': 'saved at a different speed: hidden.', 'Usarlas con esta': 'Use with this one', 'Las pone con la velocidad que tiene ahora': 'Sets them to its current speed',
-    '+ Poner': '+ Add', 'Poner otro Pokémon en el campo': 'Put another Pokémon on the field', 'Retirarlo del campo (sigue en la fila)': 'Take it off the field (it stays in the row)', 'Poner y quitar Pokémon': 'Add and remove Pokémon',
+    'Más usados y su megapiedra': 'Most used and its Mega Stone',
+    'Escribe + o − aquí para la naturaleza (p. ej. 32+)': 'Type + or − here for the nature (e.g. 32+)', 'Poner': 'Add', 'Retirarlo del campo (sigue en la fila)': 'Take it off the field (it stays in the row)', 'Poner y quitar Pokémon': 'Add and remove Pokémon',
     'Equipos rivales': 'Rival teams', 'Listo': 'Done', 'Pulsa uno para ponerlo y otra vez para quitarlo. Con Intro se pone el primero.': 'Click one to add it and again to remove it. Enter adds the first one.', 'No hay ninguno guardado.': 'None saved yet.',
     'Ataque de área, da a:': 'Spread move, hits:', '2 objetivos': '2 targets', '1 objetivo': '1 target', 'Un ataque de área hace un 25 % menos a cada uno si da a 2 o más; si solo queda uno, el daño entero': 'A spread move does 25% less to each one if it hits 2 or more; if only one is left, full damage',
     'Fuente': 'Source', 'De dónde sale el equipo: jugador, torneo, enlace…': 'Where the team comes from: player, tournament, link…', 'Abrir el enlace': 'Open the link',

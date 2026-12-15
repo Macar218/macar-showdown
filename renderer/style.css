@@ -3117,5 +3117,15 @@ body.navmini .side .brandtx{align-items:center}
 .mspr.add.on{background:var(--accent-soft);color:var(--accent);border-style:solid}
 .mspr .mcx{opacity:.75;top:1px;left:auto;right:1px}.mspr .mcx:hover{opacity:1}
 .armon{position:relative}.armon .mcx{opacity:.75;left:auto;right:3px}.armon .mcx:hover{opacity:1}
-.armon.empty.put{cursor:pointer;color:var(--accent);justify-content:center;font-weight:700;font-size:13px}
+.armon.empty.put{flex-wrap:wrap;gap:3px;padding:4px 6px;cursor:default}
+.arputl{font-size:11px;color:var(--muted);margin-right:3px}
+.armon.put button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--shell);color:var(--accent);font-weight:700;cursor:pointer}
+.armon.put button:hover{border-color:var(--accent);background:var(--accent-soft)}
 .ctgt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+/* Notas del equipo y de cada Pokémon: 5 líneas y, si hay más, la caja crece con el texto, sin barra (0.36.8) */
+.tbnotes textarea{field-sizing:content;width:100%;min-height:calc(5 * 1.5em + 18px);max-height:none;line-height:1.5;resize:none;overflow-y:hidden}
+.tbsrc{flex-wrap:wrap}.tbsrc input{flex:1 1 220px;text-overflow:ellipsis}
+.armon.put.wide{grid-column:1/-1}
+.c2sn{display:flex;align-items:center;justify-content:space-between;gap:4px}.c2sn .snat{gap:2px}.c2sn .snat button{width:20px;height:20px;line-height:1;font-size:13px}
+.tbovad{font-size:12.5px;line-height:1.4;color:var(--muted);font-weight:400;text-align:left;white-space:normal}.tbovad b{color:var(--ink)}
+.edused{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(56,212,255,.05)}.edused>.flabel{margin-top:0!important}

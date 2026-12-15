@@ -41,7 +41,7 @@ module.exports = {
     c.J(`(() => { window.__chip = document.querySelector('.tbspr .chipbtn:not(.on)'); window.__chipI = window.__chip && +window.__chip.dataset.tbspr; window.__chip && window.__chip.click(); return 1; })()`, 1500),
     c.A(`(async () => { if (window.__chipI == null) return 'OK (todos los repartos ya puestos)'; const t = await P.teamById(window.__t), m = P.parseTeam(t.text).sets[0], s = P.spreadChoices(await P.usage(), m.species)[window.__chipI]; return s && m.nature === s.nature && s.sp.every((v, j) => v === m.sp[j]) ? 'OK reparto puesto: ' + m.nature + ' ' + m.sp.join('/') : 'FALLO reparto: ' + JSON.stringify([m.nature, m.sp, s]); })()`),
     c.C('tb_editor'),
-    c.A(`(() => { const s = P.spreadChoices(null, 'Torkoal'); return s.length === 4 && s[2].lbl === 'Trick Room' ? 'OK plantillas sin datos de uso' : 'FALLO plantillas: ' + JSON.stringify(s); })()`),
+    c.A(`(() => { const s = P.spreadChoices(null, 'Virizion'); return s.length === 4 && s[2].lbl === 'Aguante' ? 'OK plantillas sin datos de uso' : 'FALLO plantillas: ' + JSON.stringify(s); })()`),
     // 6) Formato Showdown: se abre con el texto, se cambia y se guarda.
     c.J(`(() => { document.querySelector('#tbCopy').click(); return 1; })()`, 1000),
     c.A(`(async () => { const t = await P.teamById(window.__t), x = document.querySelector('#sdTxt'); return x && x.value.trim() === t.text.trim() && document.querySelector('#sdCopy') && document.querySelector('#sdSave') ? 'OK Formato Showdown abierto' : 'FALLO Formato Showdown'; })()`),

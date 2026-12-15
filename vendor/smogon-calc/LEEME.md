@@ -1,8 +1,8 @@
 # @smogon/calc con la Reg M-D
 
-Motor de daño de Smogon (licencia MIT, `LICENSE`) compilado desde la propuesta «Champions M-D and a few adjustments»
-(smogon/damage-calc#866, rama `Celestia74/damage-calc` `champions-balance-patch`, commit 2d38242), todavía sin versión en npm.
+Motor de daño de Smogon (licencia MIT, `LICENSE`), compilado sin cambios desde el repositorio oficial
+smogon/damage-calc, rama `master`, commit 89ac6e1 (14-12-2026), que ya incluye la Reg M-D (#866). npm sigue en la 0.12.0, sin ella.
 
-Cambio propio, solo de datos (`megapiedras.patch`): Heatranite, Latiasite, Latiosite y Tatsugirinite en la lista de objetos de Champions (la propuesta las olvidó).
+Cómo se hizo: `npm ci --ignore-scripts` en la raíz y en `calc`, `npx tsc -p .` y `node bundle` en `calc`; aquí van los `.js` de `calc/dist` sin las pruebas.
 
-Cuando Smogon publique la versión con la M-D, volver a `@smogon/calc` de npm y borrar esta carpeta.
+Cuando Smogon publique en npm la versión con la M-D, volver a `@smogon/calc` y borrar esta carpeta.

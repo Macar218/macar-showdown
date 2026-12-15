@@ -220,7 +220,7 @@ function teamOf(s) {
   if (MATCH_TEAM[s.id]) return MATCH_TEAM[s.id];
   const me = Stats.mine(s);
   if (!me) return '';
-  const mine = (me.preview.length ? me.preview : me.brought).map(x => Stats.toID(String(x).split('-')[0]));
+  const mine = (me.preview.length ? me.preview : me.brought).map(x => Stats.toID(Stats.baseName(x)));
   const rec = s.team && TEAMS_ME.find(t => t.id === s.team);
   if (rec && mine.filter(x => rec.mons.includes(x)).length >= Math.min(3, mine.length)) return rec.id;
   let best = '', bn = 0;
@@ -284,7 +284,7 @@ function unusedMoves(a) {
   const { sets } = DASH.teamSets || { sets: [] };
   const out = [];
   for (const m of sets) {
-    const st = a.mons.find(x => Stats.toID(x.key.split('-')[0]) === Stats.toID(P.baseSpecies(m.species)));
+    const st = a.mons.find(x => Stats.toID(Stats.baseName(x.key)) === Stats.toID(P.baseSpecies(m.species)));
     if (!st || st.n < 5) continue;
     const used = new Set(st.moves.map(([k]) => Stats.toID(k)));
     const never = m.moves.filter(x => x && !used.has(Stats.toID(x)));

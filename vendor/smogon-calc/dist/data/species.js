@@ -7689,7 +7689,7 @@ var SS_PATCH = {
     'Aegislash-Shield': { bs: { df: 140, sd: 140 } },
     Articuno: { otherFormes: ['Articuno-Galar'] },
     Blastoise: { canGigantamax: 'G-Max Cannonade' },
-    Butterfree: { canGigantamax: 'G-Max Flutterby' },
+    Butterfree: { canGigantamax: 'G-Max Befuddle' },
     Charizard: { canGigantamax: 'G-Max Wildfire' },
     Corsola: { otherFormes: ['Corsola-Galar'] },
     Darmanitan: {
@@ -10754,6 +10754,7 @@ var CHAMPIONS_LIST = [
     'Politoed',
     'Polteageist',
     'Polteageist-Antique',
+    'Porygon-Z',
     'Primarina',
     'Pyroar',
     'Pyroar-Mega',
