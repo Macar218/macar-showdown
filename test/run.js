@@ -148,6 +148,13 @@ t('sets más usados de Smogon (resumen)', () => {
   assert.strictEqual(c.Sneasler.abilities[0][1], 70);
 });
 
+t('tamaño de la app: teclas, pasos y tope', () => {
+  const { zoomKey, capOf, step } = require('../src/zoom');
+  const K = (key, o = {}) => zoomKey({ type: 'keyDown', control: true, key, ...o });
+  assert.deepStrictEqual([K('+'), K('='), K('-'), K('0'), K('a'), K('+', { control: false }), K('+', { alt: true }), K('Add', { code: 'NumpadAdd' })], [1, 1, -1, 0, null, null, null, 1]);
+  assert.strictEqual(capOf(2560, 1392), 2); assert.strictEqual(capOf(1350, 701), 1.5); assert.strictEqual(capOf(704, 600), 1);
+  assert.strictEqual(step(1, 1, 2), 1.1); assert.strictEqual(step(1.5, 1, 1.5), 1.5); assert.strictEqual(step(0.6, -1, 2), 0.6); assert.strictEqual(step(1.7, 0, 2), 1);
+});
 t('torneos: cuáles son de la regulación', () => {
   const { isReg, isChampions } = require('../src/tournaments');
   const T = (name, date, format) => ({ name, date: `${date}T18:00:00Z`, format });

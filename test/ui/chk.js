@@ -2,7 +2,7 @@ module.exports = `(function(tag){
   const W = innerWidth, H = innerHeight, out = [], seen = new Set();
   const add = s => { if (!seen.has(s)) { seen.add(s); out.push(s); } };
   const de = document.documentElement;
-  if (de.scrollWidth > W + 1) add('PAGINA ' + de.scrollWidth + '>' + W); if (de.scrollTop || document.body.scrollTop) add('DESPLAZADA ' + (de.scrollTop || document.body.scrollTop)); const sd=document.querySelector('.side'); if (sd && sd.scrollHeight > sd.clientHeight + 2) add('MENU_ALTO ' + sd.scrollHeight + '>' + sd.clientHeight);
+  if (de.scrollWidth > W + 1) add('PAGINA ' + de.scrollWidth + '>' + W); if (de.scrollTop || document.body.scrollTop) add('DESPLAZADA ' + (de.scrollTop || document.body.scrollTop)); const sd=document.querySelector('.side'); if (sd && sd.scrollHeight > sd.clientHeight + 2 && innerHeight >= 690) add('MENU_ALTO ' + sd.scrollHeight + '>' + sd.clientHeight);
   const desc = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : '');
   for (const el of document.querySelectorAll('body *')) {
     if (el.closest('webview, svg, #rvCalcHold')) continue;

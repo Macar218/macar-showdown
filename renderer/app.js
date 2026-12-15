@@ -830,3 +830,14 @@ document.addEventListener('dragstart', e => {
   if (el && (el.closest('[draggable=true]') || el.closest('input, textarea'))) return;
   e.preventDefault();
 }, true);
+/* Tamaño de la app (Ctrl + / Ctrl − / Ctrl 0): dice un momento a cuánto está. */
+{
+  let t = null;
+  api.onAppZoom(d => {
+    if (!d.show) return;
+    let b = document.querySelector('#appZoom');
+    if (!b) { b = document.createElement('div'); b.id = 'appZoom'; b.className = 'nolang'; b.setAttribute('role', 'status'); document.body.append(b); }
+    b.textContent = `${Math.round(d.z * 100)} %`;
+    b.classList.add('on'); clearTimeout(t); t = setTimeout(() => b.classList.remove('on'), 1200);
+  });
+}

@@ -87,6 +87,8 @@ const Play = (() => {
   $('#sdZoomIn').addEventListener('click', () => setZoom(zoom + 0.1));
   $('#sdZoomVal').addEventListener('click', () => setZoom(1));
   api.onSdZoom(z => setZoom(z, false));
+  // Al cambiar el tamaño de la app, Showdown se queda con el suyo.
+  api.onAppZoom(() => setZoom(zoom));
   sdv.addEventListener('dom-ready', () => setZoom(zoom));
   showZoom();
 

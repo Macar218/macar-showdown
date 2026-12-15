@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('macar', {
   updateInstall: () => ipcRenderer.invoke('ms:updateInstall'),
   updateState: lang => ipcRenderer.invoke('ms:updateState', lang),
   onSdZoom: cb => { const f = (_e, z) => cb(z); ipcRenderer.on('ms:sdZoom', f); return () => ipcRenderer.removeListener('ms:sdZoom', f); },
+  onAppZoom: cb => { const f = (_e, d) => cb(d); ipcRenderer.on('ms:appZoom', f); return () => ipcRenderer.removeListener('ms:appZoom', f); },
   onUpdate: cb => { const f = (_e, d) => cb(d); ipcRenderer.on('ms:update', f); return () => ipcRenderer.removeListener('ms:update', f); },
   sdAddTeam: (name, text, format) => ipcRenderer.invoke('ms:sdAddTeam', name, text, format),
   sdSearch: (name, text, format) => ipcRenderer.invoke('ms:sdSearch', name, text, format),

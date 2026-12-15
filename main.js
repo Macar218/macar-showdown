@@ -12,6 +12,7 @@ const { SDAPP } = require('./src/sdapp');
 const { Tournaments } = require('./src/tournaments');
 const { Extensions } = require('./src/extensions');
 const { MacarDex } = require('./src/macardex');
+const { AppZoom, zoomKey } = require('./src/zoom');
 const { matchId } = require('./src/store');
 const { REGS, regOf } = require('./src/regs');
 const backup = require('./src/backup');
@@ -94,11 +95,16 @@ function openExtra(from, view) {
   });
   guard(w, true);
   extra.add(w);
+  appZoom().attach(w);
   w.on('closed', () => extra.delete(w));
   if (max) w.maximize();
   w.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { w: '2', view: /^[a-z]+$/.test(String(view)) ? String(view) : 'calc' } });
   return true;
 }
+
+let zoomer = null;
+/** Tamaño de toda la app: Ctrl + / Ctrl − / Ctrl 0 (src/zoom.js). */
+const appZoom = () => zoomer || (zoomer = new AppZoom(path.join(app.getPath('userData'), 'zoom.json')));
 
 function createWindow() {
   win = new BrowserWindow({
@@ -119,15 +125,18 @@ function createWindow() {
 
   // Los webviews solo pueden ser Showdown, las replays o la Macar Dex, sin preload y aislados.
   guard(win, false);
+  appZoom().attach(win);
   win.webContents.on('did-attach-webview', (_e, contents) => {
     if (contents.session === session.fromPartition(DEX_PARTITION)) {
       contents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
       contents.on('will-navigate', (event, url) => { if (!DEX_URL.test(url)) { event.preventDefault(); openExternal(url); } });
+      appZoom().guest(win, contents, true);
       return;
     }
     if (contents.session === session.fromPartition(REPLAY_PARTITION)) {
       contents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
       contents.on('will-navigate', (event, url) => { if (!REPLAY_URL.test(url)) { event.preventDefault(); openExternal(url); } });
+      appZoom().guest(win, contents, false); // el combate ya se ajusta solo a su hueco
       return;
     }
     contents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
@@ -137,11 +146,8 @@ function createWindow() {
     // Zoom a mano como en el navegador: Ctrl + / Ctrl − / Ctrl 0 (sin la rueda: 'zoom-changed' entraba en bucle). La página de la app lo guarda y pinta.
     const zoomBy = d => { const z = d === 0 ? 1 : Math.round(Math.max(0.5, Math.min(2.5, contents.getZoomFactor() + d * 0.1)) * 10) / 10; contents.setZoomFactor(z); if (win && !win.isDestroyed()) win.webContents.send('ms:sdZoom', z); };
     contents.on('before-input-event', (event, input) => {
-      if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return;
-      const k = input.key;
-      if (k === '+' || k === '=' || input.code === 'NumpadAdd') { event.preventDefault(); zoomBy(1); }
-      else if (k === '-' || input.code === 'NumpadSubtract') { event.preventDefault(); zoomBy(-1); }
-      else if (k === '0' || input.code === 'Numpad0') { event.preventDefault(); zoomBy(0); }
+      const d = zoomKey(input);
+      if (d != null) { event.preventDefault(); zoomBy(d); }
     });
     capStatus = capture.attach(contents, ({ id, log, clientName }) => {
       try {
@@ -189,6 +195,8 @@ async function capturas(dir) {
     try {
       if (st.size) { if (win.isMaximized()) win.unmaximize(); win.setSize(st.size[0], st.size[1]); }
       if (st.zoom) win.webContents.setZoomFactor(st.zoom);
+      // Ctrl + tecla, como si la pulsaras (para probar el tamaño de la app).
+      for (const k of st.ctrl || []) { for (const type of ['keyDown', 'keyUp']) win.webContents.sendInputEvent({ type, keyCode: k, modifiers: ['control'] }); await wait(150); }
       if (st.js) { const r = await win.webContents.executeJavaScript(st.js); if (r !== undefined) fs.appendFileSync(log, `[js] ${JSON.stringify(r).slice(0, 4000)}
 `); }
     } catch (e) { fs.appendFileSync(log, `[paso] ${e.message}
