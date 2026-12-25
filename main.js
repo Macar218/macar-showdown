@@ -562,6 +562,9 @@ function registerIpc() {
     } catch (e) { return { ok: false, why: e.message }; }
   });
 
+  // Guía de matchups de una hoja de Google Sheets (la pestaña del enlace), solo cuando la pides.
+  ipcMain.handle('ms:importGuide', (_e, url) => require('./src/guide').load(url));
+
   // Subir tu equipo a pokepast.es (solo cuando lo pides con el botón) y devolver el enlace.
   ipcMain.handle('ms:createPaste', async (_e, title, text) => {
     const paste = String(text || '').slice(0, 20000);

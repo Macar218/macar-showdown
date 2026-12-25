@@ -690,6 +690,20 @@ t('historial de versiones al día (node tools/changelog.js)', () => {
   assert.strictEqual(kindOf('La página ya no se va arriba al volver'), 'fix');
   assert.strictEqual(kindOf('Tipos de sesión nuevos'), 'add');
 });
+t('guía de matchups de Google Sheets: enlace, bloques, notas limpias y planes de más', () => {
+  const G = require('../src/guide');
+  assert.strictEqual(G.csvUrl('https://docs.google.com/spreadsheets/d/abcdefghijklmnopqrstuvwxyz/edit?gid=12#gid=34'), 'https://docs.google.com/spreadsheets/d/abcdefghijklmnopqrstuvwxyz/export?format=csv&gid=34');
+  for (const u of ['http://docs.google.com/spreadsheets/d/abcdefghijklmnopqrstuvwxyz/edit', 'https://docs.google.com.mal.com/spreadsheets/d/abcdefghijklmnopqrstuvwxyz', 'https://pokepast.es/abc', 'hola']) assert.strictEqual(G.csvUrl(u), null, u);
+  const g = G.parse(G.csv(fs.readFileSync(path.join(__dirname, 'fixtures', 'guia.csv'), 'utf8')));
+  assert.strictEqual(g.paste, 'https://pokepast.es/aaaa');
+  assert.deepStrictEqual(g.rows.map(r => r.name), ['Sand, prueba', 'Rain prueba']);
+  const [a, b] = g.rows;
+  assert.deepStrictEqual([a.paste, a.plans[0].mons, a.plans[1].mons], ['https://pokepast.es/bbbb', ['Garchomp', 'Rillaboom', 'Incineroar', 'Sneasler'], ['Incineroar', 'Sneasler', 'Garchomp', '']]);
+  assert.strictEqual(a.plans[0].note, '- Cuidado con "Protect"\n- Segunda');
+  assert.strictEqual(a.plans[1].note, '');
+  assert.deepStrictEqual([a.plans[2].mons[0], a.plans[2].note, a.replays], ['Sneasler', 'Solo si hay Trick Room', ['https://replay.pokemonshowdown.com/x-1']]);
+  assert.deepStrictEqual([b.paste, b.plans.length], ['', 3]);
+});
 t('importar los Excel del plan y de torneos', () => {
   const X = require('../src/xlsx');
   const R = require('../src/rtw');

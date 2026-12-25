@@ -30,6 +30,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--sizes') opt.sizes = argv[++i].split(',');
   else if (a === '--langs') opt.langs = argv[++i].split(',');
   else if (a === '--datos') opt.datos = argv[++i];
+  else if (a === '--perfil') opt.perfil = argv[++i].replace(/\W/g, ''); // otro perfil: para lanzar varios escenarios a la vez
   else opt.names.push(a);
 }
 const sizes = (opt.sizes || (opt.todo ? ['700x740', '1366x740', '1920x1040'] : ['1366x740'])).map(s => s.split('x').map(Number));
@@ -66,7 +67,7 @@ function helpers(lang, w, h) {
 
 /* ---------- ejecutar ---------- */
 function runOne(esc, lang, [w, h], src) {
-  const name = `${esc.name}_${lang}_${w}`, dir = path.join(OUT, name), data = path.join(OUT, `${name}_datos`), prof = path.join(OUT, 'perfil');
+  const name = `${esc.name}_${lang}_${w}`, dir = path.join(OUT, name), data = path.join(OUT, `${name}_datos`), prof = path.join(OUT, opt.perfil || 'perfil');
   for (const d of [dir, data]) fs.rmSync(d, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   if (src) fs.cpSync(src, data, { recursive: true }); else fs.mkdirSync(data, { recursive: true });

@@ -3138,3 +3138,8 @@ body.navmini .side .brandtx{align-items:center}
 .usnow{padding:1px 8px;border:1px solid var(--good);border-radius:999px;color:var(--good);font-size:11px;font-weight:600}
 .usrow .btn[data-usact]{min-width:112px;justify-content:center}.usrow .btn[disabled]{opacity:1;cursor:default}.usdel{flex:none;width:30px;padding-left:0;padding-right:0;justify-content:center}
 .usadd{display:flex;flex-wrap:wrap;gap:8px}.usadd input{flex:1 1 180px;min-width:0}.usmsg{min-height:20px;margin-top:6px}
+
+.mgrows{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;margin-top:8px}
+.mgrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.mgrow>b{flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+.mgmons,.mgplan{display:inline-flex;align-items:center;min-width:0;flex-wrap:wrap}.mgplan small{color:var(--muted);margin-right:4px}.mgplan i{width:8px}
+.mgmsg{min-height:20px;margin-top:6px}.pcfmsg{margin:-4px 0 10px}

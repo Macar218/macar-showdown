@@ -65,7 +65,7 @@ const Matchups = (() => {
   }
   /** Los 6 de tu equipo, con el nombre que sale en las partidas (el de la forma base) para comparar. */
   const mine = team => P.parseTeam(team.text).sets.map(m => m.species);
-  const sameMon = (a, b) => P.toID(P.baseSpecies(a)) === P.toID(P.baseSpecies(b));
+  const sameMon = (a, b) => P.monKey(a) === P.monKey(b);
 
   /* ---------- pintar ---------- */
   function slot(name, attrs, cls = '', label = '') {
@@ -145,7 +145,7 @@ const Matchups = (() => {
       <div class="mubar${V.big ? ' hide' : ''}"><b class="mutitle">Matchups <span class="note">${D.rows.length}</span></b>
         <input id="muQ" value="${esc(V.q)}" placeholder="Buscar: nombre, arquetipo o Pokémon…">
         ${D.rows.length ? `<button class="btn sm" data-mufoldall="1" title="${D.rows.every(r => FOLD.has(r.id)) ? 'Ver todos con sus planes' : 'Ver solo sus 6, el nombre y el arquetipo'}">${D.rows.every(r => FOLD.has(r.id)) ? '▸ Expandir todos' : '▾ Reducir todos'}</button>` : ''}
-        <button class="btn sm primary" data-muadd="blank">+ Matchup</button><button class="btn sm" data-muadd="paste" title="Desde un Pokepaste o pegando el equipo">+ Desde Pokepaste</button><button class="btn sm" data-muadd="games" title="Los equipos rivales de tus partidas con este equipo">+ De tus partidas</button><button class="btn sm" data-muadd="box" title="Los equipos rivales de tu Team Box (Mi PC)">+ De Team Box</button></div>
+        <button class="btn sm primary" data-muadd="blank">+ Matchup</button><button class="btn sm" data-muadd="guide" title="Trae una guía de matchups entera de una hoja de Google Sheets: planes, notas y los equipos rivales">+ Desde Google Sheets</button><button class="btn sm" data-muadd="paste" title="Desde un Pokepaste o pegando el equipo">+ Desde Pokepaste</button><button class="btn sm" data-muadd="games" title="Los equipos rivales de tus partidas con este equipo">+ De tus partidas</button><button class="btn sm" data-muadd="box" title="Los equipos rivales de tu Team Box (Mi PC)">+ De Team Box</button></div>
       ${V.msg ? `<p class="note mumsg">${esc(V.msg)}</p>` : ''}
       <div class="mulist">${rows.length ? rows.map(r => rowHTML(r, team, my, D.rows.indexOf(r), D.rows.length)).join('') : `<div class="card mtempty"><b>${D.rows.length ? 'Ningún matchup con esa búsqueda.' : 'Aún no tienes matchups.'}</b><span class="note">Añade un rival: vacío, desde su Pokepaste, de tus partidas o de tu Team Box.</span></div>`}</div>`;
   }
@@ -167,6 +167,7 @@ const Matchups = (() => {
   function fromSets(sets) { const S = sets.slice(0, 6).map(m => m.species); while (S.length < 6) S.push(''); return S; }
   async function addModal(kind, team) {
     const box = $('#modalBox');
+    if (kind === 'guide') { guideModal(team); return; }
     if (kind === 'paste') {
       box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>Matchup desde un Pokepaste</h2>
         <div class="ed"><label class="field">Enlace de pokepast.es<input id="muUrl" placeholder="https://pokepast.es/…" class="nolang"></label><button class="btn" id="muFetch" style="align-self:end">Traer</button></div>
@@ -211,6 +212,83 @@ const Matchups = (() => {
       const sheetSets = x.sheet ? x.sheet.map(y => P.sheetSet(y, null)).filter(Boolean) : null;
       addRow(team, { name: x.name, mons: fromSets(sheetSets || x.mons.map(n => ({ species: n }))), sets: x.sets || (sheetSets ? P.exportTeam(sheetSets) : ''), setsList: x.setsList || sheetSets || x.mons });
     };
+  }
+
+  /* ---------- guía entera desde Google Sheets (1.0.1) ---------- */
+  const GWHY = { url: 'Ese enlace no es de una hoja de Google Sheets.', priv: 'La hoja es privada: en Google Sheets, Compartir → «Cualquier persona con el enlace».', none: 'No hay matchups en esa pestaña: abre en Google Sheets la pestaña de los matchups y copia el enlace desde ahí.', big: 'La hoja es demasiado grande.' };
+  /** Un matchup de la hoja → una fila de aquí: Plan 1 y 2 = A y B; los demás planes, escritos en las notas del Plan B. */
+  function guideRow(g, my) {
+    const mon = n => { if (!n) return ''; const own = my.find(x => sameMon(x, n)); return own || P.calcSpecies(n) || ''; };
+    const plan = k => { const L = ((g.plans[k] || {}).mons || []).map(mon); while (L.length < 4) L.push(''); return L.slice(0, 4); };
+    const note = k => (g.plans[k] || {}).note || '';
+    const more = g.plans.slice(2).map((p, i) => { const L = p.mons.map(mon), t = L.some(Boolean) ? `${L.slice(0, 2).filter(Boolean).join(' + ')} / ${L.slice(2).filter(Boolean).join(' + ')}` : ''; return t || p.note ? `Plan ${String.fromCharCode(67 + i)}${t ? `: ${t}` : ''}${p.note ? `\n${p.note}` : ''}` : ''; }).filter(Boolean);
+    return { name: g.name, paste: g.paste, a: plan(0), b: plan(1), notes: [note(0), g.replays.length ? `Replays:\n${g.replays.join('\n')}` : ''].filter(Boolean).join('\n\n').slice(0, 4000), bn: [note(1), ...more].filter(Boolean).join('\n\n').slice(0, 4000) };
+  }
+  const pasteId = u => (String(u || '').match(/pokepast\.es\/([a-z0-9]+)/i) || [])[1] || '';
+  function guideModal(team) {
+    const box = $('#modalBox'), my = mine(team);
+    let G = null, busy = false;
+    box.onclick = box.onchange = null;
+    box.innerHTML = `<button class="btn x" id="mClose">Cerrar</button><h2>Guía de matchups desde Google Sheets</h2>
+      <p class="note">Se añade a <b class="nolang">${esc(team.name)}</b>. Abre en Google Sheets la pestaña de los matchups y copia el enlace desde ahí.</p>
+      <div class="ed"><label class="field">Enlace de la hoja<input id="mgUrl" placeholder="https://docs.google.com/spreadsheets/d/…" class="nolang"></label><button class="btn primary" id="mgGet" style="align-self:end;justify-self:start">Leer la hoja</button></div>
+      <p class="note mgmsg" id="mgMsg"></p><div id="mgList"></div>`;
+    $('#modal').classList.remove('hide');
+    $('#mClose').onclick = closeModal;
+    const msg = t => { const m = $('#mgMsg'); if (m) m.textContent = t; };
+    // Ya lo tienes si está su Pokepaste o, sin Pokepaste, su nombre.
+    const twin = (rows, x) => rows.findIndex(r => (pasteId(x.paste) ? pasteId(r.paste) === pasteId(x.paste) : !!x.name && r.name === x.name));
+    $('#mgUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#mgGet').click(); } };
+    $('#mgGet').onclick = async () => {
+      if (busy) return;
+      busy = true; G = null; $('#mgList').innerHTML = ''; msg('Leyendo la hoja…');
+      const r = await (V.guideGet || api.importGuide)($('#mgUrl').value.trim());
+      if (!r.ok) { msg(GWHY[r.why] || r.why); busy = false; return; }
+      const D = await ofTeam(team.id);
+      const L = r.rows.map(g => ({ g, r: guideRow(g, my), sets: '', mons: null, why: '' })).map(x => {
+        // Uno que creaste sin rellenar (sin planes ni notas) se completa; con algo escrito, no se toca si no lo marcas.
+        const t = D.rows[twin(D.rows, x.r)], full = !!t && (t.a.some(Boolean) || t.b.some(Boolean) || !!String(t.notes || '').trim() || !!String(t.bn || '').trim());
+        return { ...x, old: full, fill: !!t && !full };
+      });
+      // Los equipos rivales, de su Pokepaste (de 3 en 3).
+      let done = 0;
+      const queue = L.filter(x => x.r.paste);
+      const work = async () => { for (let x = queue.shift(); x; x = queue.shift()) { const p = await (V.pasteGet || api.fetchPaste)(x.r.paste), S = p.ok ? P.parseTeam(p.text).sets : []; if (S.length) { x.sets = p.text.slice(0, 20000); x.setsList = S; x.mons = fromSets(S); } else x.why = 'no'; done++; msg(`Trayendo los equipos rivales… ${done}/${L.length}`); } };
+      await Promise.all([work(), work(), work()]);
+      busy = false;
+      if (!$('#mgList')) return; // se cerró mientras tanto
+      G = { L, paste: r.paste };
+      const out = [...new Set(L.flatMap(x => [...x.r.a, ...x.r.b]).filter(n => n && !my.some(m => sameMon(m, n))))], old = L.filter(x => x.old).length, bad = L.filter(x => x.why).length;
+      msg('');
+      const ps = L4 => L4.map((n, i) => (n ? `${i === 2 ? '<i></i>' : ''}${spr(n, 'sm')}` : '')).join('');
+      $('#mgList').innerHTML = `<div class="mgrows">${L.map((x, i) => `<label class="mgrow"><input type="checkbox" data-mgi="${i}"${x.old ? '' : ' checked'}><b class="nolang">${esc(x.r.name || '—')}</b><span class="mgmons">${(x.mons || []).map(n => (n ? spr(n, 'sm') : '')).join('')}</span><span class="mgplan"><small>Plan A</small>${ps(x.r.a)}</span><span class="mgplan">${x.r.b.some(Boolean) ? `<small>Plan B</small>${ps(x.r.b)}` : ''}</span>${x.old ? '<em class="note">ya lo tienes</em>' : x.fill ? '<em class="note">se completa el tuyo</em>' : ''}</label>`).join('')}</div>
+        ${out.length ? `<p class="errmsg"><span>En los planes salen Pokémon que no están en este equipo:</span> <b class="nolang">${esc(out.join(', '))}</b></p>` : ''}
+        ${bad ? `<p class="errmsg">${bad === 1 ? 'No se pudo traer el Pokepaste de 1 rival: se añade sin sus 6.' : `No se pudo traer el Pokepaste de ${bad} rivales: se añaden sin sus 6.`}</p>` : ''}
+        ${old ? '<p class="note">Los que ya tienes van sin marcar. Si los marcas, se sustituyen por lo de la hoja.</p>' : ''}
+        <div class="row-btns" style="margin-top:10px"><button class="btn primary" id="mgSave">Añadir al equipo</button></div>`;
+    };
+    // `box.onclick` no se usa: el botón se busca al pulsar porque la lista se pinta después.
+    $('#mgList').onclick = async e => {
+      if (!e.target.closest('#mgSave') || !G || busy) return;
+      const pick = [...box.querySelectorAll('[data-mgi]')].filter(x => x.checked).map(x => G.L[+x.dataset.mgi]);
+      if (!pick.length) { msg('Marca al menos uno.'); return; }
+      busy = true;
+      await Undo.snap('matchups', 'Guía de matchups importada');
+      const D = await ofTeam(team.id);
+      D.rows = D.rows.slice();
+      if (!D.paste && G.paste) D.paste = G.paste;
+      for (const x of pick) {
+        const j = twin(D.rows, x.r), base = j >= 0 ? D.rows[j] : blankRow();
+        const n = { ...base, ...x.r, name: base.name || x.r.name, ...(x.mons ? { mons: x.mons, sets: x.sets } : {}), up: Date.now() };
+        if (!n.arch) n.arch = P.archetypeOf(x.setsList || n.mons.filter(Boolean));
+        if (j >= 0) D.rows[j] = n; else D.rows.push(n);
+      }
+      await saveTeam(team.id, D);
+      closeModal();
+      await render();
+      Undo.toast(`<span>${pick.length === 1 ? '1 matchup importado.' : `${pick.length} matchups importados.`}</span>`, true);
+    };
+    $('#mgUrl').focus();
   }
 
   /* ---------- eventos ---------- */
@@ -322,5 +400,5 @@ const Matchups = (() => {
 
   bind();
   VIEWS.mu = () => { V.msg = ''; render(); };
-  return { render, forDoc, archetypeOf: P.archetypeOf };
+  return { render, forDoc, state: V, archetypeOf: P.archetypeOf };
 })();

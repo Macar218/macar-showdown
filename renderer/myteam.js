@@ -12,11 +12,11 @@ const MyTeam = (() => {
 
   /** Los cálculos de Mi PC de un Pokémon (sin repetir), con dónde están para poder cambiarlos: [{ id, i, c, k }]. */
   function calcsOf(PC, species, m) {
-    const id = P.toID(P.baseSpecies(species)), seen = new Set(), out = [];
+    const id = P.monKey(species), seen = new Set(), out = [];
     for (const x of PC) {
       if ((x.side || 'me') !== 'me') continue;
       const s = P.parseSet(x.text);
-      if (!s || s.bad || P.toID(P.baseSpecies(s.species)) !== id) continue;
+      if (!s || s.bad || P.monKey(s.species) !== id) continue;
       (x.calcs || []).forEach((c, i) => { if (seen.has(c.t)) return; seen.add(c.t); out.push({ id: x.id, i, c, k: P.calcRole(c, s.species, s), fit: !m || P.calcFits(c, m) }); });
     }
     // Compartidos (0.35.8): de otro Pokémon tuyo, en los que sale este con un set que cuadra (from = de quién son).
@@ -41,10 +41,10 @@ const MyTeam = (() => {
     if (!s || s.bad) return false;
     // Con equipo y Pokémon (0.36): ese Pokémon como está ahora en ese equipo (rehacer un cálculo que no cuadra, o uno compartido).
     if (tid0 && sp0) {
-      const t = await P.teamById(tid0), m = t && P.parseTeam(t.text).sets.find(y => P.toID(P.baseSpecies(y.species)) === P.toID(P.baseSpecies(sp0)));
+      const t = await P.teamById(tid0), m = t && P.parseTeam(t.text).sets.find(y => P.monKey(y.species) === P.monKey(sp0));
       if (m) { show('calc'); return Calc.fromCalc({ t: c.t, k: P.calcWhere(c.t, m) || P.calcRole(c, s.species, s), mine: m, teamId: t.id }); }
     }
-    const same = t => t && P.parseTeam(t.text).sets.find(m => P.toID(P.baseSpecies(m.species)) === P.toID(P.baseSpecies(s.species)));
+    const same = t => t && P.parseTeam(t.text).sets.find(m => P.monKey(m.species) === P.monKey(s.species));
     let mine = s, teamId = '';
     for (const tid of [String(x.auto || '').split('|')[0], SET.teamId]) { const t = tid && await P.teamById(tid), m = same(t); if (m) { mine = m; teamId = t.id; break; } }
     // Primero la página (al venir de Equipo, la Calculadora sigue a ese equipo) y luego el cálculo encima.
@@ -52,10 +52,14 @@ const MyTeam = (() => {
     return Calc.fromCalc({ t: c.t, k: P.calcRole(c, s.species, s), mine, teamId });
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-calcgo]'); if (b) { e.stopPropagation(); openCalc(b.dataset.calcgo); } }, true);
-  /** El set de Mi PC donde van los cálculos nuevos de este Pokémon: la caja de tu equipo (si no está, se crea). */
+  /**
+   * El set de Mi PC donde van los cálculos nuevos de este Pokémon: la caja de tu equipo (si no está, se crea). Nunca el de
+   * otro equipo (1.0.1): los cálculos de un Pokémon acababan en el del mismo nombre de otro equipo.
+   */
   async function pcFor(team, m) {
-    const L = (await P.pcList()).slice(), key = `${team.id}|${P.toID(m.species)}`, id = P.toID(P.baseSpecies(m.species));
-    const hit = L.find(x => x.auto === key) || L.find(x => (x.side || 'me') === 'me' && P.regOf(x) === P.regOf(team) && (() => { const s = P.parseSet(x.text); return s && !s.bad && P.toID(P.baseSpecies(s.species)) === id; })());
+    if (typeof PC !== 'undefined') await PC.sync();
+    const L = (await P.pcList()).slice(), key = `${team.id}|${P.toID(m.species)}`;
+    const hit = L.find(x => x.auto === key);
     if (hit) return hit.id;
     const bx = String(team.name || '').slice(0, 40);
     const v = { id: newId('s'), name: '', notes: '', side: 'me', box: bx, abox: bx, text: P.exportSet(P.cleanSet(m)), reg: P.regOf(team), up: Date.now(), auto: key };
@@ -104,7 +108,9 @@ const MyTeam = (() => {
   function calcLists(PC, m, edit, tid) {
     const go = o => `${o.id}|${o.i}${tid ? `|${tid}|${m.species}` : ''}`;
     // Solo los que cuadran con este set (puntos, naturaleza, objeto y habilidad que dice el texto); los demás no salen (0.36.3).
-    const all = calcsOf(PC, m.species, m).filter(o => o.fit);
+    // Los de la caja de este equipo primero: así ✎ y × cambian los suyos y no los de otro equipo.
+    const own = x => (tid && String(x.auto || '').startsWith(`${tid}|`) ? 0 : 1);
+    const all = calcsOf(PC.slice().sort((a, b) => own(a) - own(b)), m.species, m).filter(o => o.fit);
     const form = o => `<div class="mtcform"><input id="mtcG" maxlength="60" placeholder="Grupo (opcional)" value="${esc(o.c.g || '')}" title="Un grupo tuyo, p. ej. «Daño con Aqua Jet»; vacío = en los grupos de KO"><input id="mtcN" maxlength="80" placeholder="Título (opcional)" value="${esc(o.c.n || '')}"><input id="mtcT" maxlength="400" value="${esc(o.c.t)}"><button class="btn sm primary" data-mtcsave="${o.id}:${o.i}">Guardar</button><button class="btn sm" data-mtccancel="1">Cancelar</button></div>`;
     const row = (o, b) => (edit && V.ed === `${o.id}:${o.i}` ? form(o) : `<div class="mtcrow cb-${P.calcBand(o.c.t, o.k) || 'none'}">${P.calcDeco(o.c.t, o.k)}<span class="mtct">${o.c.n ? `<b class="nolang">${esc(o.c.n)}</b>` : ''}<span class="nolang">${P.calcHTML(o.c.t, o.k)}</span>${o.from ? `<em class="mtcfrom" title="${typeof I18N !== 'undefined' && I18N.lang === 'en' ? `Saved in your ${esc(o.from)}: it also applies to this one, because its set matches the calc` : `Guardado en tu ${esc(o.from)}: también vale para este, porque su set cuadra con el cálculo`}">↔ <span class="nolang">${esc(o.from)}</span></em>` : ''}</span><button class="dbtn calcgo" data-calcgo="${go(o)}" title="Abrirlo en la Calculadora para analizarlo">🧮</button>${edit && !o.from ? `<button class="dbtn" data-mtced="${o.id}:${o.i}" title="Editar el cálculo, su grupo o su título">✎</button><button class="dbtn" data-mtcdel="${o.id}:${o.i}" title="Quitar">×</button>` : ''}</div>`);
     const list = k => { const L = all.filter(o => o.k === k); return `<div class="mtcsec"><h3 class="mtck ${k}">${k === 'off' ? 'Cálculos ofensivos clave' : 'Cálculos defensivos clave'} <span class="note">${L.length || ''}</span></h3>${L.length ? `<div class="mtcl">${P.calcBands(L, k).map(g => `${P.groupHead(g)}${P.bandHead(g)}${g.L.map(o => row(o, g.b)).join('')}`).join('')}</div>` : `<p class="note">${edit ? 'Ninguno todavía.' : k === 'off' ? 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».' : 'Ninguno. Añádelos en Construir equipo o, en la Calculadora, «Cálculo a Mi PC».'}</p>`}</div>`; };
@@ -382,14 +388,17 @@ const MyTeam = (() => {
     const A = assignCalcs(T, sets, slot), per = new Map();
     for (const a of A) { if (!per.has(a.i)) per.set(a.i, []); per.get(a.i).push(a); }
     const done = [];
+    let nf = 0;
     for (const [i, L] of per) {
       if (!sets[i]) continue;
+      nf += L.filter(a => !P.calcFits({ t: a.t, k: a.k }, sets[i])).length;
       const id = await pcFor(team, sets[i]);
       let added = 0;
       await editCalcs(id, C => { const have = new Set(C.map(c => c.t)), add = L.filter(a => !have.has(a.t) && have.add(a.t)).map((a, j) => ({ t: a.t, at: Date.now() + j, k: a.k, ...(a.n ? { n: a.n } : {}), ...(a.g || gIn ? { g: a.g || gIn } : {}) })); added = add.length; return [...C, ...add]; });
       if (added) done.push(`<b class="nolang">${esc(sets[i].species)}</b> ${added}`);
     }
     V.cbmsg = done.length ? `${en ? 'Saved' : 'Guardados'}: ${done.join(' · ')}` : (en ? 'You already had them all.' : 'Ya los tenías todos.');
+    if (nf) V.cbmsg += ` <span class="errmsg">${en ? `${nf} ${nf === 1 ? 'does' : 'do'} not match the set (points, nature, item, ability or move): not shown.` : `${nf === 1 ? '1 no cuadra' : `${nf} no cuadran`} con el set (puntos, naturaleza, objeto, habilidad o ataque): no se ${nf === 1 ? 'enseña' : 'enseñan'}.`}</span>`;
   }
   /** Acciones de la caja de cálculos del Teambuilder. */
   $('#v-equipo').addEventListener('click', async e => {
@@ -403,7 +412,12 @@ const MyTeam = (() => {
     if (d.mtcdel) {
       const [id, i] = d.mtcdel.split(':');
       await Undo.snap('pc', 'Cálculo quitado');
-      await editCalcs(id, L => { if (L[+i]) L.splice(+i, 1); return L; });
+      // El mismo cálculo en tus otros sets de esta especie saldría en su lugar: se quita de todos los que se ven aquí.
+      const L0 = (await P.pcList()).slice(), x0 = L0.find(x => x.id === id), c0 = x0 && (x0.calcs || [])[+i], s0 = x0 && P.parseSet(x0.text);
+      if (c0 && s0 && !s0.bad) {
+        const sp0 = P.monKey(s0.species);
+        await DB.set('pc', L0.map(x => { if ((x.side || 'me') !== 'me' || P.regOf(x) !== P.regOf(x0) || !(x.calcs || []).some(c => c.t === c0.t)) return x; const s = P.parseSet(x.text); return s && !s.bad && P.monKey(s.species) === sp0 ? { ...x, calcs: x.calcs.filter(c => c.t !== c0.t) } : x; }));
+      }
       Team.fillCalcs();
     }
   });
@@ -511,5 +525,5 @@ const MyTeam = (() => {
 
   // Lo que escribes en «Grupo» se queda aunque la caja se repinte (hasta que cambias de Pokémon).
   $('#v-equipo').addEventListener('input', e => { if (e.target.id === 'mtcPN') V.cbg = e.target.value; });
-  return { side, calcBox, speedBox, spdView, spdDoc, spdMe, spdRows, spdSync, fixSpd, assignCalcs, fixForms, openCalc, sheetPane, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
+  return { side, calcsOf, calcBox, speedBox, spdView, spdDoc, spdMe, spdRows, spdSync, fixSpd, assignCalcs, fixForms, openCalc, sheetPane, clearCalcMsg: () => { V.cbmsg = ''; V.ed = null; V.cbg = ''; } };
 })();

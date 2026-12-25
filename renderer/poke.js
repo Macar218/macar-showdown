@@ -146,6 +146,12 @@ const P = (() => {
   }
   const baseSpecies = name => { const s = spOf(name); return s && s.baseSpecies ? s.baseSpecies : Stats.baseName(name); };
 
+  /**
+   * El mismo Pokémon se llame como se llame (1.0.1): la base de «Floette-Mega» en el motor es «Floette-Eternal» y la de esta,
+   * «Floette», así que un set con un nombre y otro con el otro parecían distintos. Para comparar sets y cálculos.
+   */
+  const monKey = name => toID(baseSpecies(baseSpecies(name)));
+
   const blankMon = species => {
     const m = { species, item: '', ability: '', nature: 'Hardy', sp: [0, 0, 0, 0, 0, 0], boosts: {}, hp: 100, status: '', moves: ['', '', '', ''], src: 'manual' };
     if (species) m.ability = abilitiesOf(species)[0] || '';
@@ -906,11 +912,16 @@ const P = (() => {
   /**
    * ¿Este cálculo vale para este set (0.35.7)? Lo que el texto dice de tu lado (puntos, naturaleza, objeto y habilidad)
    * tiene que ser lo que lleva tu Pokémon. Lo que el texto no pone no cuenta (salvo un objeto que cambia el daño).
+   * Si atacas tú, tu set tiene que llevar ese ataque (1.0.1): un Moonblast no es de un Floette sin Moonblast.
    */
   function calcFits(c, m, kForce) {
     const t = String((c && c.t) || c || ''), mm = t.match(/^(.*?)\svs\.?\s(.*?)(?::\s|$)/i);
     if (!mm || !m || !m.species) return true;
     const k = kForce || calcRole(c && c.t ? c : { t }, m.species, m);
+    if (k === 'off') {
+      const has = (m.moves || []).map(toID).filter(Boolean), mv = has.length ? toID(calcMove(t)) : '';
+      if (mv && !has.includes(mv)) return false;
+    }
     const seg = k === 'off' ? mm[1] : mm[2].replace(/\s(in|through|with|on|after|behind)\s.*$/i, '');
     const me = calcSideOf(seg, m.species);
     const nat = NAT[m.nature] || {}, neutral = !nat.plus || nat.plus === nat.minus;
@@ -1031,23 +1042,55 @@ const P = (() => {
   // El grupo (c.g) es del Pokémon en el que lo pusiste: en los demás sale el cálculo suelto (0.36.7).
   const sinGrupo = ({ g, ...c }) => c;
   function sharedCalcs(PC, m) {
-    const id = toID(baseSpecies(m.species)), out = [];
+    const id = monKey(m.species), out = [];
     for (const x of PC || []) {
       if ((x.side || 'me') !== 'me' || !(x.calcs || []).length) continue;
       const s = parseSet(x.text);
-      if (!s || s.bad || toID(baseSpecies(s.species)) === id) continue;
+      if (!s || s.bad || monKey(s.species) === id) continue;
       (x.calcs || []).forEach((c, i) => { const k = calcWhere(c.t, m); if (k && calcFits(c, m, k)) out.push({ id: x.id, i, c: sinGrupo(c), k, from: s.species }); });
     }
     return out;
   }
+  /**
+   * «Buscar cálculos» (1.0.1): mira todos los cálculos de Mi PC (de cualquier set y regulación, también los de rivales) y
+   * pone en cada set tuyo los que cuadran con él y aún no tiene. Devuelve { list (nueva), added, sets, by: { id: cuántos } }.
+   */
+  function findCalcs(PC) {
+    const all = [], seenAll = new Set(), by = {};
+    const base = s => monKey(s.species);
+    for (const x of PC || []) {
+      if (!(x.calcs || []).length) continue;
+      const s = parseSet(x.text), sp = s && !s.bad ? base(s) : '';
+      for (const c of x.calcs) { const key = `${sp}|${c.t}`; if (!seenAll.has(key)) { seenAll.add(key); all.push({ c, sp }); } }
+    }
+    let added = 0;
+    const list = (PC || []).map(x => {
+      if ((x.side || 'me') !== 'me') return x;
+      const m = parseSet(x.text);
+      if (!m || m.bad) return x;
+      const me = base(m), have = new Set((x.calcs || []).map(c => c.t)), add = [];
+      // Primero los de su misma especie (conservan el grupo); luego los de los demás, sueltos.
+      for (const o of [...all.filter(y => y.sp === me), ...all.filter(y => y.sp !== me)]) {
+        if (have.has(o.c.t)) continue;
+        const k = calcWhere(o.c.t, m);
+        if (!k || !calcFits(o.c, m, k)) continue;
+        have.add(o.c.t);
+        add.push({ ...(o.sp === me ? o.c : sinGrupo(o.c)), k });
+      }
+      if (!add.length) return x;
+      added += add.length; by[x.id] = add.length;
+      return { ...x, calcs: [...(x.calcs || []), ...add] };
+    });
+    return { list, added, sets: Object.keys(by).length, by };
+  }
   /** Los cálculos que guardaste en Mi PC para un Pokémon tuyo, en ofensivos y defensivos (sin repetir), y sus notas. */
   function myCalcs(PC, species, m) {
     // Con el set (m), solo los cálculos que cuadran con él (0.35.7); hid = cuántos no.
-    const id = toID(baseSpecies(species)), out = { off: [], def: [], notes: [], g: {}, hid: 0 };
+    const id = monKey(species), out = { off: [], def: [], notes: [], g: {}, hid: 0 };
     for (const x of PC) {
       if ((x.side || 'me') !== 'me') continue;
       const s = parseSet(x.text);
-      if (!s || s.bad || toID(baseSpecies(s.species)) !== id) continue;
+      if (!s || s.bad || monKey(s.species) !== id) continue;
       if (x.notes && String(x.notes).trim()) out.notes.push(String(x.notes).trim());
       for (const c of x.calcs || []) { if (m && !calcFits(c, m)) { out.hid++; continue; } const k = calcRole(c, s.species, s), t = c.n ? `${c.n}: ${c.t}` : c.t; if (!out[k].includes(t)) out[k].push(t); if (c.g) out.g[t] = c.g; }
     }
@@ -1060,12 +1103,12 @@ const P = (() => {
    * sin repetir: [{ c, foe, k }] en el orden de los rivales y primero los ofensivos. Para la calculadora de Jugar.
    */
   function calcsVs(PC, species, foes, reg, m) {
-    const id = toID(baseSpecies(species)), seen = new Set(), out = [];
+    const id = monKey(species), seen = new Set(), out = [];
     const rx = foes.map(f => [f, new RegExp(`(^|[^A-Za-z])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z]|$)`, 'i')]);
     for (const x of PC || []) {
       if ((x.side || 'me') !== 'me' || (reg && regOf(x) !== reg)) continue;
       const s = parseSet(x.text);
-      if (!s || s.bad || toID(baseSpecies(s.species)) !== id) continue;
+      if (!s || s.bad || monKey(s.species) !== id) continue;
       for (const c of x.calcs || []) {
         if (seen.has(c.t) || (m && !calcFits(c, m))) continue;
         const hit = rx.find(([, r]) => r.test(c.t));
@@ -1398,7 +1441,7 @@ ${x.desc}` : head;
     NATURES, NAT, SPECIES, MOVES, ITEMS, spOf, moveOf, nameOf, natLabel, natMult, setNature, usageSrc, moveTip, abilitiesOf, topAbility, archetypeOf, ARCHETYPES, abilityDesc, typesOf, effectiveness,
     calcSpecies, baseSpecies, blankMon, clone, cleanSet, parseSet, parseTeam, exportSet, exportTeam, stats, solveSP,
     blankSide, blankField, mkPoke, mkField, damage, areaOf, speed, autoField, megaOf,
-    pct, koClass, koEs, bar, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sharedCalcs, calcWhere, sheetCard, statBlock, spLine,
+    pct, koClass, koEs, bar, typeDot, typeBadge, typeShort, moveTile, catIcon, calcFits, spreadChoices, monNote, sharedCalcs, findCalcs, monKey, calcWhere, sheetCard, statBlock, spLine,
     usage, usageOf, usageSet, usageRank, tour, tourOf, tourSet, tourRank, spreadFor, unpackSheet, spreadGuess, sheetSet,
     teams, teamById, saveTeam, removeTeam, myTeam, pcList, pcAdd,
     REG_OLD, regId, regOf, regCur, planRegNow, planRegFor, fmtOfPlan, regView, setRegView, inReg, regTarget, regName, regs, regSel, teamsReg, pcReg, copyTeamToReg, copyBoxToReg,

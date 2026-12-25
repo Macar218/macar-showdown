@@ -77,7 +77,7 @@ module.exports = {
     c.A(`(() => [...document.querySelectorAll('#tbCalcs .mtcrow')].some(x => x.textContent.includes('Solar al Pelipper')) ? 'FALLO quitar' : 'OK quitado')()`),
     // Pegar un bloque con varios cálculos (viñetas y líneas en blanco): uno por línea, en su lado.
     c.J(`(() => { window.__blk = ${JSON.stringify(BLK)}; $('#mtcPN').value = ''; $('#mtcPaste').value = window.__blk; document.querySelector('[data-mtcpaste]').click(); return 1; })()`, 2000),
-    c.A(`(async () => { const x = (await P.pcList()).find(y => y.id === window.__a); const L = (x.calcs || []).filter(z => /Charizard-Mega-Y( in [^:]+)?: 1[4-9]\\d-/.test(z.t)); const d = L.filter(z => z.k === 'def').length; return L.length === 7 && d === 7 ? 'OK bloque pegado: 7 cálculos defensivos' : 'FALLO bloque: ' + L.length + ' / def ' + d + ' · ' + L.map(z => z.k + ' ' + z.t.slice(0, 30)).join(' | '); })()`),
+    c.A(`(async () => { const x = (await P.pcList()).find(y => String(y.auto) === window.__t + '|charizard' || String(y.auto) === window.__t + '|charizardmegay') || {}; const L = (x.calcs || []).filter(z => /Charizard-Mega-Y( in [^:]+)?: 1[4-9]\\d-/.test(z.t)); const d = L.filter(z => z.k === 'def').length; return L.length === 7 && d === 7 ? 'OK bloque pegado: 7 cálculos defensivos' : 'FALLO bloque: ' + L.length + ' / def ' + d + ' · ' + L.map(z => z.k + ' ' + z.t.slice(0, 30)).join(' | '); })()`),
     c.C('calculos_bloque'),
     // De todo el equipo desde la pestaña de Charizard: el que no nombra a Charizard va a Garchomp (ofensivo).
     c.J(`(() => { $('#mtcPaste').value = '* 32 Atk Life Orb Garchomp Earthquake vs. 4 HP / 0 Def Incineroar: 60-71% -- guaranteed 2HKO'; document.querySelector('[data-mtcpaste]').click(); return 1; })()`, 2000),

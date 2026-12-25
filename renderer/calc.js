@@ -746,22 +746,30 @@ function makeCalc(cfg) {
     if (!S.lastDesc) return;
     const m = cur(side);
     if (!m) return;
-    const id = toID(P.baseSpecies(m.species));
+    const id = P.monKey(m.species);
+    if (side === 'me' && typeof PC !== 'undefined') await PC.sync(); // la caja de tus equipos, al día antes de guardar
     let list = (await P.pcList()).slice();
     // En la regulación de esta calculadora (en Jugar, la actual; en la página, la que ves).
     const rg = LIVE ? P.regCur() : P.regTarget();
-    let hits = list.filter(x => { const s = P.parseSet(x.text); return s && !s.bad && toID(P.baseSpecies(s.species)) === id && (x.side || 'me') === side && P.regOf(x) === rg; });
+    const k = side === S.lastAtt ? 'off' : 'def';
+    // Los tuyos, solo donde cuadra (1.0.1): antes iba a todos los de esa especie, aunque fueran de otro equipo y con otro set.
+    let hits = list.filter(x => { const s = P.parseSet(x.text); return s && !s.bad && P.monKey(s.species) === id && (x.side || 'me') === side && P.regOf(x) === rg && (side === 'foe' || P.calcFits({ t: S.lastDesc, k }, s)); });
+    let fresh = false;
     if (!hits.length) {
+      const text = P.exportSet(P.cleanSet(m)), same = list.find(x => x.text === text && (x.side || 'me') === side && P.regOf(x) === rg);
+      if (same) hits = [same];
+    }
+    if (!hits.length) {
+      fresh = side === 'me';
       const r = await P.pcAdd(P.cleanSet(m), { name: m.nick && m.nick !== m.species ? m.nick : P.baseSpecies(m.species), side, box: side === 'foe' ? 'Rivales' : '', reg: rg });
       if (!r.ok) { S.keepMsg = r.why; render(); return; }
       list = (await P.pcList()).slice();
       hits = list.filter(x => x.id === r.item.id);
     }
     // Ofensivo si este Pokémon es el que ataca; defensivo si es el que recibe.
-    const k = side === S.lastAtt ? 'off' : 'def';
     for (const x of hits) x.calcs = [...(x.calcs || []).filter(c => c.t !== S.lastDesc), { t: S.lastDesc, at: Date.now(), k }].slice(-60);
     await DB.set('pc', list);
-    S.keepMsg = `Guardado en Mi PC: ${P.baseSpecies(m.species)}${hits.length > 1 ? ` (${hits.length} sets)` : ''} · ${k === 'off' ? 'cálculo ofensivo' : 'cálculo defensivo'}.`;
+    S.keepMsg = `Guardado en Mi PC: ${P.baseSpecies(m.species)}${hits.length > 1 ? ` (${hits.length} sets)` : ''} · ${k === 'off' ? 'cálculo ofensivo' : 'cálculo defensivo'}.${fresh ? ' Set nuevo: ninguno de los guardados era así.' : ''}`;
     render();
     setTimeout(() => { S.keepMsg = ''; }, 4000);
   }

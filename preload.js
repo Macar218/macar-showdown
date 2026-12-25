@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('macar', {
   importExcel: () => ipcRenderer.invoke('ms:importExcel'),
   setDataDir: mode => ipcRenderer.invoke('ms:setDataDir', mode),
   fetchPaste: url => ipcRenderer.invoke('ms:fetchPaste', url),
+  importGuide: url => ipcRenderer.invoke('ms:importGuide', url),
   createPaste: (title, text) => ipcRenderer.invoke('ms:createPaste', title, text),
   savePdf: (html, name) => ipcRenderer.invoke('ms:savePdf', html, name),
   current: () => ipcRenderer.invoke('ms:current'),
